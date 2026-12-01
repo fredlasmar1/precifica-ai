@@ -399,8 +399,16 @@ async function medirFronteira(location, alvos = []) {
  */
 async function geocodificarBairro(cidade, bairro) {
   if (!bairro) return null;
-  const r = await osm.buscar(`${bairro}, ${cidade}`, cidade);
-  return r ? { lat: r.lat, lng: r.lng } : null;
+  // O anúncio escreve "Parque Brasília 2ª Etapa", "Loteamento Residencial
+  // América"; o mapa conhece "Parque Brasília", "Residencial América".
+  const semEtapa = String(bairro).replace(/\b\d+\s*[ªaº°o]?\s*etapa\b/gi, '').replace(/\s+/g, ' ').trim();
+  const semPrefixo = semEtapa.replace(/^(loteamento|conjunto habitacional|conjunto|setor)\s+/i, '').trim();
+  const variantes = [...new Set([bairro, semEtapa, semPrefixo].filter((v) => v && v.length > 3))];
+  for (const v of variantes) {
+    const r = await osm.buscar(`${v}, ${cidade}`, cidade);
+    if (r) return { lat: r.lat, lng: r.lng };
+  }
+  return null;
 }
 
 /**
@@ -434,16 +442,32 @@ async function filtrarPorDistancia(resultado, geoInfo, cidade, bairroRef) {
     if (!p) return { ...c, distanciaKm: null };
     return { ...c, distanciaKm: Math.round(haversine(geoInfo.lat, geoInfo.lng, p.lat, p.lng) * 10) / 10 };
   });
-  const longe = marcados.filter((c) => c.distanciaKm != null && c.distanciaKm > RAIO_MAX_KM);
-  const perto = marcados.filter((c) => !(c.distanciaKm != null && c.distanciaKm > RAIO_MAX_KM));
-  if (!longe.length) return { ...resultado, comparativos: marcados };
-  const lista = longe.map((c) => `${c.bairro} (${c.distanciaKm} km)`).join('; ');
-  if (perto.length < 2) {
-    console.warn(`[Distância] ${bairroRef}: ${longe.length} anúncio(s) a mais de ${RAIO_MAX_KM} km, mas sobrariam ${perto.length} — mantidos e marcados`);
-    return { ...resultado, comparativos: marcados, confianca: 'baixa', notaDistancia: `Não há anúncios suficientes perto do imóvel: ${lista} estão a mais de ${RAIO_MAX_KM} km. Trate o valor como indicativo.` };
+  const mesmo = (c) => c.distanciaKm === 0 && n(c.bairro) === ref;
+  const perto = marcados.filter((c) => mesmo(c) || !c.bairro || (c.distanciaKm != null && c.distanciaKm <= RAIO_MAX_KM));
+  const longe = marcados.filter((c) => c.bairro && c.distanciaKm != null && c.distanciaKm > RAIO_MAX_KM).sort((x, y) => x.distanciaKm - y.distanciaKm);
+  // Outro bairro que o mapa não achou: não dá para provar que é perto.
+  // Visto em 01/12: "Parque Brasília 2ª Etapa" (outro lado da cidade) entrou
+  // por não ter sido localizado e puxou o aluguel de R$ 2,4 mil para R$ 3,6 mil.
+  const semLocal = marcados.filter((c) => c.bairro && c.distanciaKm == null && n(c.bairro) !== ref);
+  if (!longe.length && !semLocal.length) return { ...resultado, comparativos: marcados };
+
+  const fmt = (arr) => arr.map((c) => c.distanciaKm != null ? `${c.bairro} (${c.distanciaKm} km)` : `${c.bairro} (não localizado)`).join('; ');
+  if (perto.length >= 2) {
+    const fora = [...longe, ...semLocal];
+    console.log(`[Distância] ${bairroRef}: ${marcados.length} → ${perto.length} anúncios; fora: ${fmt(fora)}`);
+    return { ...resultado, comparativos: perto, anunciosAnalisados: perto.length, notaDistancia: `${fora.length} anúncio(s) longe do imóvel ou sem localização ficaram de fora: ${fmt(fora)}.` };
   }
-  console.log(`[Distância] ${bairroRef}: ${marcados.length} → ${perto.length} anúncios; fora do raio de ${RAIO_MAX_KM} km: ${lista}`);
-  return { ...resultado, comparativos: perto, anunciosAnalisados: perto.length, notaDistancia: `${longe.length} anúncio(s) a mais de ${RAIO_MAX_KM} km do imóvel ficaram de fora: ${lista}.` };
+  // Não há 2 anúncios perto: usa os MAIS PRÓXIMOS que existem (até 3 no
+  // total), medidos — nunca os não localizados, a menos que não sobre nada.
+  let usados = [...perto, ...longe].slice(0, Math.max(3, perto.length));
+  if (usados.length < 2) usados = [...usados, ...semLocal].slice(0, 3);
+  if (usados.length < 2) return { ...resultado, comparativos: marcados, confianca: 'baixa', notaDistancia: `Não há anúncios comparáveis localizados perto do imóvel. Trate o valor como indicativo.` };
+  const fora = marcados.filter((c) => !usados.includes(c));
+  console.warn(`[Distância] ${bairroRef}: só ${perto.length} anúncio(s) a até ${RAIO_MAX_KM} km — usando os ${usados.length} mais próximos: ${fmt(usados)}`);
+  return {
+    ...resultado, comparativos: usados, anunciosAnalisados: usados.length, confianca: 'baixa',
+    notaDistancia: `Não há anúncios suficientes a até ${RAIO_MAX_KM} km do imóvel. Foram usados os mais próximos encontrados: ${fmt(usados)}${fora.length ? `; ficaram de fora: ${fmt(fora)}` : ''}. Trate o valor como indicativo.`,
+  };
 }
 
 module.exports = { validarEndereco, medirFronteira, geocodificarBairro, filtrarPorDistancia, RAIO_MAX_KM };

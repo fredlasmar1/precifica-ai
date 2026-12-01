@@ -663,7 +663,7 @@ async function calcularPreco(dadosImovel) {
   if (confiancaFonte === 'baixa' && analiseIA && nAmostras >= 2) {
     amostraFina = true;
     const unidade = veioDeFechamento ? 'negócios fechados' : 'anúncios';
-    ajustesDescricao.push(`Amostra de ${nAmostras} ${unidade} do bairro — o valor é o do mercado, mas a faixa de negociação foi alargada (±18%) para refletir a incerteza.`);
+    ajustesDescricao.push(`Amostra de ${nAmostras} ${unidade}${analiseIA?.notaDistancia ? ' (ver distâncias acima)' : ' do bairro'} — o valor é o do mercado, mas a faixa de negociação foi alargada (±18%) para refletir a incerteza.`);
     console.log(`[Precificador] Amostra fina (${nAmostras} anúncios) — mercado mantido em R$${precoM2Final}/m², faixa alargada em vez de mesclar tabela`);
   }
   if (confiancaFonte === 'baixa' && analiseIA && nAmostras < 2) {
