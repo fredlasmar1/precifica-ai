@@ -1135,7 +1135,9 @@ IMPORTANTE: o campo "bairro" em cada comparativo deve conter o nome exato do bai
       confianca: resultado.confianca || 'media',
       raciocinio: resultado.raciocinio || '',
       fonte: 'Pesquisa de mercado (Perplexity)',
-      citacoes: citations.slice(0, 5)
+      citacoes: citations.slice(0, 5),
+      notaAmostra: resultado.notaAmostra || null,
+      notaDistancia: resultado.notaDistancia || null
     };
 
     console.log(`[Perplexity] Resultado: R$ ${analise.precoMedioM2}/m² (${analise.confianca}) — ${analise.anunciosAnalisados} anúncios`);
@@ -1207,7 +1209,9 @@ Retorne SOMENTE JSON: {"comparativos":[{"area":N,"preco":N,"precoM2":N,"bairro":
         confianca: retryResult.confianca || 'media',
         raciocinio: retryResult.raciocinio || '',
         fonte: 'Pesquisa de mercado (Perplexity)',
-        citacoes: citations.slice(0, 5)
+        citacoes: citations.slice(0, 5),
+        notaAmostra: retryResult.notaAmostra || null,
+        notaDistancia: retryResult.notaDistancia || null
       };
       console.log(`[Perplexity] Retry OK: R$ ${analise.precoMedioM2}/m²`);
       cache.set(cacheKey, analise, CACHE_TTL);
