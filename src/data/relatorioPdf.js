@@ -278,11 +278,30 @@ function gerarRelatorioPdf(dados, resultado, opts = {}) {
     } else {
       // ── VERSÃO CLIENTE ──
       band('COMO CHEGAMOS NESSE VALOR');
-      paragraph(
-        `Analisamos ${nAmostras} anúncios reais de imóveis parecidos com o seu, na mesma região, publicados nos maiores ` +
-        `portais do país. A partir desses preços calculamos o valor de mercado por amostragem — o mesmo método usado por ` +
-        `avaliadores profissionais, só que com muito mais dados reais e atualizados. Veja abaixo alguns dos imóveis comparados:`,
-      );
+      // Anúncio a 9 km não é "na mesma região": quando nenhum comparável está
+      // perto (ou o valor saiu da base de referência), o texto diz isso.
+      const distKm = comps.map((c) => Number(c.distanciaKm)).filter((d) => d > 0);
+      const nenhumPerto = comps.length > 0 && distKm.length === comps.length && Math.min(...distKm) > 4;
+      const porBase = resultado.valorDefinidoPor === 'referencia';
+      if (nenhumPerto || porBase) {
+        const ref = (resultado.referencias && resultado.referencias.itens || []).find((i) => i.chave === 'oficial');
+        paragraph(
+          (nenhumPerto
+            ? `Na data desta avaliação não havia anúncios de imóveis parecidos com o seu perto dele. Os mais próximos encontrados ` +
+              `estão a ${num(Math.min(...distKm))}–${num(Math.max(...distKm))} km, em bairros de outro perfil, e aparecem abaixo apenas como referência. `
+            : '') +
+          (porBase
+            ? `Por isso o valor foi definido pela base de referência de preços${ref ? ` (${clean(ref.fonte)}, ${clean(ref.detalhe || '')})` : ''}, ` +
+              `que acompanha o padrão de cada bairro de Anápolis. Trate-o como valor indicativo: a confirmação vem das propostas recebidas.`
+            : `O valor deve ser tratado como indicativo.`),
+        );
+      } else {
+        paragraph(
+          `Analisamos ${nAmostras} anúncios reais de imóveis parecidos com o seu, na mesma região, publicados nos maiores ` +
+          `portais do país. A partir desses preços calculamos o valor de mercado por amostragem — o mesmo método usado por ` +
+          `avaliadores profissionais, só que com muito mais dados reais e atualizados. Veja abaixo alguns dos imóveis comparados:`,
+        );
+      }
       if (comps.length) {
         sampleHeader();
         comps.slice(0, 8).forEach((c, i) => sampleRow(i, c));
@@ -352,9 +371,9 @@ function gerarRelatorioPdf(dados, resultado, opts = {}) {
       }
       band('RESUMO');
       paragraph(
-        `Pela análise de mercado, o valor sugerido para anúncio é de ${brl(resultado.precoMaximo)}, com faixa de ` +
+        `${resultado.valorDefinidoPor === 'referencia' ? 'Pela base de referência do bairro' : 'Pela análise de mercado'}, o valor sugerido para anúncio é de ${brl(resultado.precoMaximo)}, com faixa de ` +
         `negociação esperada entre ${brl(resultado.precoMinimo)} e ${brl(resultado.precoRecomendado)}. ` +
-        `Tempo médio estimado de venda na região: ${txt(resultado.tempoEstimadoDias)} dias (${txt(resultado.indiceLiquidez)}).`,
+        `Tempo médio estimado de ${dados.finalidade === 'aluguel' ? 'locação' : 'venda'} na região: ${txt(resultado.tempoEstimadoDias)} dias (${txt(resultado.indiceLiquidez)}).`,
       );
     }
 

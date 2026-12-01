@@ -27,7 +27,7 @@ function fontesAvaliacao(dados, resultado) {
     metodo: 'Método Comparativo de Dados de Mercado por amostragem (ref. ABNT NBR 14653-2)',
     amostra: `${n} anúncios reais`, data: hoje(), grau,
     portais, links,
-    bases: [BASE_PGV, BASE_EBM, BASE_IBGE, BASE_MAPS],
+    bases: [BASE_PGV, BASE_EBM, BASE_IBGE, (resultado.geoInfo && resultado.geoInfo.fonteGeo === 'OpenStreetMap') ? 'OpenStreetMap (geolocalização e distância dos anúncios)' : BASE_MAPS],
   };
 }
 

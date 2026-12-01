@@ -116,7 +116,11 @@ async function montarReferencias(dados, resultado) {
   const valores = itens.map((i) => i.valor);
   // Consolidado: mediana ponderada simples (repete cada fonte pelo peso).
   const pond = []; itens.forEach((i) => { for (let k = 0; k < (i.peso || 1); k++) pond.push(i.valor); });
-  const consolidado = Math.round(mediana(pond) / 1000) * 1000;
+  // Arredonda na escala do valor: R$ 2.400 de aluguel virava R$ 2.000 no
+  // arredondamento ao milhar (e saía FORA da faixa das próprias fontes).
+  const passo = (v) => v >= 100000 ? 1000 : v >= 10000 ? 100 : 50;
+  const med = mediana(pond);
+  const consolidado = Math.round(med / passo(med)) * passo(med);
   const pedido = Number(dados.valorPedido) || 0;
   return {
     area, unidade, itens, vizinhos: vizinhosAmostra, fronteira,
