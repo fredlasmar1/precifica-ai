@@ -390,8 +390,17 @@ function filtrarComparativosPorBairro(resultado, bairroRef, cidadeRef = 'Anápol
   if (!resultado?.comparativos || resultado.comparativos.length < 2) return resultado;
   const { getMultiplicadorBairro } = require('./bairros');
 
+  const { pgvVenal } = require('./baseAnapolis');
+
   const ref = getMultiplicadorBairro(cidadeRef, bairroRef || '');
   const multRef = ref.conhecido ? ref.mult : null;
+  // Régua de reserva: a Planta de Valores da Prefeitura. Bairro fora da tabela
+  // de multiplicadores (ex.: Jardim Esperança) ficava SEM régua e todo anúncio
+  // de qualquer canto da cidade entrava como "do bairro".
+  const ehAnapolis = /anapolis/.test(String(cidadeRef || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+  const pgvRef = ehAnapolis ? pgvVenal(bairroRef || '') : null;
+  const nomeN = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  const refN = nomeN(bairroRef);
 
   // \b nao casa antes de "A" acentuado: normaliza o texto antes de testar.
   const AGIO = /\bagio\b|saldo devedor|assumir (o )?financiamento|transferencia de financiamento/i;
@@ -408,18 +417,41 @@ function filtrarComparativosPorBairro(resultado, bairroRef, cidadeRef = 'Anápol
       continue;
     }
     const bComp = (c.bairro || '').trim();
-    // Sem bairro no anúncio, ou bairro-alvo fora do mapa: não há como julgar.
-    if (!bComp || !multRef) { proprios.push(c); continue; }
-    const m = getMultiplicadorBairro(cidadeRef, bComp);
-    if (!m.conhecido) { proprios.push(c); continue; }
+    // Sem bairro no anúncio: não há como julgar.
+    if (!bComp) { proprios.push(c); continue; }
+    // O próprio bairro é sempre próprio.
+    if (nomeN(bComp) === refN || (refN && (nomeN(bComp).includes(refN) || refN.includes(nomeN(bComp))) && nomeN(bComp).length > 4)) { proprios.push(c); continue; }
 
-    const diff = Math.abs(m.mult - multRef);
-    if (diff <= 0.10) { proprios.push(c); continue; }
-    if (diff > 0.55) {
-      descartados.push(`${bComp} (patamar ${m.mult} vs ${multRef})`);
+    // 1ª régua: multiplicador de bairro (as duas pontas conhecidas).
+    const m = multRef ? getMultiplicadorBairro(cidadeRef, bComp) : { conhecido: false };
+    if (multRef && m.conhecido) {
+      const diff = Math.abs(m.mult - multRef);
+      if (diff <= 0.10) { proprios.push(c); continue; }
+      if (diff > 0.55) {
+        descartados.push(`${bComp} (patamar ${m.mult} vs ${multRef})`);
+        continue;
+      }
+      vizinhos.push({ ...c, _fator: multRef / m.mult });
       continue;
     }
-    vizinhos.push({ ...c, _mult: m.mult });
+
+    // 2ª régua: PGV da Prefeitura (venal do terreno) dos dois bairros.
+    const pgvComp = pgvRef ? pgvVenal(bComp) : null;
+    if (pgvRef && pgvComp) {
+      const razao = pgvComp / pgvRef;
+      if (razao >= 0.8 && razao <= 1.25) { proprios.push(c); continue; }
+      if (razao < 0.4 || razao > 2.5) {
+        descartados.push(`${bComp} (PGV R$${pgvComp} vs R$${pgvRef})`);
+        continue;
+      }
+      vizinhos.push({ ...c, _fator: pgvRef / pgvComp });
+      continue;
+    }
+
+    // Nenhuma régua: é OUTRO bairro de padrão desconhecido. Antes entrava como
+    // "próprio"; agora entra sem correção, mas conta como de fora — derruba a
+    // confiança e o laudo diz de onde veio.
+    vizinhos.push({ ...c, _fator: 1 });
   }
 
   let usados;
@@ -432,8 +464,8 @@ function filtrarComparativosPorBairro(resultado, bairroRef, cidadeRef = 'Anápol
       notaAmostra = `${proprios.length} anúncios do próprio padrão de ${bairroRef}; ${vizinhos.length + descartados.length} de outro patamar ficaram de fora.`;
     }
   } else if (proprios.length + vizinhos.length >= 2) {
-    const corrigidos = vizinhos.map(c => {
-      const fator = Math.max(1 - TETO_CORRECAO, Math.min(1 + TETO_CORRECAO, multRef / c._mult));
+    const corrigidos = vizinhos.map(({ _fator, ...c }) => {
+      const fator = Math.max(1 - TETO_CORRECAO, Math.min(1 + TETO_CORRECAO, _fator || 1));
       const bruto = Number(c.precoM2) || 0;
       const pct = Math.round((fator - 1) * 100);
       return {
@@ -446,7 +478,8 @@ function filtrarComparativosPorBairro(resultado, bairroRef, cidadeRef = 'Anápol
     usados = [...proprios, ...corrigidos];
     if (corrigidos.length) {
       confianca = confianca === 'alta' ? 'media' : 'baixa';
-      notaAmostra = `Só ${proprios.length} anúncio(s) do próprio padrão de ${bairroRef} — ${corrigidos.length} de bairro vizinho entraram corrigidos pelo padrão de preço (teto ±30%).`;
+      const outros = [...new Set(corrigidos.map((c) => c.bairro).filter(Boolean))].join(', ');
+      notaAmostra = `Só ${proprios.length} anúncio(s) do próprio padrão de ${bairroRef} — ${corrigidos.length} de outro(s) bairro(s) (${outros}) entraram${corrigidos.some((c) => c.precoM2 !== c.precoM2Bruto) ? ' corrigidos pelo padrão de preço (teto ±30%)' : ''}.`;
     }
   } else {
     // Sobrou menos de 2: devolve o original, mas assumindo que a amostra é fraca.
@@ -486,6 +519,17 @@ function filtrarComparativosPorBairro(resultado, bairroRef, cidadeRef = 'Anápol
     confianca,
     notaAmostra,
   };
+}
+
+/** Distância nunca derruba a avaliação: erro do Google = segue sem medir. */
+async function filtrarPorDistanciaSeguro(resultado, geoInfo, cidade, bairro) {
+  try {
+    const { filtrarPorDistancia } = require('./geoValidacao');
+    return await filtrarPorDistancia(resultado, geoInfo, cidade, bairro);
+  } catch (e) {
+    console.warn('[Distância] falhou:', e.message);
+    return resultado;
+  }
 }
 
 async function estimarPrecoComIA(dadosImovel) {
@@ -1043,6 +1087,7 @@ IMPORTANTE: o campo "bairro" em cada comparativo deve conter o nome exato do bai
     // Filtro de bairro: remove comparativos de bairros com padrão muito diferente do avaliado
     // Evita que Perplexity misture bairros premium com bairros antigos/populares
     // Exemplo: casa do Centro não deve comparar com Residencial Verona ou Anápolis City
+    resultado = await filtrarPorDistanciaSeguro(resultado, geoInfo, cidade, bairro);
     resultado = filtrarComparativosPorBairro(resultado, bairro, cidade);
 
     // Filtro de relevância: remove imóveis de tamanho muito diferente (apartamentos e casas)
@@ -1144,7 +1189,8 @@ Retorne SOMENTE JSON: {"comparativos":[{"area":N,"preco":N,"precoM2":N,"bairro":
       }
       const citations = retryBusca.fontes;
       retryResult = dedupComparativos(retryResult);
-      retryResult = filtrarComparativosPorBairro(retryResult, bairro);
+      retryResult = await filtrarPorDistanciaSeguro(retryResult, geoInfo, cidade, bairro);
+      retryResult = filtrarComparativosPorBairro(retryResult, bairro, cidade);
       if ((tipo === 'apartamento' || tipo === 'casa') && metragem > 0) {
         retryResult = filtrarRelevanciaApartamento(retryResult, metragem, quartos, tipo);
       }
@@ -1301,6 +1347,6 @@ RETORNE SOMENTE JSON válido:
   }
 }
 
-module.exports = { estimarPrecoComIA, estimarPrecoPredio, filtrarComparativosPorBairro, dedupComparativos,
+module.exports = { estimarPrecoComIA, estimarPrecoPredio, filtrarComparativosPorBairro, filtrarPorDistanciaSeguro, dedupComparativos,
                    filtrarRelevanciaApartamento, filtrarRelevanciaComercial, confiancaPorAmostra,
                    confiancaPorDispersao, medianaDe, maisConservadora };

@@ -218,6 +218,6 @@ function tabelaFipe(tipo, finalidade) {
 }
 
 module.exports = {
-  getAncora, getBaseVenda, getBaseAluguel, getBaseLote, tabelaFipe, filtrarCompsSanos,
+  getAncora, getBaseVenda, getBaseAluguel, getBaseLote, tabelaFipe, filtrarCompsSanos, pgvVenal,
   EBM_VENDA_M2, ALUGUEL_YIELD_MES, LOTE_FRACAO, FIPE_BAIRROS, VENDA_MIN, VENDA_MAX,
 };

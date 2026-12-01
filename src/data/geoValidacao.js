@@ -1,5 +1,6 @@
 const { Client } = require('@googlemaps/google-maps-services-js');
 const cache = require('./cacheFile');
+const osm = require('./nominatim');
 
 const client = new Client({});
 const GEO_CACHE_TTL = 604800; // 7 dias
@@ -18,6 +19,9 @@ const GEO_CACHE_TTL = 604800; // 7 dias
  * - viasProximas: avenidas/ruas principais próximas
  */
 async function validarEndereco(cidade, bairro, endereco) {
+  // Google só se pedirem explicitamente (GEO_PROVEDOR=google): desde dez/2026
+  // a chave responde 403 e o dono decidiu não pagar. Padrão = OpenStreetMap.
+  if (process.env.GEO_PROVEDOR !== 'google') return validarEnderecoOSM(cidade, bairro, endereco);
   const apiKey = process.env.GOOGLE_PLACES_API_KEY;
   if (!apiKey) return null;
 
@@ -108,6 +112,57 @@ async function validarEndereco(cidade, bairro, endereco) {
 
   } catch (err) {
     console.error(`[Geo] Erro:`, err.message);
+    return null;
+  }
+}
+
+/**
+ * validarEndereco pelo OpenStreetMap — mesmo formato de saída do Google.
+ * Tenta "rua, bairro, cidade"; se a rua não existir no mapa, cai para o
+ * centro do bairro (ainda serve para vizinhos e distância dos anúncios).
+ */
+async function validarEnderecoOSM(cidade, bairro, endereco) {
+  const cacheKey = `geoosm_${endereco || ''}_${bairro}_${cidade}`.toLowerCase().replace(/\s/g, '_').slice(0, 200);
+  const emCache = cache.get(cacheKey);
+  if (emCache) return emCache;
+  try {
+    let ponto = endereco ? await osm.buscar(`${endereco}, ${bairro}, ${cidade}`, cidade) : null;
+    let precisao = 'endereço';
+    if (!ponto) { ponto = await osm.buscar(`${bairro}, ${cidade}`, cidade); precisao = 'bairro'; }
+    if (!ponto) {
+      console.warn(`[Geo/OSM] Não achou: ${endereco || ''} ${bairro}, ${cidade}`);
+      return { valido: false, motivo: 'Bairro não encontrado no OpenStreetMap' };
+    }
+    const location = { lat: ponto.lat, lng: ponto.lng };
+
+    // Vizinhos: 4 pontos a ~1 km (sequencial — 1 consulta/s)
+    const off = 0.009;
+    const vizinhos = [];
+    for (const p of [[off, 0], [-off, 0], [0, off], [0, -off]]) {
+      const r = await osm.reverso(location.lat + p[0], location.lng + p[1]);
+      if (r && r.bairro) vizinhos.push(r.bairro);
+    }
+    const centro = await osm.centroCidade(cidade);
+    const distanciaCentroKm = centro ? Math.round(haversine(location.lat, location.lng, centro.lat, centro.lng) * 10) / 10 : null;
+    const bairroMapa = ponto.bairro || bairro;
+    const resultado = {
+      valido: true,
+      fonteGeo: 'OpenStreetMap',
+      precisao,
+      enderecoCompleto: ponto.nome,
+      lat: location.lat,
+      lng: location.lng,
+      bairroGoogle: bairroMapa,
+      cidadeGoogle: ponto.cidade || cidade,
+      bairrosProximos: [...new Set(vizinhos)].filter((b) => b.toLowerCase() !== String(bairroMapa).toLowerCase() && b.toLowerCase() !== String(bairro).toLowerCase()),
+      distanciaCentroKm,
+      viasProximas: ponto.rua ? [ponto.rua] : [],
+    };
+    console.log(`[Geo/OSM] ${resultado.enderecoCompleto} (${precisao}) | Vizinhos: ${resultado.bairrosProximos.join(', ')} | ${distanciaCentroKm} km do centro`);
+    cache.set(cacheKey, resultado, GEO_CACHE_TTL);
+    return resultado;
+  } catch (err) {
+    console.error('[Geo/OSM] Erro:', err.message);
     return null;
   }
 }
@@ -319,30 +374,76 @@ function haversine(lat1, lng1, lat2, lng2) {
  * vizinho mais valorizado que o bairro (decisão do chamador).
  */
 async function medirFronteira(location, alvos = []) {
-  const apiKey = process.env.GOOGLE_PLACES_API_KEY || process.env.GOOGLE_MAPS_API_KEY;
-  if (!apiKey || !location || !alvos.length) return null;
-  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  if (!location || !alvos.length) return null;
+  const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
   const alvosN = alvos.map(norm);
   const dirs = [['norte', 0, 1], ['nordeste', 1, 1], ['leste', 1, 0], ['sudeste', 1, -1], ['sul', 0, -1], ['sudoeste', -1, -1], ['oeste', -1, 0], ['noroeste', -1, 1]];
   const mLat = 1 / 111320, mLng = 1 / (111320 * Math.cos(location.lat * Math.PI / 180));
-  let melhor = null;
-  for (const raio of [150, 300, 500]) {
-    const sondas = dirs.map(async ([nome, dx, dy]) => {
+  // OpenStreetMap: 1 consulta/s, então 2 raios (16 sondas no pior caso), não 3.
+  for (const raio of [200, 400]) {
+    const achados = [];
+    for (const [nome, dx, dy] of dirs) {
       const k = (dx && dy) ? Math.SQRT1_2 : 1;
-      const p = { lat: location.lat + dy * k * raio * mLat, lng: location.lng + dx * k * raio * mLng };
-      try {
-        const res = await client.reverseGeocode({ params: { latlng: p, key: apiKey, language: 'pt-BR', result_type: ['sublocality_level_1', 'neighborhood', 'sublocality'] } });
-        for (const r of (res.data.results || []).slice(0, 2)) {
-          const b = getComponent(r.address_components, 'sublocality_level_1') || getComponent(r.address_components, 'sublocality') || getComponent(r.address_components, 'neighborhood');
-          if (b && alvosN.includes(norm(b))) return { bairro: b, direcao: nome, distanciaM: raio };
-        }
-      } catch { /* ignore */ }
-      return null;
-    });
-    const achados = (await Promise.all(sondas)).filter(Boolean);
-    if (achados.length) { melhor = achados[0]; melhor.direcoes = [...new Set(achados.map((a) => a.direcao))]; break; }
+      const r = await osm.reverso(location.lat + dy * k * raio * mLat, location.lng + dx * k * raio * mLng);
+      if (r && r.bairro && alvosN.includes(norm(r.bairro))) achados.push({ bairro: r.bairro, direcao: nome, distanciaM: raio });
+    }
+    if (achados.length) return { ...achados[0], direcoes: [...new Set(achados.map((x) => x.direcao))] };
   }
-  return melhor;
+  return null;
 }
 
-module.exports = { validarEndereco, medirFronteira };
+/**
+ * Onde fica o BAIRRO de um anúncio? Geocodifica "bairro, cidade" no
+ * OpenStreetMap e devolve { lat, lng } — ou null quando não acha o bairro
+ * (resposta com a cidade inteira não serve para medir distância).
+ */
+async function geocodificarBairro(cidade, bairro) {
+  if (!bairro) return null;
+  const r = await osm.buscar(`${bairro}, ${cidade}`, cidade);
+  return r ? { lat: r.lat, lng: r.lng } : null;
+}
+
+/**
+ * ANÚNCIO LONGE NÃO É COMPARÁVEL.
+ *
+ * Visto em produção (01/12/2026, casa para alugar no Jardim Esperança): a
+ * Perplexity não achou anúncio no bairro e devolveu casas de Anápolis inteira
+ * (Jardim das Américas, Samambaias, Anápolis City...). O filtro de padrão não
+ * pegou porque o bairro não estava na tabela, e o laudo escreveu "3 anúncios
+ * em Jardim Esperança".
+ *
+ * Mede a distância de cada anúncio até o imóvel (pelo centro do bairro do
+ * anúncio) e marca `distanciaKm`. Acima de RAIO_MAX_KM sai da amostra — desde
+ * que sobrem pelo menos 2; senão fica tudo, marcado, com a nota dizendo isso.
+ * Anúncio do MESMO bairro nunca é medido nem cortado.
+ */
+const RAIO_MAX_KM = 4;
+async function filtrarPorDistancia(resultado, geoInfo, cidade, bairroRef) {
+  const comps = resultado && resultado.comparativos;
+  if (!Array.isArray(comps) || !comps.length || !geoInfo || !geoInfo.lat) return resultado;
+  const n = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+  const ref = n(bairroRef);
+  const nomes = [...new Set(comps.map((c) => String(c.bairro || '').trim()).filter((b) => b && n(b) !== ref))].slice(0, 12);
+  const pos = {};
+  await Promise.all(nomes.map(async (b) => { pos[n(b)] = await geocodificarBairro(cidade, b); }));
+
+  const marcados = comps.map((c) => {
+    const b = n(c.bairro);
+    if (!b || b === ref) return { ...c, distanciaKm: b === ref ? 0 : null };
+    const p = pos[b];
+    if (!p) return { ...c, distanciaKm: null };
+    return { ...c, distanciaKm: Math.round(haversine(geoInfo.lat, geoInfo.lng, p.lat, p.lng) * 10) / 10 };
+  });
+  const longe = marcados.filter((c) => c.distanciaKm != null && c.distanciaKm > RAIO_MAX_KM);
+  const perto = marcados.filter((c) => !(c.distanciaKm != null && c.distanciaKm > RAIO_MAX_KM));
+  if (!longe.length) return { ...resultado, comparativos: marcados };
+  const lista = longe.map((c) => `${c.bairro} (${c.distanciaKm} km)`).join('; ');
+  if (perto.length < 2) {
+    console.warn(`[Distância] ${bairroRef}: ${longe.length} anúncio(s) a mais de ${RAIO_MAX_KM} km, mas sobrariam ${perto.length} — mantidos e marcados`);
+    return { ...resultado, comparativos: marcados, confianca: 'baixa', notaDistancia: `Não há anúncios suficientes perto do imóvel: ${lista} estão a mais de ${RAIO_MAX_KM} km. Trate o valor como indicativo.` };
+  }
+  console.log(`[Distância] ${bairroRef}: ${marcados.length} → ${perto.length} anúncios; fora do raio de ${RAIO_MAX_KM} km: ${lista}`);
+  return { ...resultado, comparativos: perto, anunciosAnalisados: perto.length, notaDistancia: `${longe.length} anúncio(s) a mais de ${RAIO_MAX_KM} km do imóvel ficaram de fora: ${lista}.` };
+}
+
+module.exports = { validarEndereco, medirFronteira, geocodificarBairro, filtrarPorDistancia, RAIO_MAX_KM };

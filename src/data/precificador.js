@@ -268,6 +268,7 @@ async function calcularPreco(dadosImovel) {
           // versao do motor que ainda contava o mesmo anuncio duas vezes, e a
           // media do filtro de bairro precisa ver a lista ja limpa.
           analiseIA = dedupComparativos(analiseIA);
+          analiseIA = await require('./analistaIA').filtrarPorDistanciaSeguro(analiseIA, dadosEnriquecidos.geoInfo, cidade, bairro);
           const limpo = filtrarComparativosPorBairro(analiseIA, bairro, cidade);
           if (limpo && limpo.precoMedioM2 > 0) {
             if (limpo.precoMedioM2 !== analiseIA.precoMedioM2) {
@@ -514,6 +515,7 @@ async function calcularPreco(dadosImovel) {
     ? 'Preço apurado em negócios FECHADOS no bairro (o que foi pago)'
     : 'Preço baseado em amostragem de mercado'];
   if (notaPredio) ajustesDescricao.unshift(notaPredio);
+  if (analiseIA?.notaDistancia) ajustesDescricao.push(analiseIA.notaDistancia);
   if (notaAmostra) ajustesDescricao.push(notaAmostra);
   if (sinalFechamentos) {
     const { textoNegociacao } = require('./fechamentos');

@@ -38,7 +38,19 @@ async function montarReferencias(dados, resultado) {
   const compsM2 = comps.map((c) => Number(c.precoM2) || (Number(c.area) > 0 ? Number(c.preco) / Number(c.area) : 0)).filter((v) => v > 0);
   const m2Bairro = Number(resultado.precoM2Mercado) || mediana(compsM2);
   if (m2Bairro > 0 && comps.length) {
-    itens.push({ chave: 'bairro', fonte: `Anúncios em ${bairro}`, detalhe: `${comps.length} anúncio(s) · mediana`, n: comps.length, m2: Math.round(m2Bairro), peso: comps.length >= 5 ? 3 : 1 });
+    // Só chama de "Anúncios em <bairro>" o que É do bairro. Quando a amostra
+    // veio de outros bairros (portal sem anúncio no local), o quadro diz de
+    // onde — antes escrevia "3 anúncios em Jardim Esperança" sobre casas do
+    // Jardim das Américas e das Samambaias.
+    const nN = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    const doBairro = comps.filter((c) => !c.bairro || nN(c.bairro) === nN(bairro) || nN(c.bairro).includes(nN(bairro)) || (nN(c.bairro).length > 4 && nN(bairro).includes(nN(c.bairro))));
+    const outros = [...new Set(comps.filter((c) => !doBairro.includes(c)).map((c) => cap(c.bairro)))];
+    const dist = comps.map((c) => Number(c.distanciaKm)).filter((d) => d > 0);
+    const distTxt = dist.length ? ` · até ${Math.max(...dist).toLocaleString('pt-BR')} km do imóvel` : '';
+    const fonte = !outros.length ? `Anúncios em ${bairro}`
+      : !doBairro.length ? `Anúncios de outros bairros (${outros.join(', ')})`
+      : `Anúncios em ${bairro} e outros bairros (${outros.join(', ')})`;
+    itens.push({ chave: 'bairro', fonte, detalhe: `${comps.length} anúncio(s) · mediana${outros.length ? ` · ${doBairro.length} do próprio bairro` : ''}${distTxt}`, n: comps.length, m2: Math.round(m2Bairro), peso: comps.length >= 5 && doBairro.length >= 3 ? 3 : 1 });
   }
 
   // 2. vizinhos — só quando a amostra do bairro é curta (custa scraping)
