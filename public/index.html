@@ -2,9 +2,17 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Precifica Aí · by Bens — Avaliação Imobiliária Inteligente</title>
   <link rel="icon" type="image/png" href="/favicon.png" />
+  <!-- App instalável: no iPhone, Safari → Compartilhar → Adicionar à Tela de Início -->
+  <meta name="theme-color" content="#013EF8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Precifica Aí" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -522,6 +530,66 @@
     .lx-verd.alto { background: #fef2f2; border-color: #fecaca; color: #7f1d1d; }
     .lx-verd.medio { background: #fffbeb; border-color: #fde68a; color: #78350f; }
     .lx-verd.bom { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
+
+    /* ======================================================================
+       CELULAR — a tela cabe em 390 px e funciona instalada na tela de início.
+       ====================================================================== */
+    /* Item de grade nasce com min-width:auto. A fileira de abas (que rola de
+       lado) tem ~1.400 px de conteúdo, empurrava a coluna única para essa
+       largura e a página inteira estourava: campos e botões cortados à direita. */
+    .wrap > * { min-width: 0; }
+    html { -webkit-text-size-adjust: 100%; }
+    /* html e body com height:100% prendiam o body em UMA tela de altura, e a
+       barra do topo (sticky) sumia depois da primeira rolagem. */
+    body { height: auto; }
+    .result { scroll-margin-top: 76px; }   /* não esconder o topo do laudo atrás da barra fixa */
+    .nav-sair { margin-left: 10px; height: 34px; padding: 0 12px; border-radius: 100px; border: 1px solid var(--line);
+      background: #fff; color: var(--muted); font: 600 12px/1 'Inter', inherit; cursor: pointer; }
+    .nav-sair:hover { color: var(--ink); border-color: var(--line2); }
+    /* app instalado: respeita o entalhe e a barra de gestos do iPhone */
+    .nav { padding-top: calc(10px + env(safe-area-inset-top)); padding-left: max(28px, env(safe-area-inset-left)); padding-right: max(28px, env(safe-area-inset-right)); }
+    .foot { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+
+    @media (max-width: 700px) {
+      :root { --h-ctl: 46px; }
+      /* o iPhone dá zoom sozinho ao focar campo com letra menor que 16 px */
+      input, select, textarea { font-size: 16px; }
+      input[type=file] { font-size: 14px; padding: 12px; }
+      input[type=file]::file-selector-button { padding: 10px 14px; }
+      .nav { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); min-height: 56px; }
+      .nav .pill { display: none; }
+      .nav-sair { height: 40px; padding: 0 14px; font-size: 13px; }
+      /* rótulo de duas linhas num lado da dupla não pode desalinhar os campos */
+      .row { align-items: end; }
+      .hero { padding: 16px 16px 0; }
+      .hero h2 { font-size: 22px; }
+      .hero p { font-size: 13px; }
+      .wrap, .wrap.has-result, .wrap:not(.has-result) { padding: 12px 12px 28px; gap: 12px; }
+      .pane, .wrap:not(.has-result) .pane { padding: 16px 14px 6px; }
+      /* abas: fileira que rola de ponta a ponta, com alvo de toque de 44 px */
+      .tabs { margin: 0 -12px; padding: 2px 12px 8px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+      .tab { min-height: 44px; padding: 0 14px; scroll-snap-align: start; }
+      .btn-sm, .btn.btn-sm { height: 40px; padding: 0 14px; font-size: 13px; }
+      .btn-primary { height: 52px; font-size: 16px; }
+      .pdf-bar > * { flex: 1 1 100%; }
+      .result { min-height: 0; border-radius: var(--r-lg); }
+      .result-head { padding: 12px 14px; }
+      .laudo { padding: 16px 14px 22px; }
+      .laudo.lx { padding: 16px 14px 22px; }
+      .lx-kv { grid-template-columns: minmax(104px, 40%) 1fr; }
+      .lx-kv .l, .lx-kv .v { padding: 8px 10px; overflow-wrap: anywhere; }
+      .px-hero { padding: 18px 16px; }
+      .px-hero .val { letter-spacing: -1px; }
+      .px-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .px-tile .v { font-size: 16px; overflow-wrap: anywhere; }
+      .px-top { flex-direction: column; align-items: stretch; }
+      .px-top .btn-pdf { height: 44px; }
+      /* tabela larga rola dentro do próprio bloco, não arrasta a página */
+      .px-tbl, .fipe-table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      .laudo a, .laudo p, .laudo li, .hist-row .h-main, .hist-row .h-sub { overflow-wrap: anywhere; }
+      .chat-thread { height: 52vh; }
+      .foot { padding-left: 16px; padding-right: 16px; }
+    }
   </style>
 </head>
 <body>
@@ -535,6 +603,7 @@
     </div>
     <div class="spacer"></div>
     <div class="pill"><span class="dot"></span> Online · Goiás</div>
+    <button class="nav-sair" type="button" onclick="sair()">Sair</button>
   </nav>
 
   <!-- HERO -->
@@ -1665,6 +1734,77 @@
   </footer>
 
   <script>
+    // ── Rede: login e análises longas em segundo plano ────────────────────
+    // Todas as chamadas da tela passam por aqui sem mudar uma linha delas:
+    //  1. Sessão vencida (401) leva para a tela de login.
+    //  2. Rota demorada (laudo, matrícula, ponto comercial…) vira TAREFA: o
+    //     servidor responde na hora com um número e a tela pergunta "ficou
+    //     pronto?" a cada poucos segundos. Se o celular bloquear a tela ou o
+    //     app for para o fundo, a pergunta é refeita na volta — antes a
+    //     resposta se perdia junto com a conexão.
+    (function () {
+      const fetchDireto = window.fetch.bind(window);
+      const LONGAS = new Set([
+        '/avaliar', '/avaliar/ler-fotos', '/matricula/ler', '/matricula/avaliar', '/terreno/ler', '/terreno',
+        '/ponto-comercial', '/melhor-bairro', '/viabilidade-aluguel', '/rotatividade', '/predio', '/bts', '/radar',
+        '/captacao', '/filiais', '/contato', '/email-prospeccao', '/fazenda', '/avaliar-empresa', '/decisao',
+        '/repasse', '/chat'
+      ]);
+      const json = (corpo, status) => new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } });
+      const irParaLogin = () => { location.href = '/login'; };
+
+      // Espera `ms` — ou menos, se a tela voltar a ficar visível antes disso.
+      function esperar(ms) {
+        return new Promise((resolve) => {
+          const fim = () => { clearTimeout(t); document.removeEventListener('visibilitychange', aoVoltar); resolve(); };
+          const aoVoltar = () => { if (document.visibilityState === 'visible') fim(); };
+          const t = setTimeout(fim, ms);
+          document.addEventListener('visibilitychange', aoVoltar);
+        });
+      }
+
+      async function emSegundoPlano(caminho, opts) {
+        const corpo = typeof opts.body === 'string' && opts.body ? opts.body : '{}';
+        const r = await fetchDireto('/api/jobs', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: '{"rota":' + JSON.stringify(caminho) + ',"corpo":' + corpo + '}'
+        });
+        if (r.status === 401) { irParaLogin(); return r; }
+        if (r.status !== 202) return r;
+        const { jobId } = await r.json();
+        const inicio = Date.now();
+        while (Date.now() - inicio < 12 * 60 * 1000) {
+          await esperar(Date.now() - inicio < 20000 ? 1500 : 3000);
+          let s;
+          try { s = await fetchDireto('/api/jobs/' + jobId, { cache: 'no-store' }); }
+          catch { continue; }   // sem rede agora (tela bloqueada, troca de antena): tenta de novo
+          if (s.status === 401) { irParaLogin(); return s; }
+          if (s.status === 404) return json({ error: 'O servidor reiniciou no meio da análise. Veja o Histórico ou tente de novo.' }, 503);
+          const d = await s.json().catch(() => null);
+          if (d && d.status === 'pronto') return json(d.corpo === undefined ? null : d.corpo, d.http || 200);
+        }
+        return json({ error: 'A análise demorou mais que o esperado. Veja o Histórico em alguns minutos.' }, 504);
+      }
+
+      window.fetch = async function (recurso, opts) {
+        opts = opts || {};
+        const url = typeof recurso === 'string' ? recurso : ((recurso && recurso.url) || '');
+        const ehApi = url.startsWith('/api/');
+        if (ehApi && String(opts.method || 'GET').toUpperCase() === 'POST' && !opts.signal) {
+          const caminho = url.slice(4).split('?')[0];
+          if (LONGAS.has(caminho)) return emSegundoPlano(caminho, opts);
+        }
+        const r = await fetchDireto(recurso, opts);
+        if (r.status === 401 && ehApi) irParaLogin();
+        return r;
+      };
+    })();
+
+    async function sair() {
+      try { await fetch('/api/logout', { method: 'POST' }); } catch {}
+      location.href = '/login';
+    }
+
     const sessionId = 'web_' + Math.random().toString(36).substring(2, 10);
     let busy = false;
 
@@ -1676,7 +1816,10 @@
       // O Google nao tem mais cota fixa de US$200 — mostra o que sabemos de
       // verdade (chamadas deste app e o custo estimado), nao uma porcentagem
       // de um credito que nao existe mais.
-      if (u.google && !u.google.erro) partes.push(`Google: <b>${u.google.hoje}/${u.google.tetoDia}</b> hoje · ${u.google.usados} no mês (~R$ ${u.google.custoEstimadoBRL})`);
+      if (u.google && !u.google.erro) partes.push(`Google: <b>${u.google.hoje}/${u.google.tetoDia}</b> hoje · ${u.google.usados}${u.google.franquiaMes ? ' de ' + u.google.franquiaMes + ' grátis' : ''} no mês${u.google.custoEstimadoBRL ? ' (~R$ ' + u.google.custoEstimadoBRL + ')' : ''}`);
+      // Fonte fora do ar (ex.: conta do proxy suspensa) aparece por extenso:
+      // o laudo piorando em silêncio foi o que custou dois meses em 2026.
+      if (u.alertas && u.alertas.length) partes.push(`⚠️ <b>${esc(u.alertas[0])}</b>`);
       if (partes.length) c.innerHTML = ` &nbsp;|&nbsp; ${partes.join(' · ')}`;
       if (u.alertas && u.alertas.length) c.classList.add('alerta');
     }).catch(() => {});
@@ -1749,7 +1892,15 @@
         .replace(/_(.*?)_/g, '<em>$1</em>');
     }
 
-    function usarResultado() { const w = document.querySelector('.wrap'); if (w) w.classList.add('has-result'); }
+    function usarResultado() {
+      const w = document.querySelector('.wrap'); if (w) w.classList.add('has-result');
+      // Em tela estreita o resultado fica ABAIXO do formulário: sem rolar até
+      // ele, quem toca em Avaliar no celular não vê nem o "consultando…".
+      if (window.matchMedia('(max-width: 1180px)').matches) {
+        const r = document.querySelector('.result');
+        if (r) requestAnimationFrame(() => r.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      }
+    }
     function showSpinner(msg) {
       usarResultado();
       document.getElementById('result-tag').textContent = 'consultando…';
