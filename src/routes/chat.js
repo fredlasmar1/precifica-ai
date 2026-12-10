@@ -1424,6 +1424,13 @@ router.get('/uso', async (req, res) => {
       : 'Desligado: o motor usa a Perplexity, que já traz anúncio real com fonte citada.',
   };
   if (ligado && !process.env.ZYTE_API_KEY) out.alertas.push('SCRAPING_ATIVO=1 mas não há ZYTE_API_KEY — o scraping vai sair sem proxy e o Cloudflare bloqueia.');
+  // Conta do proxy recusada na última tentativa (suspensa ou chave inválida):
+  // o painel mostra o motivo em vez de deixar o laudo piorar em silêncio.
+  try {
+    const sit = require('../data/portais').situacaoProxy();
+    out.scraping.situacao = sit.ok ? 'ok' : sit.motivo;
+    if (ligado && !sit.ok) out.alertas.push(`Portais fora do ar: ${sit.motivo}.`);
+  } catch {}
   try {
     const usados = await require('../data/database').obterUso('google_places');
     // ⚠️ O credito de US$200/mes do Maps Platform ACABOU (Google encerrou em
@@ -1434,21 +1441,29 @@ router.get('/uso', async (req, res) => {
     // Nao da para afirmar a cota atual sem ler o console, entao o painel para
     // de prometer cota e passa a mostrar o que ele SABE: quantas chamadas ESTE
     // app fez e o custo estimado delas.
+    //
+    // Conferido na tabela oficial em dez/2026: o SKU que este app usa
+    // ("Places - Nearby Search", legado) tem 5.000 chamadas grátis por mês e
+    // custa US$ 32 por mil depois disso. A franquia é da CONTA DE FATURAMENTO
+    // inteira, então outro projeto na mesma conta divide os 5.000 — por isso
+    // a estimativa abaixo vale "se este app for o único a usar o mapa".
+    const FRANQUIA_MES = 5000;
     const USD_POR_BUSCA = 0.032;   // Nearby Search (legado), ordem de grandeza
     const USD_BRL = 5.4;
-    const custoEstimadoBRL = Math.round(usados * USD_POR_BUSCA * USD_BRL * 100) / 100;
+    const custoEstimadoBRL = Math.round(Math.max(0, usados - FRANQUIA_MES) * USD_POR_BUSCA * USD_BRL * 100) / 100;
     const hoje = await require('../data/database').obterUsoDia('google_places');
     const tetoDia = Number(process.env.GOOGLE_TETO_DIA) || 300;
     const tetoMes = Number(process.env.GOOGLE_TETO_MES) || 1500;
     out.google = {
       usados, hoje, tetoDia, tetoMes,
+      franquiaMes: FRANQUIA_MES,
       custoEstimadoBRL,
       pctDia: Math.round((hoje / tetoDia) * 100),
-      nota: 'Chamadas feitas por ESTE app, com trava própria. O crédito de US$200/mês do Maps acabou em 2025 — confira a fatura real no console do Google Cloud.',
+      nota: 'Chamadas feitas por ESTE app, com trava própria. As primeiras 5.000 buscas do mês são gratuitas (franquia por conta de faturamento, dividida com outros projetos que usem o mapa); depois, US$ 32 por mil. Confira a fatura real no console do Google Cloud.',
     };
     if (hoje >= tetoDia) out.alertas.push(`🛑 Teto DIÁRIO do Google atingido (${hoje}/${tetoDia}) — o app parou de consultar o mapa hoje.`);
     else if (hoje >= tetoDia * 0.8) out.alertas.push(`Google: ${hoje}/${tetoDia} buscas hoje (${Math.round(hoje / tetoDia * 100)}% do teto diário).`);
-    if (usados >= 3000) out.alertas.push(`Google Maps: ${usados} buscas deste app (~R$ ${custoEstimadoBRL}). Confira a fatura no console.`);
+    if (usados >= FRANQUIA_MES * 0.6) out.alertas.push(`Google Maps: este app já usou ${usados} das ${FRANQUIA_MES} buscas gratuitas do mês${custoEstimadoBRL ? ` (~R$ ${custoEstimadoBRL} acima da franquia)` : ''}. Confira a fatura no console.`);
   } catch (e) { out.google = { erro: e.message }; }
   res.json(out);
 });

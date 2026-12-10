@@ -1,13 +1,7 @@
 const { pesquisar: pesquisarPplx } = require('./perplexity');
-const { completar: completarLLM } = require('../agent/llm');
+const { completar: completarLLM, iaDisponivel } = require('../agent/llm');
 const axios = require('axios');
-const OpenAI = require('openai');
 
-let _openai = null;
-function getOpenAI() {
-  if (!_openai && process.env.OPENAI_API_KEY) _openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  return _openai;
-}
 
 /**
  * ANÁLISE DE PONTO COMERCIAL — "Buscador Inteligente Comercial"
@@ -220,7 +214,7 @@ async function gerarMapaEstatico(center, pontos) {
 
 /** Extrai o ramo do negócio de uma pergunta em linguagem natural (via IA). */
 async function extrairRamo(pergunta) {
-  const client = getOpenAI();
+  const client = iaDisponivel();
   const txt = String(pergunta || '').trim();
   if (!txt) return null;
   if (!client) return txt; // sem IA, usa o texto cru
@@ -238,7 +232,7 @@ function semCit(s) { return String(s == null ? '' : s).replace(/\s*\[\d+\](\[\d+
 
 /** Ticket médio + faturamento mensal estimado (IA, escalado pela renda do bairro). */
 async function estimarTicketMedio(ramo, bairro, cidade, rendaTier) {
-  const client = getOpenAI();
+  const client = iaDisponivel();
   if (!client) return null;
   try {
     const r = await completarLLM({ forte: false, maxTokens: 400, messages: [
@@ -439,7 +433,7 @@ async function analisarPontoComercial(lat, lng, ramo, ctx = {}) {
  * já calculados. Usa gpt-4o-mini (barato, ~US$0,002/parecer). Falha = null.
  */
 async function gerarParecerIA(a) {
-  const client = getOpenAI();
+  const client = iaDisponivel();
   if (!client) return null;
   const resumo = {
     ramo: a.ramo, bairro: a.bairro, score: a.score, veredito: a.veredito,
@@ -697,7 +691,7 @@ async function melhorBairro(ramo) {
 }
 
 async function gerarRespostaMelhorBairro(ramo, ranking) {
-  const client = getOpenAI();
+  const client = iaDisponivel();
   const top = ranking.slice(0, 5).map(r => ({
     bairro: r.bairro,
     concorrentes: `${r.concorrentes}${r.capado ? '+' : ''}`,

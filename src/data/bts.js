@@ -1,5 +1,5 @@
 const { pesquisar: pesquisarPplx } = require('./perplexity');
-const { completar: completarLLM } = require('../agent/llm');
+const { completar: completarLLM, iaDisponivel } = require('../agent/llm');
 // Estudo de viabilidade BTS (Build to Suit) — o investidor constrói um imóvel
 // sob medida para um inquilino corporativo que assina contrato longo (10–20 anos)
 // e paga aluguel. Diferente da INCORPORAÇÃO (aba Terrenos): ali constrói e VENDE
@@ -11,17 +11,11 @@ const { completar: completarLLM } = require('../agent/llm');
 // cap rate/veredito → melhor ramo para o ponto (Google Places) → empresas que
 // buscam expansão (base curada + busca web ao vivo com fontes) → parecer IA.
 
-const OpenAI = require('openai');
 const axios = require('axios');
 const { calcularPreco } = require('./precificador');
 const { getBaseVenda, getBaseLote } = require('./baseAnapolis');
 const { placesNearby, placesCountExato, coordsBairro } = require('./pontoComercial');
 
-let _openai = null;
-function getOpenAI() {
-  if (!_openai && process.env.OPENAI_API_KEY) _openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  return _openai;
-}
 
 // ── Parâmetros do estudo BTS ──
 // Custo de obra por m² construído (CUB-GO aprox., ref. 2026), por padrão de imóvel.
@@ -376,7 +370,7 @@ function formatarRadar(r) {
 }
 
 async function gerarParecerBTS(r) {
-  const client = getOpenAI();
+  const client = iaDisponivel();
   if (!client) return null;
   try {
     const m = (v) => `R$ ${Number(v).toLocaleString('pt-BR')}`;
@@ -677,8 +671,8 @@ function formatarContato(r) {
 
 // ── E-MAIL DE PROSPECÇÃO PERSONALIZADO (por IA, cada caso é um caso) ──
 async function gerarEmailProspeccao(input = {}) {
-  const client = getOpenAI();
-  if (!client) return { erro: 'IA indisponível (OPENAI_API_KEY não configurada).' };
+  const client = iaDisponivel();
+  if (!client) return { erro: 'IA indisponível (ANTHROPIC_API_KEY não configurada).' };
   const empresa = String(input.empresa || '').trim();
   if (!empresa) return { erro: 'Informe a rede/empresa-alvo.' };
   const formato = input.formato === 'whatsapp' ? 'whatsapp' : 'email';

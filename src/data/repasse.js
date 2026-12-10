@@ -1,5 +1,4 @@
-const { completar: completarLLM } = require('../agent/llm');
-const OpenAI = require('openai');
+const { completar: completarLLM, iaDisponivel } = require('../agent/llm');
 
 /**
  * MODO REPASSE — transforma uma avaliação de mercado em "repasse" (venda
@@ -8,11 +7,6 @@ const OpenAI = require('openai');
  * venda acelerado. A "FIPE do imóvel" = o valor de mercado (avaliação por
  * amostragem); o repasse é esse valor menos a margem.
  */
-let _openai = null;
-function getOpenAI() {
-  if (!_openai && process.env.OPENAI_API_KEY) _openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  return _openai;
-}
 
 /** Dias-base de venda no mercado, a partir da liquidez estimada. */
 function baseDias(indiceLiquidez) {
@@ -53,7 +47,7 @@ function calcularRepasse(resultado, descontoPct) {
 
 /** Estratégia de divulgação do repasse (IA, linguagem simples). */
 async function estrategiaRepasse(dados, r) {
-  const client = getOpenAI();
+  const client = iaDisponivel();
   if (!client) return null;
   try {
     const resp = await completarLLM({ forte: false, maxTokens: 700, messages: [

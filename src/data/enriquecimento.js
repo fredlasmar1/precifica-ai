@@ -1,5 +1,4 @@
-const { completar: completarLLM } = require('../agent/llm');
-const OpenAI = require('openai');
+const { completar: completarLLM, iaDisponivel } = require('../agent/llm');
 const { getAncora } = require('./baseAnapolis');
 
 /**
@@ -7,11 +6,6 @@ const { getAncora } = require('./baseAnapolis');
  * completo do mercado: rentabilidade (venda × aluguel), infraestrutura
  * próxima (Google Maps), tendência do bairro e simulação de financiamento.
  */
-let _openai = null;
-function getOpenAI() {
-  if (!_openai && process.env.OPENAI_API_KEY) _openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  return _openai;
-}
 
 /**
  * Rentabilidade: aluguel, yield anual e payback (anos).
@@ -126,7 +120,7 @@ async function infraestruturaProxima(lat, lng) {
 
 /** Tendência do bairro (IA, 1-2 frases). */
 async function tendenciaBairro(cidade, bairro, valorM2) {
-  const client = getOpenAI();
+  const client = iaDisponivel();
   if (!client) return null;
   try {
     const resp = await completarLLM({ forte: false, maxTokens: 250, messages: [

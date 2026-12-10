@@ -1,5 +1,4 @@
-const { completar: completarLLM } = require('../agent/llm');
-const OpenAI = require('openai');
+const { completar: completarLLM, iaDisponivel } = require('../agent/llm');
 const { getBaseVenda } = require('./baseAnapolis');
 
 /**
@@ -8,11 +7,6 @@ const { getBaseVenda } = require('./baseAnapolis');
  * patrimonial) + parecer em linguagem simples. Não é laudo contábil; é um
  * parecer mercadológico de apoio à negociação (corretor pode emitir).
  */
-let _openai = null;
-function getOpenAI() {
-  if (!_openai && process.env.OPENAI_API_KEY) _openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  return _openai;
-}
 const n = (v) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
 const brl0 = (v) => Math.round(n(v));
 
@@ -78,7 +72,7 @@ async function avaliarEmpresa(input = {}) {
 }
 
 async function gerarParecerEmpresa(r) {
-  const client = getOpenAI();
+  const client = iaDisponivel();
   if (!client) return null;
   try {
     const resp = await completarLLM({ forte: false, maxTokens: 700, messages: [

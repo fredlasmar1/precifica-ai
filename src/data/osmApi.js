@@ -1,4 +1,5 @@
 const axios = require('axios');
+const { UA_MAPAS } = require('./identificacao');
 
 const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
 
@@ -9,8 +10,72 @@ const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
 // estava fora do ar so por causa deste cabecalho.
 const OSM_HEADERS = {
   'Content-Type': 'application/x-www-form-urlencoded',
-  'User-Agent': 'PrecificaAI/1.0 (avaliacao imobiliaria; contato: fredlasmar@gmail.com)',
+  'User-Agent': UA_MAPAS,
 };
+
+// ─── Uma porta só para o Overpass: paciência curta, disjuntor e memória ─────
+//
+// Medido nos logs de 01/12/2026: com o Overpass público sobrecarregado (502,
+// 429 e timeout), cada consulta esperava 25 s + 40 s antes de desistir, e um
+// laudo faz até três consultas — a avaliação que leva 15 s passou de 110 s.
+// A resposta boa chega em 2 a 4 s; esperar um minuto por ela não a melhora.
+//
+//  - 2 tentativas, de 10 s e 15 s. É a MESMA pergunta nas duas (sem encolher
+//    o raio: resultado de raio menor responde outra pergunta e subconta).
+//  - Falhou as duas: disjuntor aberto por 5 min. As consultas seguintes voltam
+//    na hora com "sem dado" — o laudo já sabe seguir sem o OSM e dizer isso.
+//  - Deu certo: fica 30 dias no Postgres (places_cache) e 24 h em memória. O
+//    entorno de um endereço não muda de uma semana para a outra.
+const TENTATIVAS_MS = [10000, 15000];
+const DISJUNTOR_MS = 5 * 60 * 1000;
+const MEMORIA_MS = 24 * 60 * 60 * 1000;
+const CACHE_DIAS = 30;
+let _overpassForaAte = 0;
+const _memoria = new Map();   // chave -> { em, valor }
+
+/** @returns {Array|null} elementos do OSM, ou null se a fonte não respondeu. */
+async function consultarOverpass(query) {
+  if (Date.now() < _overpassForaAte) return null;
+  for (const timeout of TENTATIVAS_MS) {
+    try {
+      const response = await axios.post(OVERPASS_URL, `data=${encodeURIComponent(query)}`, {
+        timeout,
+        headers: OSM_HEADERS
+      });
+      // O Overpass às vezes responde 200 com a lista vazia e um `remark`
+      // ("runtime error: Query timed out"): isso é falha, não "não há nada aqui".
+      const aviso = response.data?.remark;
+      if (aviso && /error|timed out|out of memory/i.test(aviso)) throw new Error(`resposta incompleta (${aviso})`);
+      return response.data?.elements || [];
+    } catch (err) {
+      console.warn(`[OSM] Overpass falhou (timeout ${timeout / 1000}s): ${err.message}`);
+    }
+  }
+  _overpassForaAte = Date.now() + DISJUNTOR_MS;
+  console.warn('[OSM] Overpass fora do ar — consultas suspensas por 5 min; o laudo segue sem o mapa gratuito.');
+  return null;
+}
+
+/** ~110 m de precisão: duas consultas no mesmo quarteirão são a mesma pergunta. */
+function chaveCache(tipo, lat, lng, raio) {
+  return `osm|${tipo}|${Number(lat).toFixed(3)},${Number(lng).toFixed(3)}|${raio}`;
+}
+
+async function lerCache(chave) {
+  const m = _memoria.get(chave);
+  if (m && Date.now() - m.em < MEMORIA_MS) return m.valor;
+  try {
+    const guardado = await require('./database').lerPlacesCache(chave, CACHE_DIAS);
+    if (guardado) { _memoria.set(chave, { em: Date.now(), valor: guardado }); return guardado; }
+  } catch {}
+  return null;
+}
+
+function gravarCache(chave, valor) {
+  _memoria.set(chave, { em: Date.now(), valor });
+  if (_memoria.size > 500) _memoria.delete(_memoria.keys().next().value);
+  try { Promise.resolve(require('./database').gravarPlacesCache(chave, valor)).catch(() => {}); } catch {}
+}
 
 /**
  * OpenStreetMap (Overpass API) — Mapeamento detalhado de infraestrutura.
@@ -49,19 +114,18 @@ async function mapearInfraestrutura(lat, lng, raioMetros = 1000) {
   // A retentativa REPETE a mesma pergunta com mais paciencia. Nao encolhe o
   // raio: um resultado de 800m devolvido no lugar de um de 1.500m responde
   // outra pergunta e subconta sem avisar — foi assim que "Escolas: 0" apareceu
-  // num bairro com escola.
-  for (const timeout of [25000, 40000]) {
-    try {
-      const response = await axios.post(OVERPASS_URL, `data=${encodeURIComponent(query)}`, {
-        timeout,
-        headers: OSM_HEADERS
-      });
-      return classificarElementos(response.data?.elements || []);
-    } catch (err) {
-      console.warn(`[OSM] Overpass falhou (timeout ${timeout / 1000}s): ${err.message}`);
-    }
-  }
-  return null;
+  // num bairro com escola. (Tentativas, disjuntor e cache: consultarOverpass.)
+  const chave = chaveCache('infra', lat, lng, raioMetros);
+  const guardado = await lerCache(chave);
+  if (guardado) return guardado;
+
+  const elementos = await consultarOverpass(query);
+  if (!elementos) return null;
+  const resultado = classificarElementos(elementos);
+  // Lista vazia não vai para o cache: num mapa colaborativo pode ser falha
+  // passageira, e guardar "nada aqui" por 30 dias esconderia o bairro.
+  if (elementos.length) gravarCache(chave, resultado);
+  return resultado;
 }
 
 /**
@@ -204,23 +268,22 @@ async function buscarRuasPrincipais(lat, lng, raioMetros = 1500) {
     out tags;
   `;
 
-  try {
-    const response = await axios.post(OVERPASS_URL, `data=${encodeURIComponent(query)}`, {
-      timeout: 25000,
-      headers: OSM_HEADERS
-    });
+  const chave = chaveCache('ruas', lat, lng, raioMetros);
+  const guardado = await lerCache(chave);
+  if (guardado && Array.isArray(guardado.ruas)) return guardado.ruas;
 
-    const ruas = [];
-    for (const el of (response.data?.elements || [])) {
-      if (el.tags?.name && !ruas.includes(el.tags.name)) {
-        ruas.push(el.tags.name);
-      }
+  const elementos = await consultarOverpass(query);
+  if (!elementos) return [];   // fonte fora do ar: sem ruas neste laudo (não vai para o cache)
+
+  const ruas = [];
+  for (const el of elementos) {
+    if (el.tags?.name && !ruas.includes(el.tags.name)) {
+      ruas.push(el.tags.name);
     }
-    return ruas.slice(0, 15);
-  } catch (err) {
-    console.warn('[OSM] Erro buscar ruas:', err.message);
-    return [];
   }
+  const resultado = ruas.slice(0, 15);
+  if (resultado.length) gravarCache(chave, { ruas: resultado });
+  return resultado;
 }
 
 module.exports = { mapearInfraestrutura, buscarRuasPrincipais };
