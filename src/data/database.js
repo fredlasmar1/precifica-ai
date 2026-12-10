@@ -709,14 +709,23 @@ async function obterUso(servico) {
 
 // ─── Histórico de laudos (consulta) ─────────────────────────────
 async function salvarLaudo(p) {
-  const r = await pool.query(
-    `INSERT INTO laudos (kind, titulo, tipo, finalidade, cidade, bairro, endereco, condominio, valor, dados, resultado)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id, criado_em`,
-    [p.kind || 'imovel', p.titulo || null, p.tipo || null, p.finalidade || null, p.cidade || null,
-     p.bairro || null, p.endereco || null, p.condominio || null, p.valor || 0,
-     JSON.stringify(p.dados || {}), JSON.stringify(p.resultado || {})]
-  );
-  return r.rows[0];
+  // Oito rotas chamam isto SEM await: o laudo já foi entregue, guardar no
+  // histórico é bônus. Sem o try/catch, uma falha do banco virava rejeição não
+  // tratada e o Node derrubava o processo inteiro — junto com todo laudo que
+  // estivesse em andamento naquele momento.
+  try {
+    const r = await pool.query(
+      `INSERT INTO laudos (kind, titulo, tipo, finalidade, cidade, bairro, endereco, condominio, valor, dados, resultado)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id, criado_em`,
+      [p.kind || 'imovel', p.titulo || null, p.tipo || null, p.finalidade || null, p.cidade || null,
+       p.bairro || null, p.endereco || null, p.condominio || null, p.valor || 0,
+       JSON.stringify(p.dados || {}), JSON.stringify(p.resultado || {})]
+    );
+    return r.rows[0];
+  } catch (e) {
+    console.warn('[DB] laudo entregue, mas não foi guardado no histórico:', e.message);
+    return null;
+  }
 }
 async function listarLaudos(limit = 60) {
   const r = await pool.query(

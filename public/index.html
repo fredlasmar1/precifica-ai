@@ -532,9 +532,9 @@
     .lx-verd.bom { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
 
     /* ======================================================================
-       CELULAR — a tela cabe em 390 px e funciona instalada na tela de início.
+       AJUSTES GERAIS — valem em qualquer largura.
        ====================================================================== */
-    /* Item de grade nasce com min-width:auto. A fileira de abas (que rola de
+    /* Item de grade nasce com min-width:auto. A fileira de abas (que rolava de
        lado) tem ~1.400 px de conteúdo, empurrava a coluna única para essa
        largura e a página inteira estourava: campos e botões cortados à direita. */
     .wrap > * { min-width: 0; }
@@ -542,40 +542,140 @@
     /* html e body com height:100% prendiam o body em UMA tela de altura, e a
        barra do topo (sticky) sumia depois da primeira rolagem. */
     body { height: auto; }
-    .result { scroll-margin-top: 76px; }   /* não esconder o topo do laudo atrás da barra fixa */
     .nav-sair { margin-left: 10px; height: 34px; padding: 0 12px; border-radius: 100px; border: 1px solid var(--line);
       background: #fff; color: var(--muted); font: 600 12px/1 'Inter', inherit; cursor: pointer; }
     .nav-sair:hover { color: var(--ink); border-color: var(--line2); }
-    /* app instalado: respeita o entalhe e a barra de gestos do iPhone */
-    .nav { padding-top: calc(10px + env(safe-area-inset-top)); padding-left: max(28px, env(safe-area-inset-left)); padding-right: max(28px, env(safe-area-inset-right)); }
-    .foot { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+    /* A setinha dos campos de escolha tinha sumido: o "background: #fff" do
+       design system v2 apagava a imagem, e o select ficava com cara de campo de
+       texto (no celular, sem pista de que abre uma lista). */
+    select { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235a6a86' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>");
+      background-repeat: no-repeat; background-position: right 13px center; padding-right: 36px; }
+    /* peças que só existem na tela estreita */
+    .bnav, .res-voltar, .t-tela { display: none; }
 
-    @media (max-width: 700px) {
-      :root { --h-ctl: 46px; }
-      /* o iPhone dá zoom sozinho ao focar campo com letra menor que 16 px */
-      input, select, textarea { font-size: 16px; }
-      input[type=file] { font-size: 14px; padding: 12px; }
+    /* "Mais detalhes": o formulário de preço pede 4 campos; o resto é opcional
+       e fica recolhido aqui, no computador e no celular. */
+    .mais-det { margin: 2px 0 14px; border-top: 1px solid var(--line); }
+    .mais-det > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 14px 2px 12px; }
+    .mais-det > summary::-webkit-details-marker { display: none; }
+    .mais-det > summary::before { content: '+'; flex: 0 0 12px; font-weight: 700; font-size: 16px; line-height: 1; color: var(--blue); }
+    .mais-det[open] > summary::before { content: '–'; }
+    .mais-det .md-t { font-weight: 700; font-size: 13.5px; color: var(--blue); }
+    .mais-det .md-s { font-size: 12px; color: var(--muted2); }
+    .mais-det-in { padding-top: 4px; }
+    .wrap:not(.has-result) .mais-det-in { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); column-gap: 18px; align-items: start; }
+
+    /* aviso curto (campo faltando etc.) sem trocar de tela */
+    .toast { position: fixed; left: 16px; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 40; max-width: 520px; margin: 0 auto;
+      padding: 13px 16px; border-radius: 14px; background: #0e1729; color: #fff; font-size: 14px; line-height: 1.4; box-shadow: 0 12px 30px -10px rgba(14,23,41,.5); }
+    .toast[hidden] { display: none; }
+    .toast strong { color: #fff; font-weight: 700; }
+
+    /* ======================================================================
+       TELA ESTREITA (celular e tablet em pé, até 1180 px) — o app simples.
+       Uma coisa por tela: Início com duas ações, formulário de quatro campos,
+       resultado como tela própria e uma barra de cinco itens embaixo. Sem
+       cartões, sombras nem trilho de abas. Acima de 1180 px nada disto vale:
+       o trilho lateral continua como era.
+       ====================================================================== */
+    @media (max-width: 1180px) {
+      :root { --h-ctl: 50px; --bnav-h: 58px; }
+      body { background: #fff; padding-bottom: calc(var(--bnav-h) + env(safe-area-inset-bottom)); }
+
+      /* topo: só o nome da tela */
+      .nav { min-height: 52px; gap: 8px; background: rgba(255,255,255,.94);
+        padding: calc(8px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left)); }
+      .nav .pill, .nav-sair, .brand .titles .by { display: none; }
+      .brand .titles h1 { font-size: 18px; letter-spacing: -.3px; }
+      body[data-tela]:not([data-tela="inicio"]) .t-marca { display: none; }
+      body[data-tela]:not([data-tela="inicio"]) .t-tela { display: inline; }
+      .hero, .foot, .side { display: none; }
+
+      /* uma coluna, sem cartão: o conteúdo respira direto na tela */
+      .wrap, .wrap.has-result, .wrap:not(.has-result) { display: block; padding: 0; max-width: 640px; }
+      .card, .result { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+      .pane, .wrap:not(.has-result) .pane { padding: 16px 16px 28px; }
+      form, .wrap:not(.has-result) form { display: block; padding: 0; }
+      .row, .wrap:not(.has-result) form .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+      .wrap:not(.has-result) .mais-det-in { display: block; }
+      /* antes de o script escolher a tela, o celular já abre no Início */
+      body:not([data-tela]) #pane-form.active { display: none; }
+      body:not([data-tela]) #pane-inicio { display: block; }
+
+      /* campos: maiores e mais leves (fundo suave, sem moldura) */
+      label { font-size: 13px; color: #3a4762; margin-bottom: 6px; }
+      label .opt { display: block; margin-top: 2px; font-size: 12px; }
+      /* 16 px: o iPhone dá zoom sozinho ao focar campo com letra menor */
+      input, select, textarea { font-size: 16px; min-height: 50px; padding: 12px 14px; border-radius: 12px; border: 1px solid transparent; background-color: #f3f5fa; }
+      input:focus, select:focus, textarea:focus { background-color: #fff; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(1,62,248,.12); }
+      select { padding-right: 38px; }
+      input[type=file] { min-height: 0; font-size: 14px; padding: 12px; background-color: #f8f9fc; border: 1.5px dashed var(--line2); }
       input[type=file]::file-selector-button { padding: 10px 14px; }
-      .nav { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); min-height: 56px; }
-      .nav .pill { display: none; }
-      .nav-sair { height: 40px; padding: 0 14px; font-size: 13px; }
-      /* rótulo de duas linhas num lado da dupla não pode desalinhar os campos */
-      .row { align-items: end; }
-      .hero { padding: 16px 16px 0; }
-      .hero h2 { font-size: 22px; }
-      .hero p { font-size: 13px; }
-      .wrap, .wrap.has-result, .wrap:not(.has-result) { padding: 12px 12px 28px; gap: 12px; }
-      .pane, .wrap:not(.has-result) .pane { padding: 16px 14px 6px; }
-      /* abas: fileira que rola de ponta a ponta, com alvo de toque de 44 px */
-      .tabs { margin: 0 -12px; padding: 2px 12px 8px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
-      .tab { min-height: 44px; padding: 0 14px; scroll-snap-align: start; }
+      .field { margin-bottom: 14px; }
+      .btn-primary { height: 54px; border-radius: 14px; font-size: 16px; margin-top: 8px; box-shadow: none; }
       .btn-sm, .btn.btn-sm { height: 40px; padding: 0 14px; font-size: 13px; }
-      .btn-primary { height: 52px; font-size: 16px; }
+      .hint { font-size: 12px; margin-top: 10px; }
+      .mais-det > summary { padding: 16px 2px 14px; }
+      .mais-det .md-t { font-size: 15px; }
+      .mais-det .md-s { flex-basis: 100%; padding-left: 22px; font-size: 12.5px; }
+
+      /* Início */
+      .ini-h { font-size: 24px; font-weight: 800; letter-spacing: -.6px; line-height: 1.15; margin: 6px 0 18px; }
+      .ini-acao { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding: 18px 16px; margin-bottom: 12px;
+        border: 1px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); font: inherit; cursor: pointer;
+        box-shadow: 0 1px 2px rgba(16,23,41,.04); -webkit-tap-highlight-color: transparent; }
+      .ini-acao:active { background: var(--blue-tint); border-color: var(--blue-tint2); }
+      .ini-ic { flex: 0 0 48px; height: 48px; border-radius: 14px; background: var(--blue); color: #fff; display: flex; align-items: center; justify-content: center; }
+      .ini-ic svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .ini-tx { flex: 1; min-width: 0; }
+      .ini-tx b { display: block; font-size: 16.5px; font-weight: 700; letter-spacing: -.2px; }
+      .ini-tx small { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); line-height: 1.35; }
+      .ini-seta, .mais-seta { font-size: 24px; line-height: 1; color: var(--muted2); }
+      .ini-alerta { margin: 4px 0 4px; padding: 12px 14px; border-radius: 14px; background: #fffbeb; border: 1px solid #fde68a; color: #78350f; font-size: 13px; line-height: 1.4; }
+      .ini-alerta[hidden] { display: none; }
+      .ini-sec { display: flex; align-items: center; justify-content: space-between; margin: 22px 2px 4px;
+        font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted2); }
+      .ini-sec button { border: 0; background: transparent; color: var(--blue); font: 600 13px/1 'Inter', inherit; letter-spacing: 0; text-transform: none; padding: 14px 2px; cursor: pointer; }
+      .ini-vazio { padding: 14px 2px; font-size: 13.5px; color: var(--muted2); }
+
+      /* listas (histórico, últimas avaliações): linhas, não caixas */
+      .hist-row { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; padding: 14px 2px; margin: 0; }
+      .hist-row:hover { box-shadow: none; }
+      .hist-row .h-main { font-size: 14.5px; }
+      .hist-row .h-sub { font-size: 12.5px; margin-top: 3px; }
+      .hist-row .h-main, .hist-row .h-sub { overflow-wrap: anywhere; }
+      .hist-row .h-val { font-size: 14px; padding-left: 10px; }
+
+      /* Mais */
+      .mais-item { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding: 11px 2px; border: 0; border-bottom: 1px solid var(--line);
+        background: transparent; color: var(--ink); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      .mais-ic { flex: 0 0 40px; height: 40px; border-radius: 12px; background: var(--blue-tint); color: var(--blue); display: flex; align-items: center; justify-content: center; }
+      .mais-ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+      .mais-tx { flex: 1; min-width: 0; }
+      .mais-tx b { display: block; font-size: 15.5px; font-weight: 600; }
+      .mais-tx small { display: none; }
+      .mais-uso { margin: 18px 2px 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+      .mais-uso:empty { display: none; }
+      .mais-sair { width: 100%; height: 50px; margin-top: 18px; border: 1px solid var(--line2); border-radius: 12px; background: #fff; color: var(--muted); font: 600 15px/1 'Inter', inherit; cursor: pointer; }
+
+      /* resultado = uma tela própria, com Voltar (antes ficava abaixo do formulário) */
+      .wrap .result { display: none; min-height: 0; }
+      .wrap.ver-resultado .result { display: flex; }
+      .wrap.ver-resultado > .card { display: none; }
+      .result-head { padding: 2px 8px 0 4px; gap: 4px; background: #fff; border-bottom: 0; }
+      .result-head .ic { display: none; }
+      .res-voltar { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; height: 44px; padding: 0 10px 0 4px; border: 0; background: transparent;
+        color: var(--blue); font: 600 15px/1 'Inter', inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      .res-voltar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+      .result-head h2, .result-head .tag { display: none; }
+      .laudo, .laudo.lx, .px { padding: 16px 16px 28px; }
+      .px { overflow: visible; }
+      .spinner { padding: 72px 24px; }
+      /* ao voltar da leitura para o passo 2, a barra do topo não pode cobrir o título */
+      #mt-conferencia { scroll-margin-top: 64px; }
+      .empty { padding: 56px 24px; }
       .pdf-bar > * { flex: 1 1 100%; }
-      .result { min-height: 0; border-radius: var(--r-lg); }
-      .result-head { padding: 12px 14px; }
-      .laudo { padding: 16px 14px 22px; }
-      .laudo.lx { padding: 16px 14px 22px; }
+      .pdf-bar .btn-pdf, .px-top .btn-pdf { height: 48px; }
       .lx-kv { grid-template-columns: minmax(104px, 40%) 1fr; }
       .lx-kv .l, .lx-kv .v { padding: 8px 10px; overflow-wrap: anywhere; }
       .px-hero { padding: 18px 16px; }
@@ -583,12 +683,23 @@
       .px-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .px-tile .v { font-size: 16px; overflow-wrap: anywhere; }
       .px-top { flex-direction: column; align-items: stretch; }
-      .px-top .btn-pdf { height: 44px; }
       /* tabela larga rola dentro do próprio bloco, não arrasta a página */
       .px-tbl, .fipe-table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-      .laudo a, .laudo p, .laudo li, .hist-row .h-main, .hist-row .h-sub { overflow-wrap: anywhere; }
-      .chat-thread { height: 52vh; }
-      .foot { padding-left: 16px; padding-right: 16px; }
+      .laudo a, .laudo p, .laudo li { overflow-wrap: anywhere; }
+
+      /* conversa */
+      .chat-thread { height: calc(100vh - 250px); height: calc(100dvh - 250px); min-height: 260px; padding: 4px 0 12px; background: transparent; }
+      .chat-input { padding: 10px 0 0; }
+
+      /* barra de baixo */
+      .bnav { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+        height: calc(var(--bnav-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+        background: rgba(255,255,255,.96); backdrop-filter: saturate(180%) blur(12px); border-top: 1px solid var(--line); }
+      .bnav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; background: transparent;
+        color: var(--muted2); font: 600 10.5px/1 'Inter', inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      .bnav svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+      .bnav button[data-t="mais"] svg { fill: currentColor; stroke: none; }
+      .bnav button.on { color: var(--blue); }
     }
   </style>
 </head>
@@ -597,7 +708,7 @@
   <nav class="nav">
     <div class="brand">
       <div class="titles">
-        <h1>Precifica Aí</h1>
+        <h1><span class="t-marca">Precifica Aí</span><span class="t-tela" id="nav-tela"></span></h1>
         <span class="by">by <img class="benslogo" src="/bens-logo.png" alt="Bens" /> <span class="sep">·</span> Inteligência Imobiliária</span>
       </div>
     </div>
@@ -634,18 +745,30 @@
     </aside>
     <div class="card">
 
-      <!-- Formulário -->
+      <!-- Início (só no celular/tela estreita): duas ações e as últimas avaliações -->
+      <div class="pane" id="pane-inicio">
+        <h2 class="ini-h">O que vamos avaliar?</h2>
+        <button class="ini-acao" type="button" onclick="switchTab('form')">
+          <span class="ini-ic"><svg viewBox="0 0 24 24"><path d="M21 21l-4.35-4.35"/><circle cx="11" cy="11" r="7"/></svg></span>
+          <span class="ini-tx"><b>Preço de um imóvel</b><small>Bairro e metragem. Sai a faixa de preço.</small></span>
+          <span class="ini-seta">›</span>
+        </button>
+        <button class="ini-acao" type="button" onclick="switchTab('matricula')">
+          <span class="ini-ic"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg></span>
+          <span class="ini-tx"><b>Laudo pela matrícula</b><small>Envie a certidão. Sai o parecer em PDF.</small></span>
+          <span class="ini-seta">›</span>
+        </button>
+        <div class="ini-alerta" id="ini-alerta" hidden></div>
+        <div class="ini-sec"><span>Últimas avaliações</span><button type="button" onclick="switchTab('historico')">Ver todas</button></div>
+        <div id="ini-recentes"><div class="ini-vazio">As avaliações que você fizer aparecem aqui.</div></div>
+      </div>
+
+      <!-- Formulário: quatro campos resolvem; o resto é opcional e fica recolhido -->
       <div class="pane active" id="pane-form">
         <form onsubmit="avaliarForm(event)">
-          <div class="field full">
-            <label>Fotos do imóvel <span class="opt">(opcional — fachada, ambientes, ou a tela "Medir área" do Google se for terreno; a IA lê e preenche)</span></label>
-            <input id="f-fotos" type="file" accept="image/*" multiple onchange="fFotos()" />
-            <div class="mt-info" id="f-fotos-info"></div>
-            <div id="f-achados" style="margin-top:8px"></div>
-          </div>
           <div class="row">
             <div class="field">
-              <label>Tipo do imóvel</label>
+              <label>Tipo</label>
               <select id="f-tipo" onchange="toggleCamposTipo()">
                 <option value="apartamento">Apartamento</option>
                 <option value="casa">Casa</option>
@@ -662,80 +785,90 @@
             </div>
           </div>
 
-          <div class="row">
-            <div class="field">
-              <label>Cidade</label>
-              <input id="f-cidade" value="Anápolis" placeholder="Anápolis" />
-            </div>
-            <div class="field">
-              <label>Bairro</label>
-              <input id="f-bairro" placeholder="Ex: Jundiaí" />
-            </div>
+          <div class="field">
+            <label>Bairro</label>
+            <input id="f-bairro" placeholder="Ex: Jundiaí" autocomplete="off" />
           </div>
 
-          <div class="field full">
-            <label>Endereço / rua <span class="opt">(opcional, melhora a precisão)</span></label>
-            <input id="f-endereco" placeholder="Ex: Rua 7, nº 100" />
+          <div class="field">
+            <label id="lbl-metragem">Metragem construída (m²)</label>
+            <input id="f-metragem" type="number" inputmode="decimal" min="1" placeholder="90" />
           </div>
 
-          <div class="field full" id="campo-condominio">
-            <label>🏢 Prédio / Condomínio <span class="opt">(opcional — busca unidades do MESMO prédio)</span></label>
-            <input id="f-condominio" placeholder="Ex: Edifício Maria Helena" />
-          </div>
+          <details class="mais-det field full" id="f-mais">
+            <summary><span class="md-t">Mais detalhes</span><span class="md-s">opcional · endereço, quartos e fotos afinam o preço</span></summary>
+            <div class="mais-det-in">
+              <div class="row">
+              <div class="field">
+                <label>Cidade</label>
+                <input id="f-cidade" value="Anápolis" placeholder="Anápolis" />
+              </div>
+              <div class="field" id="campo-conservacao">
+                <label>Conservação</label>
+                <select id="f-conservacao">
+                  <option value="novo">Novo</option>
+                  <option value="bom" selected>Bom</option>
+                  <option value="regular">Regular</option>
+                  <option value="reformar">A reformar</option>
+                </select>
+              </div>
+              </div>
 
-          <div class="row">
-            <div class="field">
-              <label id="lbl-metragem">Metragem construída (m²)</label>
-              <input id="f-metragem" type="number" min="1" placeholder="90" />
-            </div>
-            <div class="field" id="campo-conservacao">
-              <label>Conservação</label>
-              <select id="f-conservacao">
-                <option value="novo">Novo</option>
-                <option value="bom" selected>Bom</option>
-                <option value="regular">Regular</option>
-                <option value="reformar">A reformar</option>
-              </select>
-            </div>
-          </div>
+              <div class="field full">
+                <label>Endereço / rua <span class="opt">(melhora a precisão)</span></label>
+                <input id="f-endereco" placeholder="Ex: Rua 7, nº 100" />
+              </div>
 
-          <!-- Específico de CASA: terreno + idade (método evolutivo: terra + benfeitoria) -->
-          <div class="row" id="campo-casa" style="display:none">
-            <div class="field">
-              <label>Área do terreno (m²) <span class="opt">(opcional)</span></label>
-              <input id="f-arealote" type="number" min="0" placeholder="ex: 250" />
-            </div>
-            <div class="field">
-              <label>Idade do imóvel (anos) <span class="opt">(deprecia a construção)</span></label>
-              <input id="f-idade" type="number" min="0" placeholder="ex: 15" />
-            </div>
-          </div>
+              <div class="field full" id="campo-condominio">
+                <label>Prédio / condomínio <span class="opt">(busca unidades do mesmo prédio)</span></label>
+                <input id="f-condominio" placeholder="Ex: Edifício Maria Helena" />
+              </div>
 
-          <div class="row" id="campo-quartos">
-            <div class="field">
-              <label>Quartos</label>
-              <input id="f-quartos" type="number" min="0" placeholder="3" />
-            </div>
-            <div class="field">
-              <label>Vagas de garagem</label>
-              <input id="f-vagas" type="number" min="0" placeholder="2" />
-            </div>
-          </div>
+              <!-- Específico de CASA: terreno + idade (método evolutivo: terra + benfeitoria) -->
+              <div class="row" id="campo-casa" style="display:none">
+                <div class="field">
+                  <label>Área do terreno (m²)</label>
+                  <input id="f-arealote" type="number" inputmode="decimal" min="0" placeholder="ex: 250" />
+                </div>
+                <div class="field">
+                  <label>Idade (anos)</label>
+                  <input id="f-idade" type="number" inputmode="numeric" min="0" placeholder="ex: 15" />
+                </div>
+              </div>
 
-          <div class="field full">
-            <label>Quanto estão pedindo (R$) <span class="opt">(opcional — o laudo diz se o preço se sustenta diante do mercado)</span></label>
-            <input id="f-pedido" type="number" min="0" placeholder="Ex: 265000" />
-          </div>
-          <div class="field full">
-            <label>Diferenciais <span class="opt">(opcional)</span></label>
-            <textarea id="f-diferenciais" placeholder="Ex: varanda gourmet, suíte, andar alto, vista livre..."></textarea>
-          </div>
+              <div class="row" id="campo-quartos">
+                <div class="field">
+                  <label>Quartos</label>
+                  <input id="f-quartos" type="number" inputmode="numeric" min="0" placeholder="3" />
+                </div>
+                <div class="field">
+                  <label>Vagas</label>
+                  <input id="f-vagas" type="number" inputmode="numeric" min="0" placeholder="2" />
+                </div>
+              </div>
+
+              <div class="field full">
+                <label>Quanto estão pedindo (R$) <span class="opt">(o laudo diz se o preço se sustenta)</span></label>
+                <input id="f-pedido" type="number" inputmode="numeric" min="0" placeholder="Ex: 265000" />
+              </div>
+              <div class="field full">
+                <label>Diferenciais</label>
+                <textarea id="f-diferenciais" placeholder="Ex: varanda gourmet, suíte, andar alto, vista livre..."></textarea>
+              </div>
+              <div class="field full">
+                <label>Fotos do imóvel <span class="opt">(fachada, ambientes ou a tela "Medir área" do Google; a IA lê e preenche)</span></label>
+                <input id="f-fotos" type="file" accept="image/*" multiple onchange="fFotos()" />
+                <div class="mt-info" id="f-fotos-info"></div>
+                <div id="f-achados" style="margin-top:8px"></div>
+              </div>
+            </div>
+          </details>
 
           <button class="btn-primary" id="btn-avaliar" type="submit">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 21l-4.35-4.35"/><circle cx="11" cy="11" r="7"/></svg>
-            Avaliar imóvel
+            Ver preço
           </button>
-          <div class="hint">A pesquisa de mercado pode levar de 20 a 60 segundos.</div>
+          <div class="hint">Leva de 20 a 60 segundos.</div>
           <div class="hint" id="hint-terreno" style="display:none">💡 Para terreno, a aba <b>Terrenos</b> faz o estudo completo (potencial construtivo + viabilidade de incorporação).</div>
         </form>
       </div>
@@ -1707,11 +1840,19 @@
           <div class="hint">Compara <b>manter alugado</b> (renda líquida + valorização) × <b>vender e investir em títulos</b> (renda fixa líquida), com <b>taxas reais de hoje</b> (Selic/CDI/IPCA) e <b>patrimônio projetado</b>. Gera PDF pro cliente. Estudo de apoio — não é recomendação de investimento.</div>
         </form>
       </div>
+
+      <!-- Mais (só no celular/tela estreita): as outras ferramentas, o consumo e a saída -->
+      <div class="pane" id="pane-mais">
+        <div id="mais-lista"></div>
+        <div class="mais-uso" id="mais-uso"></div>
+        <button class="mais-sair" type="button" onclick="sair()">Sair do app</button>
+      </div>
     </div>
 
     <!-- DIREITA: resultado -->
     <div class="result">
       <div class="result-head">
+        <button class="res-voltar" id="res-voltar" type="button" onclick="voltarDoResultado()" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Voltar</button>
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l3-3 3 3 4-5"/></svg></div>
         <h2 id="result-title">Laudo de Precificação</h2>
         <span class="tag" id="result-tag">aguardando</span>
@@ -1732,6 +1873,16 @@
     Precifica Aí — desenvolvido por <b>Bens</b> · Inteligência Imobiliária · Goiás &nbsp;|&nbsp;
     Laudo por amostragem, sem valor de documento oficial.<span id="uso-chip" class="uso-chip"></span>
   </footer>
+
+  <!-- Barra de baixo (celular/tela estreita): o app inteiro em cinco toques -->
+  <nav class="bnav" id="bnav" aria-label="Navegação">
+    <button type="button" data-t="inicio" onclick="switchTab('inicio')"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg><span>Início</span></button>
+    <button type="button" data-t="form" onclick="switchTab('form')"><svg viewBox="0 0 24 24"><path d="M21 21l-4.35-4.35"/><circle cx="11" cy="11" r="7"/></svg><span>Preço</span></button>
+    <button type="button" data-t="matricula" onclick="switchTab('matricula')"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg><span>Matrícula</span></button>
+    <button type="button" data-t="historico" onclick="switchTab('historico')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Histórico</span></button>
+    <button type="button" data-t="mais" onclick="switchTab('mais')"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Mais</span></button>
+  </nav>
+  <div class="toast" id="toast" role="alert" hidden></div>
 
   <script>
     // ── Rede: login e análises longas em segundo plano ────────────────────
@@ -1819,9 +1970,17 @@
       if (u.google && !u.google.erro) partes.push(`Google: <b>${u.google.hoje}/${u.google.tetoDia}</b> hoje · ${u.google.usados}${u.google.franquiaMes ? ' de ' + u.google.franquiaMes + ' grátis' : ''} no mês${u.google.custoEstimadoBRL ? ' (~R$ ' + u.google.custoEstimadoBRL + ')' : ''}`);
       // Fonte fora do ar (ex.: conta do proxy suspensa) aparece por extenso:
       // o laudo piorando em silêncio foi o que custou dois meses em 2026.
+      // Na tela estreita o rodapé não aparece: o consumo vai para "Mais" e o
+      // alerta de fonte fora do ar sobe para o Início, onde é visto.
+      const mu = document.getElementById('mais-uso');
+      if (mu && partes.length) mu.innerHTML = `Consumo — ${partes.join(' · ')}`;
       if (u.alertas && u.alertas.length) partes.push(`⚠️ <b>${esc(u.alertas[0])}</b>`);
       if (partes.length) c.innerHTML = ` &nbsp;|&nbsp; ${partes.join(' · ')}`;
-      if (u.alertas && u.alertas.length) c.classList.add('alerta');
+      if (u.alertas && u.alertas.length) {
+        c.classList.add('alerta');
+        const ia = document.getElementById('ini-alerta');
+        if (ia) { ia.innerHTML = `⚠️ ${u.alertas.map(esc).join('<br>⚠️ ')}`; ia.hidden = false; }
+      }
     }).catch(() => {});
 
     // Formulário adaptativo: cada tipo mostra só os campos que fazem sentido.
@@ -1843,12 +2002,29 @@
     }
     toggleCamposTipo();
 
+    // Tela estreita (celular, tablet em pé): Início + barra de baixo no lugar do
+    // trilho de abas, e o resultado como tela própria. Mesmo corte do CSS.
+    const ehCompacto = () => window.matchMedia('(max-width: 1180px)').matches;
+    const TELAS = ['inicio', 'form', 'chat', 'matricula', 'comercial', 'predio', 'terreno', 'bts', 'fazenda', 'fipe', 'empresa', 'decisao', 'historico', 'mais'];
+
     function switchTab(which) {
-      for (const t of ['form', 'chat', 'matricula', 'comercial', 'predio', 'terreno', 'bts', 'fazenda', 'fipe', 'empresa', 'decisao', 'historico']) {
-        document.getElementById('tab-' + t).classList.toggle('active', which === t);
-        document.getElementById('pane-' + t).classList.toggle('active', which === t);
+      for (const t of TELAS) {
+        const aba = document.getElementById('tab-' + t), painel = document.getElementById('pane-' + t);
+        if (aba) aba.classList.toggle('active', which === t);       // Início e Mais não têm aba no trilho
+        if (painel) painel.classList.toggle('active', which === t);
       }
+      // Barra de baixo: o que não é Início, Preço, Matrícula ou Histórico mora em "Mais".
+      const naBarra = ['inicio', 'form', 'matricula', 'historico'].includes(which) ? which : 'mais';
+      document.querySelectorAll('#bnav button').forEach((b) => b.classList.toggle('on', b.dataset.t === naBarra));
+      document.body.dataset.tela = which;
+      // Trocar de tela sai do resultado e volta ao topo (a rolagem da tela anterior não serve aqui).
+      const w = document.querySelector('.wrap');
+      if (w && w.classList.contains('ver-resultado')) w.classList.remove('ver-resultado');
+      if (ehCompacto()) window.scrollTo(0, 0);
+      const aviso = document.getElementById('toast'); if (aviso) aviso.hidden = true;
       const PAGE = {
+        inicio: ['Precifica Aí', ''],
+        mais: ['Mais ferramentas', ''],
         form: ['Avaliar imóvel', 'Anúncios reais, IBGE e base do bairro cruzados para uma faixa de preço fundamentada.'],
         matricula: ['Matrícula', 'A certidão e as fotos entram, a IA transcreve, você confere — e sai o parecer com o que falta para vender.'],
         comercial: ['Ponto comercial', 'Fluxo, concorrência e perfil do entorno para decidir onde instalar.'],
@@ -1866,6 +2042,12 @@
       const ph = document.getElementById('page-h'), pp = document.getElementById('page-p');
       if (ph) ph.textContent = pg[0];
       if (pp) pp.textContent = pg[1];
+      // No celular o nome da tela vai na barra do topo, com o nome curto da barra de baixo.
+      const CURTO = { form: 'Preço de um imóvel', matricula: 'Laudo pela matrícula' };
+      const nt = document.getElementById('nav-tela');
+      if (nt) nt.textContent = CURTO[which] || pg[0];
+      if (which === 'inicio') carregarRecentes();
+      if (which === 'mais') montarMais(PAGE);
       const head = document.getElementById('result-title');
       if (head) head.textContent = which === 'matricula' ? 'Parecer por Amostragem — Matrícula'
         : which === 'comercial' ? 'Análise de Ponto Comercial'
@@ -1892,17 +2074,65 @@
         .replace(/_(.*?)_/g, '<em>$1</em>');
     }
 
-    function usarResultado() {
-      const w = document.querySelector('.wrap'); if (w) w.classList.add('has-result');
-      // Em tela estreita o resultado fica ABAIXO do formulário: sem rolar até
-      // ele, quem toca em Avaliar no celular não vê nem o "consultando…".
-      if (window.matchMedia('(max-width: 1180px)').matches) {
-        const r = document.querySelector('.result');
-        if (r) requestAnimationFrame(() => r.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-      }
-    }
-    function showSpinner(msg) {
+    function usarResultado() { const w = document.querySelector('.wrap'); if (w) w.classList.add('has-result'); }
+
+    // ── Tela estreita: o resultado é uma TELA, não um bloco abaixo do formulário ──
+    // Antes o laudo aparecia embaixo de 10 campos e quem tocava em "Avaliar" no
+    // celular não via nem o "consultando…". Agora o formulário sai de cena, o
+    // resultado ocupa a tela e o "Voltar" devolve o formulário como estava.
+    function abrirTelaResultado() {
       usarResultado();
+      if (!ehCompacto()) return;
+      const aviso = document.getElementById('toast'); if (aviso) aviso.hidden = true;
+      const w = document.querySelector('.wrap');
+      if (w && !w.classList.contains('ver-resultado')) { w.classList.add('ver-resultado'); window.scrollTo(0, 0); }
+    }
+    function voltarDoResultado(alvoId) {
+      const w = document.querySelector('.wrap');
+      if (w) w.classList.remove('ver-resultado');
+      const alvo = alvoId && document.getElementById(alvoId);
+      if (alvo) requestAnimationFrame(() => alvo.scrollIntoView({ block: 'start' }));
+      else window.scrollTo(0, 0);
+    }
+    let _toastT = null;
+    function avisar(html) {
+      const t = document.getElementById('toast');
+      if (!t) return;
+      t.innerHTML = html; t.hidden = false;
+      clearTimeout(_toastT); _toastT = setTimeout(() => { t.hidden = true; }, 4200);
+    }
+
+    // Início: as 3 avaliações mais recentes (mesma lista e mesma linha do Histórico)
+    async function carregarRecentes() {
+      const box = document.getElementById('ini-recentes');
+      if (!box) return;
+      try {
+        const res = await fetch('/api/laudos');
+        const lista = await res.json();
+        if (!Array.isArray(lista)) return;
+        histLista = lista;
+        if (!lista.length) return;
+        box.innerHTML = '';
+        lista.slice(0, 3).forEach((l) => box.appendChild(histLinha(l)));
+      } catch {}
+    }
+
+    // Mais: as ferramentas que não estão na barra de baixo, com o ícone do trilho
+    function montarMais(PAGE) {
+      const box = document.getElementById('mais-lista');
+      if (!box || box.dataset.ok) return;
+      for (const t of ['comercial', 'predio', 'terreno', 'bts', 'fazenda', 'empresa', 'fipe', 'decisao', 'chat']) {
+        const aba = document.getElementById('tab-' + t), svg = aba && aba.querySelector('svg');
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'mais-item'; b.onclick = () => switchTab(t);
+        b.innerHTML = `<span class="mais-ic">${svg ? svg.outerHTML : ''}</span><span class="mais-tx"><b>${PAGE[t][0]}</b><small>${PAGE[t][1]}</small></span><span class="mais-seta">›</span>`;
+        box.appendChild(b);
+      }
+      box.dataset.ok = '1';
+    }
+
+    function showSpinner(msg) {
+      abrirTelaResultado();
       document.getElementById('result-tag').textContent = 'consultando…';
       document.getElementById('result-body').innerHTML =
         '<div class="spinner"><div class="ring"></div><div><div class="s-ttl">Consultando o mercado…</div><div style="margin-top:6px">' + (msg || '') + '</div></div></div>';
@@ -2010,7 +2240,8 @@
       return h;
     }
     function showLaudo(text, mapUrl) {
-      usarResultado();
+      abrirTelaResultado();
+      if (ehCompacto()) window.scrollTo(0, 0);   // o laudo começa do topo, não de onde o "consultando…" estava
       document.getElementById('result-tag').textContent = '✓ concluído';
       const div = document.createElement('div');
       const estruturado = renderLaudoTexto(text);
@@ -2021,6 +2252,11 @@
       body.appendChild(div);
     }
     function showError(text) {
+      // Tela estreita, ainda no formulário: "preencha o bairro" é um aviso curto
+      // ali mesmo — trocar de tela para dizer isso obrigava a voltar para corrigir.
+      // Erro depois da espera (já na tela do resultado) continua aparecendo nela.
+      const w = document.querySelector('.wrap');
+      if (ehCompacto() && w && !w.classList.contains('ver-resultado')) { avisar(fmt(text)); return; }
       usarResultado();
       document.getElementById('result-tag').textContent = 'erro';
       document.getElementById('result-body').innerHTML =
@@ -2358,7 +2594,10 @@
         return;
       }
       box.innerHTML = '';
-      lista.forEach(l => {
+      lista.forEach(l => box.appendChild(histLinha(l)));
+    }
+    /** Uma linha de avaliação — a mesma no Histórico e nas "Últimas avaliações" do Início. */
+    function histLinha(l) {
         const d = new Date(l.criado_em);
         const data = d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
         const valor = l.valor ? 'R$ ' + Number(l.valor).toLocaleString('pt-BR') : '';
@@ -2379,8 +2618,7 @@
         row.className = 'hist-row';
         row.onclick = () => abrirLaudo(l.id);
         row.innerHTML = `<div><div class="h-main">${main}</div><div class="h-sub">${sub}</div></div><div class="h-val">${val}</div>`;
-        box.appendChild(row);
-      });
+        return row;
     }
     async function limparHistorico() {
       const f = FOLDERS.find(x => x.key === histFiltro) || { label: 'Todos' };
@@ -3345,6 +3583,16 @@
         mtLeitura = data;
         mtPreencher(data.matricula, data.fotos);
         showLaudo(mtResumoLeitura(data.matricula, data.fotos));
+        // Tela estreita: a leitura é o passo 1 de 2. O botão leva direto ao
+        // passo 2 (conferir e gerar o parecer), que mora na tela anterior.
+        const lido = ehCompacto() && document.querySelector('#result-body .laudo');
+        if (lido) {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'btn-primary'; b.style.marginTop = '18px';
+          b.textContent = 'Conferir e gerar o parecer';
+          b.onclick = () => voltarDoResultado('mt-conferencia');
+          lido.appendChild(b);
+        }
       } catch (err) {
         showError('Erro de conexão ao ler o documento.');
       } finally {
@@ -3354,7 +3602,7 @@
     }
 
     function mtResumoLeitura(m, f) {
-      let t = '📄 *LEITURA DO DOCUMENTO*\nConfira os campos ao lado antes de gerar o parecer — o que você corrigir manda no que a IA leu.\n\n';
+      let t = '📄 *LEITURA DO DOCUMENTO*\nConfira os campos antes de gerar o parecer — o que você corrigir manda no que a IA leu.\n\n';
       t += `• Matrícula nº ${m.numero || '—'} · ${m.cartorio || ''}\n`;
       t += `• Imóvel: ${(m.imovel || {}).descricao || '—'}\n`;
       t += `• Terreno: ${m.areaTerreno ? m.areaTerreno + ' m²' : 'não identificado'}\n`;
@@ -3566,7 +3814,8 @@
       return h;
     }
     function showParecerMatricula(r) {
-      usarResultado();
+      abrirTelaResultado();
+      if (ehCompacto()) window.scrollTo(0, 0);
       document.getElementById('result-tag').textContent = '✓ concluído';
       const div = document.createElement('div');
       div.className = 'px';
@@ -3613,6 +3862,11 @@
         btn.disabled = false;
       }
     }
+
+    // Tela de abertura: no celular, o Início; no computador, o formulário de
+    // sempre. Fica no FIM do script porque o Início lê variáveis declaradas
+    // mais acima (histLista) — chamado antes delas, quebraria.
+    switchTab(ehCompacto() ? 'inicio' : 'form');
   </script>
 </body>
 </html>

@@ -87,6 +87,13 @@ app.post('/api/alerta-teste', async (req, res) => {
 });
 app.get('/api/alerta-check', async (req, res) => { await checkUsoEAlertar(); res.json({ ok: true }); });
 
+// Rede de segurança: uma tarefa lateral que falha (gravar histórico, cache,
+// alerta) não pode derrubar o servidor — e, com ele, os laudos em andamento,
+// que agora rodam em segundo plano na memória deste processo.
+process.on('unhandledRejection', (err) => {
+  console.error('[Processo] rejeição não tratada (servidor segue no ar):', (err && err.message) || err);
+});
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, async () => {
   console.log(`✅ Precifica AI rodando na porta ${PORT}`);
