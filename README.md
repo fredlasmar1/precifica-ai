@@ -35,7 +35,7 @@ No Android (Chrome): menu **⋮** → **Instalar app**.
 
 | Fonte | Parte | Precisa de |
 |---|---|---|
-| Chaves na Mão, pela interface aberta do portal | Preço | nada |
+| Chaves na Mão, pela interface do portal para agentes | Preço, opcional | autorização do portal e `CHAVES_ATIVO=1` |
 | Perplexity | Preço | `PERPLEXITY_API_KEY` |
 | Zyte (ZAP, VivaReal, OLX, Imovelweb) | Preço, opcional | `ZYTE_API_KEY` e `SCRAPING_ATIVO=1` |
 | OpenStreetMap | Inteligência | nada |
@@ -44,6 +44,8 @@ No Android (Chrome): menu **⋮** → **Instalar app**.
 ## Amostragem (área grande)
 
 `src/data/amostragem.js` ajusta cada amostra ao imóvel, um passo por vez: pedido ou fechado, construção, tamanho e rua. O tamanho usa a fórmula de Abunahman no lugar do antigo corte fixo de 35%. O local compara rua com rua pela planta de 2023 (`pgvRuasCentro.js`, só o Centro de Anápolis) e, sem rua, a mediana do bairro. Com construções, saem três contas lado a lado: custo, aluguel e imóveis já construídos à venda.
+
+O resultado vira PDF em duas versões (`src/data/amostragemPdf.js`): a do cliente e a técnica, com critérios, ajustes e ofertas excluídas. A conta é refeita no servidor. A assinatura digitalizada só entra se for marcada naquele PDF. Telefone, endereço e CRECI ficam em `src/data/marca.js`.
 
 Sem amostra suficiente não sai preço: menos de 3 não dá nada, menos de 5 dá só a faixa. O que é julgamento (desconto do pedido, valor sem rua, frentes, quanto resta da construção, vacância, renda) aparece na tela e pode ser trocado; os padrões estão em `PADRAO`. É estudo de mercado, não laudo.
 

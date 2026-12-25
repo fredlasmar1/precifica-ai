@@ -3,7 +3,7 @@
  * si: a que falhar aparece na tela com o motivo, e as outras seguem.
  *
  *   1. Negócios fechados registrados no app (preço pago)
- *   2. Chaves na Mão, pela interface aberta do portal (pedido, com link, grátis)
+ *   2. Chaves na Mão, pela interface do portal para agentes, se autorizado (pedido, com link)
  *   3. ZAP, VivaReal, OLX e Imovelweb pelo Zyte, se a conta estiver ativa
  *   4. Pesquisa na internet pela Perplexity (preço pedido; sem link conferível
  *      a amostra só entra na conta se o usuário confirmar)

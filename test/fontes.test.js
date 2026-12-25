@@ -42,3 +42,9 @@ test('fontes: cada uma em uma parte só, e a de inteligência nunca aparece como
   assert.ok(!foraDoPreco().some((f) => /Google|OpenStreetMap/.test(f.nome)));
   assert.equal(traduzir({ response: { status: 403, data: { error: { message: 'You must enable Billing' } } } }), 'a conta está sem faturamento ativo');
 });
+
+test('Chaves na Mão só consulta o portal com a autorização ligada', async () => {
+  delete process.env.CHAVES_ATIVO;
+  await assert.rejects(require('../src/data/chavesNaMao').buscar({ tipo: 'terreno' }), /autorizar/);
+  assert.equal(require('../src/data/fontesStatus').listar().find((f) => f.id === 'chaves').estado, 'desligada');
+});

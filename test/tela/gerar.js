@@ -32,7 +32,7 @@ function exemplo(modulos, pagina) {
   const motor = requerer('src/data/amostragem.js');
   const fonte = (id, nome, parte, estado, texto, custo, paraQue) => ({ id, nome, parte, estado, texto, custo, paraQue });
   const FONTES = [
-    fonte('chaves', 'Chaves na Mão', 'preco', 'ok', '40 terrenos em Anápolis de 1.500 a 20.000 m²', 'Grátis', 'Anúncios com link, preço e área'),
+    fonte('chaves', 'Chaves na Mão', 'preco', 'desligada', 'à espera da autorização do portal', 'Grátis', 'Anúncios com link, preço e área'),
     fonte('perplexity', 'Perplexity', 'preco', 'sem-teste', 'Ligada, ainda não testada', 'Paga por uso', 'Pesquisa anúncios nos outros portais'),
     fonte('zyte', 'ZAP, VivaReal, OLX e Imovelweb', 'preco', 'fora', 'conta suspensa ou sem permissão', 'Paga por uso (Zyte)', 'Mais anúncios, direto dos portais'),
     fonte('osm', 'OpenStreetMap', 'inteligencia', 'ok', 'achou o Centro e 120 pontos a 500 m', 'Grátis', 'Endereço, bairros vizinhos e comércio em volta'),
@@ -56,6 +56,7 @@ function exemplo(modulos, pagina) {
     if (caminho === '/api/jobs') return { jobId: 'exemplo' };
     if (caminho === '/api/jobs/exemplo') return { status: 'pronto', http: 200, corpo: { amostras: AMOSTRAS, fontes: [{ nome: 'Pesquisa na internet', ok: true, n: AMOSTRAS.length }, { nome: 'ZAP, VivaReal, OLX e Imovelweb', ok: false, n: 0, motivo: 'conta suspensa' }], desconto: null } };
     if (caminho === '/api/amostragem') { const r = motor.calcular(corpo.imovel, corpo.amostras); return r.erro ? { error: r.erro } : { resultado: r }; }
+    if (caminho === '/api/relatorio-amostragem') return { exemplo: true };
     return { error: 'sem resposta de exemplo' };
   };
   const tela = document.getElementById('tela');

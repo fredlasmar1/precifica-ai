@@ -13,6 +13,7 @@
 
   let E = { imovel: null, amostras: [], fontes: [], r: null };
   let pedido = 0, abertas = new Set(), formAberto = false;
+  let pdf = { estudo: '', cliente: '', arquivo: null };
 
   // Aceita "4.900,50", "4900.5" e "4900".
   function numero(t) {
@@ -230,10 +231,54 @@
       <button class="btn btn-ghost am-cancela" type="button" onclick="AMOSTRAGEM.fechar()">Cancelar</button></form>`;
   }
 
+  /** Dois papéis do mesmo estudo. A assinatura nunca fica lembrada: é marcada em cada PDF. */
+  function papel(r) {
+    if (!r.valor) return '';
+    const estudo = [E.imovel.bairro, E.imovel.area, r.imovel.endereco].join('|');
+    pdf = { estudo, cliente: pdf.estudo === estudo ? pdf.cliente : '', arquivo: null };
+    return `<div class="px-sec am-pdf"><h3>PDF com a marca da Bens</h3>
+      <div class="field"><label>Nome do cliente <span class="opt">Opcional.</span></label><input id="am-pdf-cliente" maxlength="80" autocomplete="off" value="${h(pdf.cliente)}" /></div>
+      <label class="am-assina"><input type="checkbox" id="am-pdf-assina" /> Pôr minha assinatura</label>
+      <div class="am-dois"><button type="button" class="btn btn-sec" onclick="AMOSTRAGEM.pdf('cliente', this)">PDF do cliente</button>
+        <button type="button" class="btn btn-sec" onclick="AMOSTRAGEM.pdf('tecnica', this)">PDF técnico</button></div>
+      <div id="am-pdf-pronto" aria-live="polite"></div></div>`;
+  }
+
+  async function gerarPdf(versao, b) {
+    const rotulo = b.textContent, aviso = $('am-pdf-pronto');
+    pdf.cliente = $('am-pdf-cliente').value.trim(); pdf.arquivo = null;
+    const assinar = $('am-pdf-assina').checked;
+    b.disabled = true; b.textContent = 'Gerando'; aviso.textContent = '';
+    try {
+      const res = await fetch('/api/relatorio-amostragem', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imovel: E.imovel, amostras: E.amostras, versao, cliente: pdf.cliente, assinar }) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Não consegui gerar o PDF.');
+      const nome = `estudo-de-valor-${versao}-${E.imovel.bairro}.pdf`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9.]+/g, '-');
+      pdf.arquivo = new File([await res.blob()], nome, { type: 'application/pdf' });
+      $('am-pdf-assina').checked = false;
+      // O iPhone só abre o menu de envio num toque novo, por isso há um segundo botão.
+      aviso.innerHTML = `<button type="button" class="btn-primary" onclick="AMOSTRAGEM.enviarPdf()">${podeEnviar() ? 'Enviar ou salvar' : 'Baixar'} o PDF ${versao === 'tecnica' ? 'técnico' : 'do cliente'}${assinar ? ', assinado' : ''}</button>`;
+    } catch (err) { aviso.innerHTML = `<div class="px-aviso">${h(err.message)}</div>`; }
+    b.disabled = false; b.textContent = rotulo;
+  }
+  const podeEnviar = () => !!(pdf.arquivo && navigator.canShare && navigator.canShare({ files: [pdf.arquivo] }));
+
+  async function enviarPdf() {
+    if (!pdf.arquivo) return;
+    if (podeEnviar()) {
+      try { await navigator.share({ files: [pdf.arquivo] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(pdf.arquivo), a = document.createElement('a');
+    a.href = url; a.download = pdf.arquivo.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
   function desenhar() {
     const r = E.r, im = r.imovel, [cor, nivel] = NIVEL[r.confianca];
     // Redesenhar a lista não pode apagar uma amostra que está sendo digitada.
     const digitado = {};
+    if ($('am-pdf-cliente')) pdf.cliente = $('am-pdf-cliente').value;
     if ($('am-novo')) $('am-novo').querySelectorAll('input,select').forEach((c) => { digitado[c.id] = c.value; });
     abrirTelaResultado();
     $('result-tag').textContent = nivel;
@@ -246,6 +291,7 @@
       ${r.falta.length ? `<div class="px-aviso"><b>O que falta</b><ul class="px-list">${r.falta.map((f) => `<li>${h(f)}</li>`).join('')}</ul></div>` : ''}
       ${fora.length ? `<div class="am-fontes">${fora.map((f) => `${h(f.nome)}: ${h(f.motivo)}.`).join('<br>')}<br><button class="link" type="button" onclick="switchTab('fontes')">Ver fontes</button></div>` : ''}
       ${contas(r)}
+      ${papel(r)}
       ${formAberto ? formNovo() : '<button type="button" class="btn-primary am-mais" onclick="AMOSTRAGEM.novo()">Incluir amostra à mão</button>'}
       <div class="px-sec"><h3>Na conta <span class="n">${r.usadas.length}</span></h3>${r.usadas.map((a) => cartao(a, true)).join('') || '<div class="ini-vazio">Nenhuma amostra serviu ainda.</div>'}</div>
       ${r.fora.length ? `<div class="px-sec"><h3>Ficaram de fora <span class="n">${r.fora.length}</span></h3>${r.fora.map((a) => cartao(a, false)).join('')}</div>` : ''}
@@ -312,7 +358,7 @@
   }
 
   window.AMOSTRAGEM = {
-    buscar, aMao, incluir, salvar,
+    buscar, aMao, incluir, salvar, pdf: gerarPdf, enviarPdf,
     novo() { formAberto = true; desenhar(); $('am-novo').scrollIntoView({ block: 'start' }); $('an-area').focus(); },
     fechar() { formAberto = false; desenhar(); },
     /** Reabre uma conta do Histórico, com as mesmas amostras. */

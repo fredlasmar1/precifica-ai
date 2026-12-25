@@ -432,4 +432,4 @@ function calcular(imovelBruto, amostrasBrutas, hoje = new Date()) {
   };
 }
 
-module.exports = { PADRAO, calcular, fatorArea, normBairro, MIN_AMOSTRAS, MIN_PARA_PRECO };
+module.exports = { PADRAO, CUSTO_NOVO, calcular, fatorArea, normBairro, MIN_AMOSTRAS, MIN_PARA_PRECO };

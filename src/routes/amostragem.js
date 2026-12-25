@@ -40,6 +40,31 @@ router.post('/amostragem', async (req, res) => {
   res.json({ resultado, id: salvo.id });
 });
 
+/**
+ * PDF do estudo, com a conta refeita aqui: o que vai para o papel é o que o
+ * servidor calculou, não o que a tela mandou. `assinar: true` põe a assinatura
+ * digitalizada; sem isso a linha sai em branco.
+ */
+router.post('/relatorio-amostragem', async (req, res) => {
+  const b = req.body || {};
+  const resultado = calcular(b.imovel, b.amostras);
+  if (resultado.erro) return res.status(400).json({ error: resultado.erro });
+  if (!resultado.valor) return res.status(422).json({ error: 'Ainda não há valor para pôr no PDF. Faltam amostras.' });
+  if (b.assinar === true && !require('../data/relatorioPdf').temAssinatura()) return res.status(422).json({ error: 'A assinatura não está cadastrada no servidor. Desmarque a opção para gerar sem ela.' });
+  const versao = b.versao === 'tecnica' ? 'tecnica' : 'cliente';
+  try {
+    const pdf = await require('../data/amostragemPdf').gerarAmostragemPdf(resultado, {
+      versao, cliente: String(b.cliente || '').trim().slice(0, 80), assinar: b.assinar === true,
+    });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="estudo-de-valor-${versao}.pdf"`);
+    res.send(pdf);
+  } catch (err) {
+    console.error('[Amostragem] PDF:', err);
+    res.status(500).json({ error: 'Não consegui gerar o PDF. Tente de novo.' });
+  }
+});
+
 /** Fontes de preço e de inteligência: situação e teste real, uma por vez. */
 router.get('/fontes', (req, res) => res.json(require('../data/fontesStatus').listar()));
 router.post('/fontes/testar', async (req, res) => {

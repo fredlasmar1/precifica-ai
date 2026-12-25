@@ -90,7 +90,7 @@ function marcarProxyFora(motivo) {
 
 async function buscarComparativos(dados) {
   // Primeiro os portais pelo Zyte, se houver; senão a interface aberta do
-  // Chaves na Mão, que é grátis e não depende de assinatura.
+  // Chaves na Mão, se o portal tiver autorizado (CHAVES_ATIVO).
   return (await buscarPeloProxy(dados)) || buscarNoChaves(dados);
 }
 
@@ -101,8 +101,9 @@ async function buscarComparativos(dados) {
  */
 async function buscarNoChaves(dados) {
   const { tipo, finalidade, cidade, bairro, quartos } = dados;
+  const { ligado, buscar } = require('./chavesNaMao');
+  if (!ligado()) return null;
   try {
-    const { buscar } = require('./chavesNaMao');
     const { normBairro } = require('./amostragem');
     const { anuncios } = await buscar({ tipo, finalidade, cidade, bairro, paginas: 2 });
     const alvo = normBairro(bairro);

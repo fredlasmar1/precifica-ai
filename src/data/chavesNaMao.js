@@ -2,7 +2,7 @@ const axios = require('axios');
 const { UA_MAPAS } = require('./identificacao');
 
 /**
- * CHAVES NA MÃO — anúncios reais, de graça e com permissão.
+ * CHAVES NA MÃO — anúncios reais e de graça. DESLIGADO até o portal confirmar.
  *
  * O portal publica uma interface própria para agentes de IA, sem chave nem
  * cadastro, descrita em chavesnamao.com.br/llms.txt. Dois caminhos:
@@ -11,9 +11,15 @@ const { UA_MAPAS } = require('./identificacao');
  *   2. Texto livre (GET /.well-known/search): 15 anúncios em Markdown, sem
  *      filtro de área. Fica de reserva para quando o primeiro falhar.
  *
- * As PÁGINAS do portal não são raspadas: os termos de uso proíbem robô nelas e
- * apontam esta interface no lugar. O robots.txt libera busca e uso em resposta
- * de IA e proíbe treinar modelo.
+ * O que o portal diz, lido em 25/12/2026:
+ *   - robots.txt libera /api/mcp e /.well-known/, com search=yes, ai-input=yes e
+ *     ai-train=no. O llms.txt convida agentes de IA a usar os dois caminhos.
+ *   - Os termos de uso proíbem "bots, scripts automatizados, ferramentas de
+ *     raspagem ou qualquer sistema que simule acesso humano" para coletar dados,
+ *     em uso pessoal ou comercial, e NÃO abrem exceção para esta interface.
+ * Os dois textos não combinam para um app comercial. Por isso só liga com
+ * CHAVES_ATIVO=1, depois de o portal autorizar por escrito. As PÁGINAS do portal
+ * não são raspadas em hipótese nenhuma.
  *
  * Conferido em 25/12/2026: a busca em texto respondeu com 212 terrenos à venda
  * em Anápolis. O MCP segue a documentação do portal; o botão "Testar" da tela
@@ -26,6 +32,8 @@ const PALAVRA = { terreno: 'terreno', apartamento: 'apartamento', casa: 'casa', 
 const TIMEOUT = 15000;
 const VALIDADE_MS = 24 * 60 * 60 * 1000;
 const _memoria = new Map();
+
+const ligado = () => /^(1|true|sim)$/i.test(String(process.env.CHAVES_ATIVO || ''));
 
 /** "R$ 1.250.000", "737,5 m²", 450000 → número. */
 function numero(v) {
@@ -126,6 +134,7 @@ async function peloTexto({ tipo, finalidade, cidade, uf, bairro }) {
  * Lança erro quando os dois caminhos falham: "não respondeu" não é "não há".
  */
 async function buscar(p) {
+  if (!ligado()) throw new Error('desligado até o portal autorizar');
   const alvo = { ...p, uf: p.uf || 'GO', cidade: p.cidade || 'Anápolis' };
   if (!TIPOS[alvo.tipo]) return { anuncios: [], caminho: 'filtro' };
   const chave = JSON.stringify([alvo.tipo, alvo.finalidade, alvo.cidade, alvo.uf, alvo.bairro, alvo.areaMin, alvo.areaMax, alvo.paginas]);
@@ -152,4 +161,4 @@ async function buscar(p) {
   return valor;
 }
 
-module.exports = { buscar, lerMarkdown, lerResposta };
+module.exports = { ligado, buscar, lerMarkdown, lerResposta };

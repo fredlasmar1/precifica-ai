@@ -12,7 +12,8 @@ const google = require('./google');
 const LISTA = {
   chaves: {
     nome: 'Chaves na Mão', parte: 'preco', custo: 'Grátis',
-    paraQue: 'Anúncios com link, preço e área',
+    paraQue: 'Anúncios com link, preço e área', opcional: true,
+    situacao() { return require('./chavesNaMao').ligado() ? null : 'desligado, à espera da autorização do portal'; },
     async testar() {
       const r = await require('./chavesNaMao').buscar({ tipo: 'terreno', finalidade: 'venda', cidade: 'Anápolis', areaMin: 1500, areaMax: 20000, semCache: true });
       return `${r.anuncios.length} terrenos em Anápolis${r.caminho === 'texto' ? ', mas sem o filtro de tamanho' : ' de 1.500 a 20.000 m²'}`;
