@@ -47,7 +47,7 @@ No Android (Chrome): menu **⋮** → **Instalar app**.
 
 Sem amostra suficiente não sai preço: menos de 3 não dá nada, menos de 5 dá só a faixa. O que é julgamento (desconto do pedido, valor sem rua, frentes, quanto resta da construção, vacância, renda) aparece na tela e pode ser trocado; os padrões estão em `PADRAO`. É estudo de mercado, não laudo.
 
-Testes: `npm test`. Um caso de referência com sete ofertas do Centro está entre eles. `test/tela/iphone.html`, servido por qualquer servidor de arquivos na raiz do projeto, mostra as telas em tamanho de iPhone com dados de exemplo.
+Testes: `npm test`. Um caso de referência com sete ofertas do Centro está entre eles. `node test/tela/gerar.js > /tmp/tela.html` gera uma página que mostra as telas em tamanho de iPhone, com dados de exemplo.
 
 ## Análises longas
 

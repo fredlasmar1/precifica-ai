@@ -1,40 +1,35 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8" />
-<title>Precifica Aí em tamanho de iPhone (dados de exemplo)</title>
-<style>
-  body { margin: 0; background: #d7dbe3; font: 13px sans-serif; display: flex; gap: 12px; }
-  iframe { width: 390px; height: 844px; border: 0; background: #fff; }
-</style>
-</head>
-<body>
-<iframe id="tela" title="iPhone"></iframe>
-<script>
-/* Abre a tela de verdade (public/index.html) sem servidor: as respostas de /api são de
-   exemplo, menos a Amostragem, que roda o cálculo real de src/data/amostragem.js.
-   ?tela=amostragem abre direto em uma tela; ?caso=estudo já carrega o caso de teste. */
-(async () => {
+/**
+ * Gera uma página única com o app em tamanho de iPhone, para ver as telas sem servidor:
+ *   node test/tela/gerar.js > /tmp/tela.html
+ * As respostas de /api são de exemplo, menos a Amostragem, que roda o cálculo real.
+ * ?tela=amostragem abre direto em uma tela; ?caso=referencia carrega o caso de teste;
+ * ?y=600 rola a página.
+ */
+const fs = require('fs');
+const path = require('path');
+const RAIZ = path.join(__dirname, '../..');
+const ler = (p) => fs.readFileSync(path.join(RAIZ, p), 'utf8');
+
+// Módulos que o cálculo usa, achados pelos require('./...').
+const modulos = {};
+(function juntar(p) {
+  if (modulos[p]) return;
+  modulos[p] = ler(p);
+  for (const m of modulos[p].matchAll(/require\('(\.[^']+)'\)/g)) juntar(path.join(path.dirname(p), m[1]).replace(/(\.js)?$/, '.js'));
+})('src/data/amostragem.js');
+
+const js = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
+
+function exemplo(modulos, pagina) {
   const q = new URLSearchParams(location.search);
-  const base = new URL('../../', location.href).href;
-  const ler = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.text(); };
-  // Baixa o módulo e tudo o que ele pede, e só depois executa.
-  const textos = {}, prontos = {};
-  const nome = (r, de) => new URL(/\.js$/.test(r) ? r : r + '.js', de).href;
-  async function baixar(url) {
-    if (textos[url] !== undefined) return;
-    textos[url] = '';
-    textos[url] = await ler(url);
-    await Promise.all([...textos[url].matchAll(/require\('(\.[^']+)'\)/g)].map((m) => baixar(nome(m[1], url))));
-  }
-  function requerer(url) {
-    if (prontos[url]) return prontos[url].exports;
-    const m = prontos[url] = { exports: {} };
-    new Function('module', 'exports', 'require', textos[url])(m, m.exports, (r) => requerer(nome(r, url)));
+  const prontos = {};
+  function requerer(p) {
+    if (prontos[p]) return prontos[p].exports;
+    const m = prontos[p] = { exports: {} };
+    new Function('module', 'exports', 'require', modulos[p])(m, m.exports, (r) => requerer('src/data/' + r.replace('./', '').replace(/(\.js)?$/, '.js')));
     return m.exports;
   }
-  await baixar(base + 'src/data/amostragem.js');
-  const motor = requerer(base + 'src/data/amostragem.js');
+  const motor = requerer('src/data/amostragem.js');
   const fonte = (id, nome, parte, estado, texto, custo, paraQue) => ({ id, nome, parte, estado, texto, custo, paraQue });
   const FONTES = [
     fonte('chaves', 'Chaves na Mão', 'preco', 'ok', '40 terrenos em Anápolis de 1.500 a 20.000 m²', 'Grátis', 'Anúncios com link, preço e área'),
@@ -63,20 +58,24 @@
     if (caminho === '/api/amostragem') { const r = motor.calcular(corpo.imovel, corpo.amostras); return r.erro ? { error: r.erro } : { resultado: r }; }
     return { error: 'sem resposta de exemplo' };
   };
-  const simula = `<script>window.fetch = async (u, o = {}) => { u = typeof u === 'string' ? u : u.url;
-    const corpo = o.body ? JSON.parse(o.body) : {};
-    return new Response(JSON.stringify(parent.responder(u.split('?')[0], corpo)), { status: u === '/api/jobs' ? 202 : 200, headers: { 'Content-Type': 'application/json' } }); };<\/script>`;
-  const pagina = (await ler(base + 'public/index.html')).replace('<head>', `<head><base href="${base}public/">${simula}`).replace(/(src|href)="\/(?!\/)/g, '$1="');
   const tela = document.getElementById('tela');
   tela.onload = () => {
     const w = tela.contentWindow;
-    if (q.get('caso') === 'estudo') { w.switchTab('amostragem'); w.AMOSTRAGEM.abrir({ imovel: IMOVEL, amostras: AMOSTRAS }); }
+    if (q.get('caso') === 'referencia') { w.switchTab('amostragem'); w.AMOSTRAGEM.abrir({ imovel: IMOVEL, amostras: AMOSTRAS }); }
     else if (q.get('tela')) w.switchTab(q.get('tela'));
-    const y = Number(q.get('y')) || 0;
-    setTimeout(() => w.scrollTo(0, y), 600);
+    if (q.get('base')) { w.document.getElementById('am-base').value = q.get('base'); w.AMOSTRAGEM.tipoTela(); }
+    if (q.get('abre')) setTimeout(() => { w.document.querySelectorAll('.am-item')[Number(q.get('abre')) - 1].open = true; }, 300);
+    setTimeout(() => w.scrollTo(0, Number(q.get('y')) || 0), 700);
   };
   tela.srcdoc = pagina;
-})().catch((e) => { document.body.textContent = 'Não abriu: ' + e.message; });
-</script>
-</body>
-</html>
+}
+
+const simula = `<script>window.fetch = async (u, o = {}) => { u = typeof u === 'string' ? u : u.url;
+  return new Response(JSON.stringify(parent.responder(u.split('?')[0], o.body ? JSON.parse(o.body) : {})), { status: u === '/api/jobs' ? 202 : 200, headers: { 'Content-Type': 'application/json' } }); };</script>`;
+const pagina = ler('public/index.html').replace('<head>', () => '<head>' + simula)
+  .replace(/<script src="\/([\w-]+\.js)"><\/script>/g, (_, f) => `<script>${ler('public/' + f)}</script>`)
+  .replace(/<link[^>]+fonts\.[^>]+>/g, '');
+
+process.stdout.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Precifica Aí em tamanho de iPhone (dados de exemplo)</title>
+<style>body{margin:0;background:#d7dbe3}iframe{width:390px;height:844px;border:0;background:#fff}</style></head>
+<body><iframe id="tela" title="iPhone"></iframe><script>(${exemplo})(${js(modulos)}, ${js(pagina)});</script></body></html>`);
