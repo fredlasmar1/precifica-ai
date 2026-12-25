@@ -33,17 +33,17 @@ function exemplo(modulos, pagina) {
   const fonte = (id, nome, parte, estado, texto, custo, paraQue) => ({ id, nome, parte, estado, texto, custo, paraQue });
   const FONTES = [
     fonte('chaves', 'Chaves na Mão', 'preco', 'ok', '40 terrenos em Anápolis de 1.500 a 20.000 m²', 'Grátis', 'Anúncios com link, preço e área'),
-    fonte('perplexity', 'Perplexity', 'preco', 'sem-teste', 'ligada, ainda não testada', 'Paga por uso', 'Pesquisa anúncios nos outros portais'),
+    fonte('perplexity', 'Perplexity', 'preco', 'sem-teste', 'Ligada, ainda não testada', 'Paga por uso', 'Pesquisa anúncios nos outros portais'),
     fonte('zyte', 'ZAP, VivaReal, OLX e Imovelweb', 'preco', 'fora', 'conta suspensa ou sem permissão', 'Paga por uso (Zyte)', 'Mais anúncios, direto dos portais'),
     fonte('osm', 'OpenStreetMap', 'inteligencia', 'ok', 'achou o Centro e 120 pontos a 500 m', 'Grátis', 'Endereço, bairros vizinhos e comércio em volta'),
-    fonte('google', 'Google', 'inteligencia', 'desligada', 'desligado (GOOGLE_ATIVO)', 'Opcional, com teto', 'Concorrentes com nota e mapa do ponto comercial'),
+    fonte('google', 'Google', 'inteligencia', 'desligada', 'o preço não precisa dele', 'Opcional, com teto', 'Concorrentes com nota e mapa do ponto comercial'),
   ];
   const am = (id, area, preco, data, x) => ({ id, origem: 'busca', fonte: 'exemplo.com', url: 'https://exemplo.com/' + id, bairro: 'Centro', cidade: 'Anápolis', natureza: 'pedido', area, preco, data, ...x });
   const AMOSTRAS = [
     am('a1', 4316, 4300000, '2026-11-24', { endereco: 'Rua Quintino Bocaiúva' }), am('a2', 627, 850000, '2026-08-13'), am('a3', 400, 850000, '2026-09-24'),
     am('a4', 342, 500000, '2025-12-27'), am('a5', 300, 250000, '2026-06-02'), am('a6', 180, 300000, '2026-05-15'),
     am('a7', 484.52, 1600000, '2026-02-12', { endereco: 'Rua Engenheiro Portela', temConstrucao: true, valorConstrucao: 154493 }),
-    am('a8', 1010, 2800000, '2026-08-01', { temConstrucao: true }), am('a9', 2010, 280000, '2026-10-01', { titulo: 'Lote no Condomínio Mansões do Lago' }),
+    am('a8', 1010, 2800000, '2026-08-01', { endereco: 'Rua Rui Barbosa', temConstrucao: true }), am('a9', 2010, 280000, '2026-10-01', { titulo: 'Lote no Condomínio Mansões do Lago' }),
   ];
   const IMOVEL = { cidade: 'Anápolis', bairro: 'Centro', area: 4900, base: 'terreno', comConstrucoes: true, areaLojas: 3000, areaGalpoes: 2500, aluguel: 70100, aluguelEstimado: true,
     descontoOferta: '', ajusteImovel: '', vacancia: '', taxa: '', restaConstrucao: '',

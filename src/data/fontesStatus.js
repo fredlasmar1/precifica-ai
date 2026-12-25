@@ -31,7 +31,7 @@ const LISTA = {
     paraQue: 'Mais anúncios, direto dos portais',
     situacao() {
       const p = require('./portais');
-      if (!p.scrapingLigado()) return 'desligados (SCRAPING_ATIVO)';
+      if (!p.scrapingLigado()) return 'desligados nas configurações';
       const s = p.situacaoProxy();
       return s.ok ? null : s.motivo;
     },
@@ -74,7 +74,7 @@ const LISTA = {
   google: {
     nome: 'Google', parte: 'inteligencia', custo: 'Opcional, com teto', variavel: 'GOOGLE_PLACES_API_KEY', opcional: true,
     paraQue: 'Concorrentes com nota e mapa do ponto comercial',
-    situacao() { return google.ligado() ? null : 'desligado (GOOGLE_ATIVO)'; },
+    situacao() { return google.ligado() ? null : 'desligado, o preço não precisa dele'; },
     async testar() {
       const r = await require('./pontoComercial').placesNearby({ lat: -16.3281, lng: -48.9534, keyword: 'farmácia', radius: 500 });
       if (r.indisponivel) throw new Error(r.motivo || r.erro);
@@ -103,10 +103,10 @@ function situacao(id) {
   const f = LISTA[id];
   if (f.variavel && !process.env[f.variavel]) return { estado: 'desligada', texto: 'falta a chave de acesso' };
   const motivo = f.situacao && f.situacao();
-  if (motivo) return { estado: /^desligad/.test(motivo) ? 'desligada' : 'fora', texto: motivo };
+  if (motivo) return { estado: /^desligad/.test(motivo) ? 'desligada' : 'fora', texto: motivo.replace(/^desligados?,? ?/, '') };
   const u = ultimo[id];
   if (u) return { estado: u.ok ? 'ok' : 'fora', texto: u.texto, em: u.em };
-  return { estado: 'sem-teste', texto: 'ligada, ainda não testada' };
+  return { estado: 'sem-teste', texto: 'Ligada, ainda não testada' };
 }
 
 const listar = () => Object.keys(LISTA).map((id) => {

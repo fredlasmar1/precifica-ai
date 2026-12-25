@@ -338,7 +338,7 @@
       tipoTela();
       const g = lerGuarda(), b = $('am-continuar');
       b.hidden = !g;
-      if (g) b.textContent = `Continuar: ${n0(g.imovel.area)} m² em ${g.imovel.bairro}`;
+      if (g) b.textContent = `Continuar: ${n0(g.imovel.area)} m², ${g.imovel.bairro}`;
     },
   };
 })();

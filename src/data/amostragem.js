@@ -196,7 +196,7 @@ function ajustar(a, imovel, comPredio = false) {
     passo('Localização', f, rua
       ? `A rua dela vale R$ ${n0(deLa)} por m² (${rua.origem}); o seu imóvel, R$ ${n0(daqui)}.`
       : ruaIncerta
-        ? `O anúncio não diz a rua. Usei R$ ${n0(deLa)} por m², ${mesmoBairro && imovel.pgvSemRua ? 'o valor que você definiu' : `a mediana de ${a.bairro}`}, contra R$ ${n0(daqui)} do seu imóvel.`
+        ? `O anúncio não diz a rua. Usei R$ ${n0(deLa)} por m², ${mesmoBairro && imovel.pgvSemRua ? 'o valor que você definiu' : 'a mediana do bairro na planta da Prefeitura'}, contra R$ ${n0(daqui)} do seu imóvel.`
         : `${a.bairro} contra ${imovel.bairro}, pela planta da Prefeitura (R$ ${n0(deLa)} e R$ ${n0(daqui)} por m²).`);
   }
 

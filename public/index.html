@@ -620,6 +620,7 @@
     .am-fonte a { color: var(--blue); }
     .am-selo { display: inline-block; margin-right: 6px; padding: 2px 8px; border-radius: 100px; background: #f1f4fb; color: var(--ink); font-size: 11.5px; font-weight: 700; }
     .am-selo.ok { background: #dcfce7; color: #14532d; }
+    .am-passos small { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
     .am-passos td { padding: 8px 6px 8px 0; }
     .am-acoes { display: flex; gap: 8px; margin-top: 10px; }
     .am-novo { margin-top: 16px; padding: 16px; border-radius: 16px; background: #f8f9fc; border: 1px solid var(--line); scroll-margin-top: 64px; }
@@ -807,7 +808,7 @@
 
       <!-- Início (só no celular/tela estreita): duas ações e as últimas avaliações -->
       <div class="pane" id="pane-inicio">
-        <h2 class="ini-h">Quanto vale</h2>
+        <h2 class="ini-h">Preço do imóvel</h2>
         <button class="ini-acao" type="button" onclick="switchTab('form')">
           <span class="ini-ic"><svg viewBox="0 0 24 24"><path d="M21 21l-4.35-4.35"/><circle cx="11" cy="11" r="7"/></svg></span>
           <span class="ini-tx"><b>Preço de um imóvel</b><small>Bairro e metragem. Sai a faixa de preço.</small></span>
@@ -823,7 +824,7 @@
           <span class="ini-tx"><b>Laudo pela matrícula</b><small>Envie a certidão. Sai o parecer em PDF.</small></span>
           <span class="ini-seta">›</span>
         </button>
-        <h2 class="ini-h ini-h2">O que fazer com ele</h2>
+        <h2 class="ini-h ini-h2">Inteligência imobiliária</h2>
         <div id="ini-inteligencia"></div>
         <div class="ini-alerta" id="ini-alerta" hidden></div>
         <div class="ini-sec"><span>Últimas avaliações</span><button type="button" onclick="switchTab('historico')">Ver todas</button></div>
@@ -2281,7 +2282,8 @@
         const aba = document.getElementById('tab-' + t), svg = aba && aba.querySelector('svg');
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'mais-item'; b.onclick = () => switchTab(t);
-        b.innerHTML = `<span class="mais-ic">${svg ? svg.outerHTML : ''}</span><span class="mais-tx"><b>${PAGE[t][0]}</b><small>${PAGE[t][1]}</small></span><span class="mais-seta">›</span>`;
+        const nome = { comercial: 'Ponto comercial e melhor bairro', terreno: 'Potencial do terreno', predio: 'Ficha do prédio' }[t] || PAGE[t][0];
+        b.innerHTML = `<span class="mais-ic">${svg ? svg.outerHTML : ''}</span><span class="mais-tx"><b>${nome}</b><small>${PAGE[t][1]}</small></span><span class="mais-seta">›</span>`;
         box.appendChild(b);
       }
       box.dataset.ok = '1';

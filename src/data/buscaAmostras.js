@@ -66,7 +66,7 @@ async function doChaves(im) {
 
 async function dePortais(im) {
   const portais = require('./portais');
-  if (!portais.scrapingLigado()) throw new Error('desligados');
+  if (!portais.scrapingLigado()) throw new Error('desligados nas configurações');
   const r = await portais.buscarPeloProxy({
     tipo: im.base === 'construida' ? 'comercial' : 'terreno', finalidade: 'venda',
     cidade: im.cidade, bairro: im.bairro, metragem: im.area, quartos: null,

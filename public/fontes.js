@@ -5,12 +5,12 @@
     ['preco', 'Para o preço', 'O preço usa só estas. Se uma faltar, as outras seguem.'],
     ['inteligencia', 'Para a inteligência', 'Estas nunca mexem no preço.'],
   ];
-  const ESTADO = { ok: 'Funcionando', fora: 'Fora do ar', desligada: 'Desligada', 'sem-teste': 'Ligada' };
+  const ESTADO = { ok: 'Funcionando: ', fora: 'Fora do ar: ', desligada: 'Desligada: ', 'sem-teste': '' };
   let lista = [], testando = new Set();
 
   function linha(f) {
     const roda = testando.has(f.id);
-    const texto = roda ? 'Testando…' : `${ESTADO[f.estado] || ''}: ${f.texto}`;
+    const texto = roda ? 'Testando…' : `${ESTADO[f.estado] || ''}${f.texto}`;
     return `<div class="ft"><div class="ft-tx"><b>${h(f.nome)}</b><small>${h(f.paraQue)}. ${h(f.custo)}.</small>
       <small class="ft-est ${roda ? '' : h(f.estado)}">${h(texto)}</small></div>
       ${f.estado === 'desligada' ? '' : `<button type="button" class="btn btn-sec btn-sm" data-fonte="${h(f.id)}"${roda ? ' disabled' : ''}>Testar</button>`}</div>`;
