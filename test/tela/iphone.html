@@ -17,15 +17,23 @@
 (async () => {
   const q = new URLSearchParams(location.search);
   const base = new URL('../../', location.href).href;
-  const ler = (u) => { const x = new XMLHttpRequest(); x.open('GET', u, false); x.send(); if (x.status !== 200) throw new Error(u); return x.responseText; };
-  const cache = {};
+  const ler = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.text(); };
+  // Baixa o módulo e tudo o que ele pede, e só depois executa.
+  const textos = {}, prontos = {};
+  const nome = (r, de) => new URL(/\.js$/.test(r) ? r : r + '.js', de).href;
+  async function baixar(url) {
+    if (textos[url] !== undefined) return;
+    textos[url] = '';
+    textos[url] = await ler(url);
+    await Promise.all([...textos[url].matchAll(/require\('(\.[^']+)'\)/g)].map((m) => baixar(nome(m[1], url))));
+  }
   function requerer(url) {
-    if (!/\.js$/.test(url)) url += '.js';
-    if (cache[url]) return cache[url].exports;
-    const m = cache[url] = { exports: {} };
-    new Function('module', 'exports', 'require', ler(url))(m, m.exports, (r) => requerer(new URL(r, url).href));
+    if (prontos[url]) return prontos[url].exports;
+    const m = prontos[url] = { exports: {} };
+    new Function('module', 'exports', 'require', textos[url])(m, m.exports, (r) => requerer(nome(r, url)));
     return m.exports;
   }
+  await baixar(base + 'src/data/amostragem.js');
   const motor = requerer(base + 'src/data/amostragem.js');
   const fonte = (id, nome, parte, estado, texto, custo, paraQue) => ({ id, nome, parte, estado, texto, custo, paraQue });
   const FONTES = [
@@ -58,7 +66,7 @@
   const simula = `<script>window.fetch = async (u, o = {}) => { u = typeof u === 'string' ? u : u.url;
     const corpo = o.body ? JSON.parse(o.body) : {};
     return new Response(JSON.stringify(parent.responder(u.split('?')[0], corpo)), { status: u === '/api/jobs' ? 202 : 200, headers: { 'Content-Type': 'application/json' } }); };<\/script>`;
-  const pagina = ler(base + 'public/index.html').replace('<head>', `<head><base href="${base}public/">${simula}`).replace(/(src|href)="\/(?!\/)/g, '$1="');
+  const pagina = (await ler(base + 'public/index.html')).replace('<head>', `<head><base href="${base}public/">${simula}`).replace(/(src|href)="\/(?!\/)/g, '$1="');
   const tela = document.getElementById('tela');
   tela.onload = () => {
     const w = tela.contentWindow;
