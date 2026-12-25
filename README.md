@@ -29,6 +29,26 @@ Sem `APP_SENHA` o app fica **bloqueado**, não aberto. Ficam fora do login apena
 
 No Android (Chrome): menu **⋮** → **Instalar app**.
 
+## Duas partes que não se misturam
+
+**Preço** (`/avaliar`, Amostragem, Matrícula, Fazendas, Empresa, FIPE) usa anúncios, negócios fechados e a planta de valores da Prefeitura. **Inteligência** (ponto comercial, melhor bairro, terreno, BTS, prédio, alugar × vender) usa mapa e entorno. Fonte de inteligência não entra no preço, não atrasa e não muda o valor. A tela **Fontes** mostra cada uma por parte e testa com uma consulta de verdade.
+
+| Fonte | Parte | Precisa de |
+|---|---|---|
+| Chaves na Mão, pela interface aberta do portal | Preço | nada |
+| Perplexity | Preço | `PERPLEXITY_API_KEY` |
+| Zyte (ZAP, VivaReal, OLX, Imovelweb) | Preço, opcional | `ZYTE_API_KEY` e `SCRAPING_ATIVO=1` |
+| OpenStreetMap | Inteligência | nada |
+| Google | Inteligência, opcional | `GOOGLE_PLACES_API_KEY` e `GOOGLE_ATIVO=1` |
+
+## Amostragem (área grande)
+
+`src/data/amostragem.js` ajusta cada amostra ao imóvel, um passo por vez: pedido ou fechado, construção, tamanho e rua. O tamanho usa a fórmula de Abunahman no lugar do antigo corte fixo de 35%. O local compara rua com rua pela planta de 2023 (`pgvRuasCentro.js`, só o Centro de Anápolis) e, sem rua, a mediana do bairro. Com construções, saem três contas lado a lado: custo, aluguel e imóveis já construídos à venda.
+
+Sem amostra suficiente não sai preço: menos de 3 não dá nada, menos de 5 dá só a faixa. O que é julgamento (desconto do pedido, valor sem rua, frentes, quanto resta da construção, vacância, renda) aparece na tela e pode ser trocado; os padrões estão em `PADRAO`. É estudo de mercado, não laudo.
+
+Testes: `npm test`. Um caso de referência com sete ofertas do Centro está entre eles. `test/tela/iphone.html`, servido por qualquer servidor de arquivos na raiz do projeto, mostra as telas em tamanho de iPhone com dados de exemplo.
+
 ## Análises longas
 
 Um laudo leva de 15 segundos a 2 minutos. A tela pede a análise como tarefa (`POST /api/jobs`) e busca o resultado a cada poucos segundos (`GET /api/jobs/:id`), então bloquear a tela do celular no meio não perde o laudo. Chamar a rota direto (`POST /api/avaliar` etc.) continua funcionando como antes. Detalhes em `src/jobs.js`.
@@ -44,12 +64,12 @@ Lista completa e comentada em [`.env.example`](.env.example). As essenciais:
 | `ANTHROPIC_API_KEY` | IA (Claude) |
 | `PERPLEXITY_API_KEY` | Pesquisa de anúncios |
 | `ZYTE_API_KEY` + `SCRAPING_ATIVO=1` | Anúncios dos portais |
-| `GOOGLE_PLACES_API_KEY` | Ponto comercial e entorno |
+| `GOOGLE_PLACES_API_KEY` | Ponto comercial e entorno (só com `GOOGLE_ATIVO=1`) |
 | `DATABASE_URL` | PostgreSQL (a Railway fornece) |
 
 ## Custos sob controle
 
-- **Google:** o app para sozinho em `GOOGLE_TETO_DIA` (300) e `GOOGLE_TETO_MES` (1.500), e guarda cada resposta por 30 dias. Defina também a cota diária no console do Google Cloud: é a única trava que vale para qualquer app ou erro de código.
+- **Google:** desligado por padrão. Ligado, o app para sozinho em `GOOGLE_TETO_DIA` (150) e `GOOGLE_TETO_MES` (1.500), e guarda cada resposta por 30 dias. Defina também a cota diária no console do Google Cloud: é a única trava que vale para qualquer app ou erro de código.
 - **Zyte:** cobrado por uso, com cache por bairro. Conta suspensa aparece pelo nome no log, em `/api/uso` e em alerta no Telegram.
 - **OpenStreetMap:** gratuito; quando o servidor público falha, o app desiste em segundos e segue o laudo sem ele.
 - `GET /api/uso` mostra o consumo e os alertas.

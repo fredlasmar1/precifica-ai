@@ -1,0 +1,50 @@
+const express = require('express');
+const { calcular } = require('../data/amostragem');
+
+const router = express.Router();
+
+function lerImovel(b = {}) {
+  return {
+    cidade: String(b.cidade || '').trim() || 'Anápolis', bairro: String(b.bairro || '').trim(),
+    area: Number(b.area) || 0, base: b.base === 'construida' ? 'construida' : 'terreno',
+  };
+}
+
+/** Procura amostras nas fontes. Não calcula nada: quem usa confere a lista antes. */
+router.post('/amostragem/buscar', async (req, res) => {
+  const im = lerImovel((req.body || {}).imovel);
+  if (!im.bairro || !(im.area > 0)) return res.status(400).json({ error: 'Informe o bairro e a área.' });
+  try {
+    res.json(await require('../data/buscaAmostras').buscarAmostras(im));
+  } catch (err) {
+    console.error('[Amostragem] busca:', err.message);
+    res.status(500).json({ error: 'Não consegui buscar agora. Você ainda pode incluir amostras à mão.' });
+  }
+});
+
+/** Calcula com a lista que está na tela. `salvar: true` guarda no Histórico. */
+router.post('/amostragem', async (req, res) => {
+  const b = req.body || {};
+  const resultado = calcular(b.imovel, b.amostras);
+  if (resultado.erro) return res.status(400).json({ error: resultado.erro });
+  if (b.salvar !== true) return res.json({ resultado });
+  const im = resultado.imovel;
+  const salvo = await require('../data/database').salvarLaudo({
+    kind: 'amostragem', titulo: `Área de ${Math.round(im.area).toLocaleString('pt-BR')} m²`,
+    tipo: im.base === 'construida' ? 'comercial' : 'terreno', finalidade: 'venda',
+    cidade: im.cidade, bairro: im.bairro, endereco: im.endereco || null,
+    valor: (resultado.valor && resultado.valor.sugerido) || 0,
+    dados: { imovel: b.imovel, amostras: b.amostras }, resultado,
+  });
+  if (!salvo) return res.status(503).json({ error: 'Calculei, mas não consegui guardar no Histórico.' });
+  res.json({ resultado, id: salvo.id });
+});
+
+/** Fontes de preço e de inteligência: situação e teste real, uma por vez. */
+router.get('/fontes', (req, res) => res.json(require('../data/fontesStatus').listar()));
+router.post('/fontes/testar', async (req, res) => {
+  try { res.json(await require('../data/fontesStatus').testar(String((req.body || {}).id || ''))); }
+  catch (err) { res.status(400).json({ error: err.message }); }
+});
+
+module.exports = router;

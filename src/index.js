@@ -5,6 +5,7 @@ const { handleWebhook } = require('./whatsapp/webhook');
 const { handleTelegram } = require('./telegram/bot');
 const chatRoutes = require('./routes/chat');
 const estimateRoutes = require('./routes/estimate');
+const amostragemRoutes = require('./routes/amostragem');
 const auth = require('./auth');
 const jobs = require('./jobs');
 
@@ -29,6 +30,9 @@ app.use('/api', jobs.router);
 
 // Rotas da API de chat (interface web)
 app.use('/api', chatRoutes);
+
+// Preço por amostragem (áreas grandes e imóvel comercial)
+app.use('/api', amostragemRoutes);
 
 // API REST autenticada para consumidores externos (ex: Bens Gestão)
 app.use('/api', estimateRoutes);

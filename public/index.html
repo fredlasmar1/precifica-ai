@@ -571,6 +571,60 @@
     .toast[hidden] { display: none; }
     .toast strong { color: #fff; font-weight: 700; }
 
+    /* Fontes */
+    .ft-h { font-size: 18px; font-weight: 800; letter-spacing: -.3px; margin: 22px 0 2px; }
+    .ft-h:first-child { margin-top: 0; }
+    .ft-sub { font-size: 13px; color: var(--muted); line-height: 1.4; margin-bottom: 4px; }
+    .ft { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+    .ft-tx { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .ft-tx b { display: block; font-size: 15px; }
+    .ft-tx small { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+    .ft-est { font-weight: 600; margin-top: 3px; }
+    .ft-est.ok { color: #166534; } .ft-est.fora { color: #b42318; } .ft-est.desligada { color: #92400e; }
+
+    /* Amostragem */
+    .link { border: 0; background: transparent; padding: 0; color: var(--blue); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+    .am-mao, .am-continuar, .am-salvar, .am-cancela { width: 100%; margin-top: 10px; }
+    .am-continuar { margin: 0 0 16px; overflow: hidden; text-overflow: ellipsis; }
+    .am-continuar[hidden] { display: none; }
+    .wrap:not(.has-result) form > .am-mao { grid-column: 1 / -1; }
+    .am-onde { font-size: 13.5px; color: var(--muted); margin-bottom: 12px; overflow-wrap: anywhere; }
+    .am-onde b { color: var(--ink); }
+    .px-hero .val.am-faixa { font-size: 27px; letter-spacing: -.8px; }
+    .am-tres { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.25); }
+    .am-tres small { display: block; font-size: 12px; opacity: .85; }
+    .am-tres b { font-size: 18px; }
+    .am-sem { background: #f3f5fa; border-radius: 18px; padding: 20px; }
+    .am-sem b { display: block; font-size: 20px; letter-spacing: -.4px; line-height: 1.2; }
+    .am-sem span { display: block; margin-top: 8px; font-size: 14px; color: var(--muted); }
+    .am-nivel { margin: 14px 0 0; }
+    .am-base { margin-top: 8px; font-size: 13.5px; color: var(--muted); }
+    .am-fontes { margin-top: 12px; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+    .am .am-mais { margin-top: 16px; }
+    .am-frente { margin-bottom: 0; }
+    .am-mais-frente { margin: -2px 0 16px; padding: 6px 0; display: block; text-align: left; }
+    .am-mais-frente[hidden], #am-frentes[hidden], #am-pred[hidden] { display: none; }
+    .am-corrige { margin-top: 10px; }
+    .am-corrige .field { margin-bottom: 10px; }
+    .am-item { border-bottom: 1px solid var(--line); }
+    .am-item summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; gap: 12px; padding: 13px 0; }
+    .am-item summary::-webkit-details-marker { display: none; }
+    .am-item small { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+    .am-tx { min-width: 0; overflow-wrap: anywhere; }
+    .am-tx b { font-size: 14.5px; }
+    .am-item .am-motivo { color: #92400e; margin-top: 3px; }
+    .am-v { flex: 0 0 auto; text-align: right; }
+    .am-v b { font-size: 15px; color: var(--blue); }
+    .am-in { padding-bottom: 14px; }
+    .am-fonte { font-size: 13px; color: var(--muted); margin-bottom: 8px; overflow-wrap: anywhere; }
+    .am-fonte a { color: var(--blue); }
+    .am-selo { display: inline-block; margin-right: 6px; padding: 2px 8px; border-radius: 100px; background: #f1f4fb; color: var(--ink); font-size: 11.5px; font-weight: 700; }
+    .am-selo.ok { background: #dcfce7; color: #14532d; }
+    .am-passos td { padding: 8px 6px 8px 0; }
+    .am-acoes { display: flex; gap: 8px; margin-top: 10px; }
+    .am-novo { margin-top: 16px; padding: 16px; border-radius: 16px; background: #f8f9fc; border: 1px solid var(--line); scroll-margin-top: 64px; }
+    .am-novo h3 { font-size: 16px; margin-bottom: 12px; }
+
     /* ======================================================================
        TELA ESTREITA (celular e tablet em pé, até 1180 px) — o app simples.
        Uma coisa por tela: Início com duas ações, formulário de quatro campos,
@@ -621,6 +675,7 @@
 
       /* Início */
       .ini-h { font-size: 24px; font-weight: 800; letter-spacing: -.6px; line-height: 1.15; margin: 6px 0 18px; }
+      .ini-h2 { margin: 26px 0 4px; }
       .ini-acao { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding: 18px 16px; margin-bottom: 12px;
         border: 1px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); font: inherit; cursor: pointer;
         box-shadow: 0 1px 2px rgba(16,23,41,.04); -webkit-tap-highlight-color: transparent; }
@@ -669,6 +724,8 @@
       .res-voltar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
       .result-head h2, .result-head .tag { display: none; }
       .laudo, .laudo.lx, .px { padding: 16px 16px 28px; }
+      .am .am-novo { padding: 16px; }
+      .am .am-novo input, .am .am-novo select { background-color: #fff; border-color: var(--line2); }
       .px { overflow: visible; }
       .spinner { padding: 72px 24px; }
       /* ao voltar da leitura para o passo 2, a barra do topo não pode cobrir o título */
@@ -727,30 +784,38 @@
     <!-- ESQUERDA: entrada -->
     <aside class="side">
       <div class="tabs">
-        <div class="tabs-grp">Avaliar</div>
+        <div class="tabs-grp">Preço</div>
         <button class="tab active" id="tab-form" onclick="switchTab('form')"><svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 13l2 2 4-4"/></svg>Avaliar</button>
+        <button class="tab" id="tab-amostragem" onclick="switchTab('amostragem')"><svg viewBox="0 0 24 24"><path d="M3 21V8l6-4 6 4 6-4v13l-6 4-6-4z"/><path d="M9 4v13M15 8v13"/></svg>Amostragem</button>
         <button class="tab" id="tab-matricula" onclick="switchTab('matricula')"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>Matrícula</button>
-        <button class="tab" id="tab-comercial" onclick="switchTab('comercial')"><svg viewBox="0 0 24 24"><path d="M4 9V20h16V9"/><path d="M2 9l2-5h16l2 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M9 20v-5h6v5"/></svg>Comercial</button>
-        <button class="tab" id="tab-predio" onclick="switchTab('predio')"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/></svg>Prédios</button>
-        <button class="tab" id="tab-terreno" onclick="switchTab('terreno')"><svg viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M5 20V9l7-5 7 5v11"/><path d="M9 20v-5h6v5"/></svg>Terrenos</button>
-        <button class="tab" id="tab-bts" onclick="switchTab('bts')"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="8" height="12" rx="1"/><rect x="13" y="4" width="8" height="16" rx="1"/><path d="M6 12h2M6 16h2M16 8h2M16 12h2M16 16h2"/><path d="M2 20h20"/></svg>BTS</button>
         <button class="tab" id="tab-fazenda" onclick="switchTab('fazenda')"><svg viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21v-8l4-3 4 3v8"/><path d="M13 21v-5h4v5"/><path d="M17 10V5l3 2v4"/></svg>Fazendas</button>
         <button class="tab" id="tab-empresa" onclick="switchTab('empresa')"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></svg>Empresa</button>
-        <div class="tabs-grp">Ferramentas</div>
         <button class="tab" id="tab-fipe" onclick="switchTab('fipe')"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><rect x="7" y="11" width="3" height="7" rx="1"/><rect x="12" y="7" width="3" height="11" rx="1"/><rect x="17" y="4" width="3" height="14" rx="1"/></svg>FIPE</button>
+        <div class="tabs-grp">Inteligência</div>
+        <button class="tab" id="tab-comercial" onclick="switchTab('comercial')"><svg viewBox="0 0 24 24"><path d="M4 9V20h16V9"/><path d="M2 9l2-5h16l2 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M9 20v-5h6v5"/></svg>Comercial</button>
+        <button class="tab" id="tab-terreno" onclick="switchTab('terreno')"><svg viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M5 20V9l7-5 7 5v11"/><path d="M9 20v-5h6v5"/></svg>Terrenos</button>
+        <button class="tab" id="tab-bts" onclick="switchTab('bts')"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="8" height="12" rx="1"/><rect x="13" y="4" width="8" height="16" rx="1"/><path d="M6 12h2M6 16h2M16 8h2M16 12h2M16 16h2"/><path d="M2 20h20"/></svg>BTS</button>
+        <button class="tab" id="tab-predio" onclick="switchTab('predio')"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/></svg>Prédios</button>
         <button class="tab" id="tab-decisao" onclick="switchTab('decisao')"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-2.5 6a3.5 3.5 0 0 0 5 0z"/><path d="M19 7l-2.5 6a3.5 3.5 0 0 0 5 0z"/><path d="M8 21h8"/></svg>Alugar/Vender</button>
-        <button class="tab" id="tab-chat" onclick="switchTab('chat')"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 17 0z"/></svg>Conversar</button>
+        <div class="tabs-grp">App</div>
         <button class="tab" id="tab-historico" onclick="switchTab('historico')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Histórico</button>
+        <button class="tab" id="tab-chat" onclick="switchTab('chat')"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 17 0z"/></svg>Conversar</button>
+        <button class="tab" id="tab-fontes" onclick="switchTab('fontes')"><svg viewBox="0 0 24 24"><path d="M4 12h4l2-6 4 12 2-6h4"/></svg>Fontes</button>
       </div>
     </aside>
     <div class="card">
 
       <!-- Início (só no celular/tela estreita): duas ações e as últimas avaliações -->
       <div class="pane" id="pane-inicio">
-        <h2 class="ini-h">O que vamos avaliar?</h2>
+        <h2 class="ini-h">Quanto vale</h2>
         <button class="ini-acao" type="button" onclick="switchTab('form')">
           <span class="ini-ic"><svg viewBox="0 0 24 24"><path d="M21 21l-4.35-4.35"/><circle cx="11" cy="11" r="7"/></svg></span>
           <span class="ini-tx"><b>Preço de um imóvel</b><small>Bairro e metragem. Sai a faixa de preço.</small></span>
+          <span class="ini-seta">›</span>
+        </button>
+        <button class="ini-acao" type="button" onclick="switchTab('amostragem')">
+          <span class="ini-ic"><svg viewBox="0 0 24 24"><path d="M3 21V8l6-4 6 4 6-4v13l-6 4-6-4z"/><path d="M9 4v13M15 8v13"/></svg></span>
+          <span class="ini-tx"><b>Área grande por amostragem</b><small>Cada amostra e cada ajuste à vista.</small></span>
           <span class="ini-seta">›</span>
         </button>
         <button class="ini-acao" type="button" onclick="switchTab('matricula')">
@@ -758,6 +823,8 @@
           <span class="ini-tx"><b>Laudo pela matrícula</b><small>Envie a certidão. Sai o parecer em PDF.</small></span>
           <span class="ini-seta">›</span>
         </button>
+        <h2 class="ini-h ini-h2">O que fazer com ele</h2>
+        <div id="ini-inteligencia"></div>
         <div class="ini-alerta" id="ini-alerta" hidden></div>
         <div class="ini-sec"><span>Últimas avaliações</span><button type="button" onclick="switchTab('historico')">Ver todas</button></div>
         <div id="ini-recentes"><div class="ini-vazio">As avaliações que você fizer aparecem aqui.</div></div>
@@ -870,6 +937,7 @@
           </button>
           <div class="hint">Leva de 20 a 60 segundos.</div>
           <div class="hint" id="hint-terreno" style="display:none">💡 Para terreno, a aba <b>Terrenos</b> faz o estudo completo (potencial construtivo + viabilidade de incorporação).</div>
+          <div class="hint" id="hint-area-grande" hidden>Acima de 2.000 m², a <button type="button" class="link" onclick="AMOSTRAGEM.daqui(document.getElementById('f-bairro').value, document.getElementById('f-metragem').value, document.getElementById('f-endereco').value)">Amostragem</button> mostra cada comparação e cada ajuste.</div>
         </form>
       </div>
 
@@ -1254,6 +1322,74 @@
             Analisar terreno
           </button>
           <div class="hint">Valor de mercado + potencial construtivo (quanto dá pra erguer) + estudo de viabilidade de incorporação (VGV × custos = margem). O coeficiente é estimado por zona — confirme no Plano Diretor.</div>
+        </form>
+      </div>
+
+      <!-- Amostragem: área grande e imóvel comercial (lógica em /amostragem.js) -->
+      <div class="pane" id="pane-amostragem">
+        <button class="btn btn-sec am-continuar" id="am-continuar" type="button" onclick="AMOSTRAGEM.continuar()" hidden></button>
+        <form onsubmit="AMOSTRAGEM.buscar(event)">
+          <div class="row">
+            <div class="field">
+              <label>Bairro</label>
+              <input id="am-bairro" placeholder="Ex: Centro" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>Área (m²)</label>
+              <input id="am-area" inputmode="decimal" placeholder="4.900" autocomplete="off" />
+            </div>
+          </div>
+          <div class="field">
+            <label>O preço é de quê</label>
+            <select id="am-base" onchange="AMOSTRAGEM.tipoTela()">
+              <option value="terreno">Só o terreno</option>
+              <option value="conjunto">Terreno e construções</option>
+              <option value="construida">Área construída (galpão, loja, sala)</option>
+            </select>
+          </div>
+          <div class="field full" id="am-frentes"></div>
+          <button class="link am-mais-frente" id="am-mais-frente" type="button" onclick="AMOSTRAGEM.maisFrente()">Mais uma frente</button>
+          <div class="field full" id="am-pred" hidden>
+            <div class="row">
+              <div class="field"><label>Lojas e andares (m²)</label><input id="am-c-lojas" inputmode="decimal" autocomplete="off" /></div>
+              <div class="field"><label>Galpões (m²)</label><input id="am-c-galpoes" inputmode="decimal" autocomplete="off" /></div>
+            </div>
+            <div class="row">
+              <div class="field"><label>Aluguel por mês (R$)</label><input id="am-aluguel" inputmode="decimal" placeholder="Total, se houver" autocomplete="off" /></div>
+              <div class="field"><label>Esse aluguel é</label><select id="am-aluguel-tipo"><option value="pago">Pago hoje</option><option value="estimado">Estimado</option></select></div>
+            </div>
+          </div>
+          <details class="mais-det field full" id="am-det">
+            <summary><span class="md-t">Mais detalhes</span><span class="md-s">cidade e critérios da conta</span></summary>
+            <div class="mais-det-in">
+              <div class="field"><label>Cidade</label><input id="am-cidade" value="Anápolis" /></div>
+              <div class="field">
+                <label>Desconto do pedido até fechar (%) <span class="opt">Em branco usa 10%, a praxe em avaliação. Até 20%.</span></label>
+                <input id="am-desconto" inputmode="decimal" placeholder="10" />
+              </div>
+              <div class="field">
+                <label>Ajuste do seu imóvel (%) <span class="opt">Desnível, formato, esquina. De -15 a +15. Com mais de uma frente, em branco usa 10%.</span></label>
+                <input id="am-ajuste" autocomplete="off" />
+              </div>
+              <div class="field"><label>Motivo desse ajuste</label><input id="am-ajuste-motivo" /></div>
+              <div class="field">
+                <label>Valor da rua quando o anúncio não diz (R$/m²) <span class="opt">Em branco usa a mediana do bairro na planta da Prefeitura. No Centro, 800.</span></label>
+                <input id="am-sem-rua" inputmode="decimal" />
+              </div>
+              <div class="field">
+                <label>Quanto resta das construções (%) <span class="opt">Do custo de fazer novas. Em branco usa 30%, para prédio antigo.</span></label>
+                <input id="am-c-resta" inputmode="decimal" placeholder="30" />
+              </div>
+              <div class="field"><label>Ou o valor delas (R$) <span class="opt">Se você já souber.</span></label><input id="am-construcoes" inputmode="decimal" autocomplete="off" /></div>
+              <div class="field"><label>Tempo vago no ano (%)</label><input id="am-vacancia" inputmode="decimal" placeholder="15" /></div>
+              <div class="field">
+                <label>Renda esperada ao ano (%) <span class="opt">Quanto o comprador quer de aluguel sobre o preço. Em branco usa 9%.</span></label>
+                <input id="am-taxa" inputmode="decimal" placeholder="9" />
+              </div>
+            </div>
+          </details>
+          <button class="btn-primary" id="btn-am" type="submit">Buscar amostras</button>
+          <button class="btn btn-sec am-mao" type="button" onclick="AMOSTRAGEM.aMao()">Incluir amostras à mão</button>
         </form>
       </div>
 
@@ -1841,6 +1977,9 @@
         </form>
       </div>
 
+      <!-- Fontes: o que está ligado e um teste de verdade para cada uma -->
+      <div class="pane" id="pane-fontes"><div id="fontes-lista"></div></div>
+
       <!-- Mais (só no celular/tela estreita): as outras ferramentas, o consumo e a saída -->
       <div class="pane" id="pane-mais">
         <div id="mais-lista"></div>
@@ -1883,6 +2022,8 @@
     <button type="button" data-t="mais" onclick="switchTab('mais')"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Mais</span></button>
   </nav>
   <div class="toast" id="toast" role="alert" hidden></div>
+  <script src="/amostragem.js"></script>
+  <script src="/fontes.js"></script>
 
   <script>
     // ── Rede: login e análises longas em segundo plano ────────────────────
@@ -1899,7 +2040,7 @@
         '/avaliar', '/avaliar/ler-fotos', '/matricula/ler', '/matricula/avaliar', '/terreno/ler', '/terreno',
         '/ponto-comercial', '/melhor-bairro', '/viabilidade-aluguel', '/rotatividade', '/predio', '/bts', '/radar',
         '/captacao', '/filiais', '/contato', '/email-prospeccao', '/fazenda', '/avaliar-empresa', '/decisao',
-        '/repasse', '/chat'
+        '/repasse', '/chat', '/amostragem/buscar'
       ]);
       const json = (corpo, status) => new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } });
       const irParaLogin = () => { location.href = '/login'; };
@@ -1995,17 +2136,20 @@
       show('campo-quartos', !isTerreno);                 // quartos/vagas não p/ terreno
       show('campo-conservacao', !isTerreno);             // conservação não p/ terreno
       document.getElementById('lbl-metragem').textContent =
-        isTerreno ? 'Área do terreno (m²)' : 'Metragem construída (m²)';
+        isTerreno ? 'Área do terreno (m²)' : tipo === 'comercial' ? 'Só a área construída (m²)' : 'Metragem construída (m²)';
       // dica de aba dedicada para terreno
       const hint = document.getElementById('hint-terreno');
       if (hint) hint.style.display = isTerreno ? '' : 'none';
+      const grande = document.getElementById('hint-area-grande');
+      if (grande) grande.hidden = !((isTerreno || tipo === 'comercial') && Number(document.getElementById('f-metragem').value) > 2000);
     }
+    document.getElementById('f-metragem').addEventListener('input', toggleCamposTipo);
     toggleCamposTipo();
 
     // Tela estreita (celular, tablet em pé): Início + barra de baixo no lugar do
     // trilho de abas, e o resultado como tela própria. Mesmo corte do CSS.
     const ehCompacto = () => window.matchMedia('(max-width: 1180px)').matches;
-    const TELAS = ['inicio', 'form', 'chat', 'matricula', 'comercial', 'predio', 'terreno', 'bts', 'fazenda', 'fipe', 'empresa', 'decisao', 'historico', 'mais'];
+    const TELAS = ['inicio', 'form', 'chat', 'matricula', 'comercial', 'predio', 'terreno', 'amostragem', 'bts', 'fazenda', 'fipe', 'empresa', 'decisao', 'fontes', 'historico', 'mais'];
 
     function switchTab(which) {
       for (const t of TELAS) {
@@ -2030,11 +2174,13 @@
         comercial: ['Ponto comercial', 'Fluxo, concorrência e perfil do entorno para decidir onde instalar.'],
         predio: ['Prédios', 'Ficha do edifício com as unidades à venda no mesmo prédio.'],
         terreno: ['Terrenos', 'Viabilidade: o que pode ser construído e quanto vale o potencial.'],
+        amostragem: ['Amostragem', 'Área grande e imóvel comercial: cada amostra e cada ajuste à vista.'],
         bts: ['Build to Suit', 'Estudo de BTS: aluguel, retorno e prazo para o investidor.'],
         fazenda: ['Fazendas', 'Avaliação rural por aptidão, benfeitorias e mercado regional.'],
         fipe: ['FIPE Anápolis', 'Índice de venda e aluguel por m², bairro a bairro.'],
         empresa: ['Empresas', 'Valuation para trespasse por comparação com anúncios.'],
         decisao: ['Alugar × Vender', 'A conta de alugar, vender ou investir, lado a lado.'],
+        fontes: ['Fontes', 'De onde vêm os dados. Teste uma por uma.'],
         historico: ['Histórico', 'Tudo o que já foi avaliado — abre atualizado com o motor atual.'],
         chat: ['Conversar', 'Descreva o imóvel em linguagem natural e o agente monta o laudo.']
       };
@@ -2046,13 +2192,16 @@
       const CURTO = { form: 'Preço de um imóvel', matricula: 'Laudo pela matrícula' };
       const nt = document.getElementById('nav-tela');
       if (nt) nt.textContent = CURTO[which] || pg[0];
-      if (which === 'inicio') carregarRecentes();
+      if (which === 'inicio') { carregarRecentes(); listarTelas('ini-inteligencia', GRUPOS.inteligencia.telas, PAGE); }
+      if (which === 'fontes') FONTES.carregar();
       if (which === 'mais') montarMais(PAGE);
+      if (which === 'amostragem') AMOSTRAGEM.aoEntrar();
       const head = document.getElementById('result-title');
       if (head) head.textContent = which === 'matricula' ? 'Parecer por Amostragem — Matrícula'
         : which === 'comercial' ? 'Análise de Ponto Comercial'
         : which === 'predio' ? 'Ficha do Prédio'
         : which === 'terreno' ? 'Terreno — Viabilidade'
+        : which === 'amostragem' ? 'Preço por amostragem'
         : which === 'bts' ? 'BTS — Build to Suit'
         : which === 'fazenda' ? 'Fazenda — Avaliação Rural'
         : which === 'fipe' ? 'FIPE Anápolis'
@@ -2117,17 +2266,33 @@
       } catch {}
     }
 
-    // Mais: as ferramentas que não estão na barra de baixo, com o ícone do trilho
-    function montarMais(PAGE) {
-      const box = document.getElementById('mais-lista');
+    // Preço e inteligência são duas coisas: cada tela mora em um grupo só.
+    const GRUPOS = {
+      preco: { nome: 'Preço', telas: ['amostragem', 'fazenda', 'empresa', 'fipe'] },
+      inteligencia: { nome: 'Inteligência', telas: ['comercial', 'terreno', 'bts', 'predio', 'decisao'] },
+      app: { nome: 'App', telas: ['fontes', 'chat'] },
+    };
+
+    // Linhas com o ícone do trilho, para o Início e para o Mais
+    function listarTelas(alvo, telas, PAGE) {
+      const box = document.getElementById(alvo);
       if (!box || box.dataset.ok) return;
-      for (const t of ['comercial', 'predio', 'terreno', 'bts', 'fazenda', 'empresa', 'fipe', 'decisao', 'chat']) {
+      for (const t of telas) {
         const aba = document.getElementById('tab-' + t), svg = aba && aba.querySelector('svg');
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'mais-item'; b.onclick = () => switchTab(t);
         b.innerHTML = `<span class="mais-ic">${svg ? svg.outerHTML : ''}</span><span class="mais-tx"><b>${PAGE[t][0]}</b><small>${PAGE[t][1]}</small></span><span class="mais-seta">›</span>`;
         box.appendChild(b);
       }
+      box.dataset.ok = '1';
+    }
+
+    // Mais: as ferramentas que não estão na barra de baixo, por grupo
+    function montarMais(PAGE) {
+      const box = document.getElementById('mais-lista');
+      if (!box || box.dataset.ok) return;
+      box.innerHTML = Object.entries(GRUPOS).map(([id, g]) => `<div class="ini-sec"><span>${g.nome}</span></div><div id="mais-${id}"></div>`).join('');
+      for (const [id, g] of Object.entries(GRUPOS)) listarTelas('mais-' + id, g.telas, PAGE);
       box.dataset.ok = '1';
     }
 
@@ -2556,13 +2721,14 @@
       { key: 'predio', label: 'Prédios' },
       { key: 'comercial', label: 'Comercial' },
       { key: 'terreno', label: 'Terrenos' },
+      { key: 'amostragem', label: 'Amostragem' },
       { key: 'bts', label: 'BTS' },
       { key: 'fazenda', label: 'Fazendas' },
       { key: 'empresa', label: 'Empresas' },
       { key: 'matricula', label: 'Matrículas' },
     ];
     let histLista = [], histFiltro = 'todos';
-    function histKind(l) { return ['imovel', 'predio', 'comercial', 'terreno', 'bts', 'fazenda', 'empresa', 'matricula'].includes(l.kind) ? l.kind : 'imovel'; }
+    function histKind(l) { return ['imovel', 'predio', 'comercial', 'terreno', 'amostragem', 'bts', 'fazenda', 'empresa', 'matricula'].includes(l.kind) ? l.kind : 'imovel'; }
     async function carregarHistorico() {
       const box = document.getElementById('lista-historico');
       box.innerHTML = '<div style="color:var(--muted2);font-size:13px;text-align:center;padding:20px;">Carregando…</div>';
@@ -2605,6 +2771,7 @@
         if (l.kind === 'comercial') { main = `🏪 Ponto: ${l.titulo || ''}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; val = ''; }
         else if (l.kind === 'empresa') { main = `💼 Empresa: ${l.titulo || ''}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
         else if (l.kind === 'terreno') { main = `🌳 ${l.titulo || 'Terreno'}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
+        else if (l.kind === 'amostragem') { main = `📐 ${l.titulo || 'Amostragem'}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
         else if (l.kind === 'bts') { main = `🏗️ ${l.titulo || 'BTS'}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
         else if (l.kind === 'predio') { main = `🏢 Prédio: ${l.titulo || ''}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
         else if (l.kind === 'matricula') { main = `📄 ${l.titulo || 'Matrícula'}`; sub = `${[l.bairro, l.cidade].filter(Boolean).join(' — ') || 'Anápolis'} · ${data}`; }
@@ -2650,6 +2817,8 @@
         } else if (data.kind === 'terreno') {
           showLaudo(data.response);
           terrenoAtual = data.resultado; mostrarAcoesPdfTerreno();
+        } else if (data.kind === 'amostragem') {
+          await AMOSTRAGEM.abrir(data.dados || {});
         } else if (data.kind === 'bts') {
           showLaudo(data.response);
           btsAtual = data.resultado; mostrarAcoesPdfBts();

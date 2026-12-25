@@ -29,7 +29,7 @@ const ROTAS_LONGAS = new Set([
   '/terreno/ler', '/terreno',
   '/ponto-comercial', '/melhor-bairro', '/viabilidade-aluguel', '/rotatividade',
   '/predio', '/bts', '/radar', '/captacao', '/filiais', '/contato', '/email-prospeccao',
-  '/fazenda', '/avaliar-empresa', '/decisao', '/repasse', '/chat',
+  '/fazenda', '/avaliar-empresa', '/decisao', '/repasse', '/chat', '/amostragem/buscar',
 ]);
 
 const VALIDADE_MS = 60 * 60 * 1000;        // resultado fica 1h disponível

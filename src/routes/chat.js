@@ -245,17 +245,16 @@ router.post('/avaliar', async (req, res) => {
     // best-effort: o laudo sai mesmo se um vizinho falhar.
     try {
       resultado.referencias = await require('../data/referencias').montarReferencias(dadosImovel, resultado);
+      // A fronteira com bairro mais caro vem do MAPA: é informação, e não mexe
+      // no preço. Quem decide se ela vale é o corretor.
       const fr = resultado.referencias && resultado.referencias.fronteira;
-      if (fr && fr.fator > 1.005 && resultado.precoRecomendado > 0) {
-        resultado.precoSemFronteira = resultado.precoRecomendado;
-        resultado.precoMinimo = Math.round(resultado.precoMinimo * fr.fator);
-        resultado.precoRecomendado = Math.round(resultado.precoRecomendado * fr.fator);
-        resultado.precoMaximo = Math.round(resultado.precoMaximo * fr.fator);
-        if (resultado.precoM2Imovel) resultado.precoM2Imovel = Math.round(resultado.precoM2Imovel * fr.fator);
+      if (fr && fr.fator > 1.005) {
         resultado.ajustesAplicados = [...(resultado.ajustesAplicados || []),
-          `Localização de fronteira: a ~${fr.distanciaM} m do ${fr.bairro} (${fr.direcoes.join('/')}), bairro com base oficial ${Math.round((fr.razao - 1) * 100)}% acima — ajuste de +${Math.round((fr.fator - 1) * 100)}% (peso ${fr.peso} pela distância medida).`];
+          `Informação, fora da conta: fica a ~${fr.distanciaM} m do ${fr.bairro} (${fr.direcoes.join('/')}), onde a base oficial é ${Math.round((fr.razao - 1) * 100)}% maior.`];
       }
     } catch (e) { console.warn('[Avaliar] referências:', e.message); }
+    // Fonte de preço fora do ar aparece no laudo, em vez de virar amostra magra calada.
+    resultado.fontesFora = require('../data/fontesStatus').foraDoPreco();
     let laudo = gerarLaudo(dadosImovel, resultado);
     if (rOutra && !rOutra.erro && rOutra.precoRecomendado > 0) {
       const fmt = (v) => 'R$ ' + Number(v).toLocaleString('pt-BR');
@@ -1452,9 +1451,8 @@ router.get('/uso', async (req, res) => {
     const USD_BRL = 5.4;
     const custoEstimadoBRL = Math.round(Math.max(0, usados - FRANQUIA_MES) * USD_POR_BUSCA * USD_BRL * 100) / 100;
     const hoje = await require('../data/database').obterUsoDia('google_places');
-    const tetoDia = Number(process.env.GOOGLE_TETO_DIA) || 300;
-    const tetoMes = Number(process.env.GOOGLE_TETO_MES) || 1500;
-    out.google = {
+    const { TETO_DIA: tetoDia, TETO_MES: tetoMes, ligado } = require('../data/google');
+    if (ligado()) out.google = {
       usados, hoje, tetoDia, tetoMes,
       franquiaMes: FRANQUIA_MES,
       custoEstimadoBRL,
@@ -1553,6 +1551,7 @@ router.get('/laudos/:id', async (req, res) => {
       const r = l.resultado || {};
       response = require('../data/matricula').formatar(r.matricula || {}, r.leituraFotos || null, r);
     }
+    else if (l.kind === 'amostragem') response = '';   // a tela remonta a partir de dados
     else response = gerarLaudo(l.dados, l.resultado);
     res.json({ id: l.id, criado_em: l.criado_em, kind: l.kind, dados: l.dados, resultado: l.resultado, response });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -1744,11 +1743,17 @@ if (comparativosEncontrados > 0) {
   }
 
   if (geoInfo) {
-    laudo += `🗺️ *Localização (Google Maps):*\n`;
+    laudo += `🗺️ *Localização:*\n`;
     if (geoInfo.enderecoValidado) laudo += `• Endereço: ${geoInfo.enderecoValidado}\n`;
     if (geoInfo.bairrosVizinhos?.length) laudo += `• Bairros vizinhos: ${geoInfo.bairrosVizinhos.join(', ')}\n`;
     if (geoInfo.distanciaCentroKm != null) laudo += `• Distância ao centro: ${geoInfo.distanciaCentroKm} km\n`;
     if (geoInfo.viasProximas?.length) laudo += `• Vias próximas: ${geoInfo.viasProximas.join(', ')}\n`;
+    laudo += '\n';
+  }
+
+  if (resultado.fontesFora && resultado.fontesFora.length) {
+    laudo += `📡 *Fontes que não entraram nesta conta:*\n`;
+    resultado.fontesFora.forEach((f) => { laudo += `• ${f.nome}: ${f.motivo}\n`; });
     laudo += '\n';
   }
 

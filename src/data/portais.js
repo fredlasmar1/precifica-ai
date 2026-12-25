@@ -89,7 +89,33 @@ function marcarProxyFora(motivo) {
 }
 
 async function buscarComparativos(dados) {
-  if (!scrapingLigado()) return null;   // desligado: o motor segue para a Perplexity
+  // Primeiro os portais pelo Zyte, se houver; senão a interface aberta do
+  // Chaves na Mão, que é grátis e não depende de assinatura.
+  return (await buscarPeloProxy(dados)) || buscarNoChaves(dados);
+}
+
+/**
+ * Só o Chaves na Mão, só o próprio bairro. Com menos de 5 anúncios devolve null
+ * e o motor segue para a Perplexity, que alcança os outros portais: um punhado
+ * de anúncios de um portal só não pode calar a pesquisa maior.
+ */
+async function buscarNoChaves(dados) {
+  const { tipo, finalidade, cidade, bairro, quartos } = dados;
+  try {
+    const { buscar } = require('./chavesNaMao');
+    const { normBairro } = require('./amostragem');
+    const { anuncios } = await buscar({ tipo, finalidade, cidade, bairro, paginas: 2 });
+    const alvo = normBairro(bairro);
+    const imoveis = anuncios
+      .filter((a) => normBairro(a.bairro) === alvo && !/leil[ãa]o|[áa]gio|venda direta online/i.test(a.titulo))
+      .map((a) => ({ ...a, quartos: quartos || null, precoM2: Math.round(a.preco / a.area * (finalidade === 'aluguel' ? 100 : 1)) / (finalidade === 'aluguel' ? 100 : 1), fonte: 'Chaves na Mão' }));
+    if (imoveis.length < 5) { console.log(`[ChavesNaMao] ${imoveis.length} anúncio(s) em ${bairro}: pouco para mandar no preço`); return null; }
+    return montarResultado(imoveis, ['Chaves na Mão'], dados);
+  } catch (e) { console.warn('[ChavesNaMao]', e.message); return null; }
+}
+
+async function buscarPeloProxy(dados) {
+  if (!scrapingLigado()) return null;   // desligado: o motor segue sem estes portais
   console.log(`[Portais] scraping LIGADO via ${proxyEmUso()}`);
   const { tipo, finalidade, cidade, bairro, quartos } = dados;
   const cacheKey = `comp_${tipo}_${finalidade}_${cidade}_${bairro}_${quartos}`
@@ -685,4 +711,4 @@ function extrairNumero(texto) {
   return num ? parseInt(num, 10) : null;
 }
 
-module.exports = { buscarComparativos, filtrarHomonimos, situacaoProxy };
+module.exports = { buscarComparativos, buscarPeloProxy, buscarVivaReal, scrapingLigado, filtrarHomonimos, situacaoProxy };

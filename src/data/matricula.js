@@ -387,7 +387,7 @@ async function pesquisarMercado({ cidade, bairro, tipo = 'casa', metragem, quart
       const { calcularPreco } = require('./precificador');
       const r = await calcularPreco({
         tipo, finalidade: 'venda', cidade, bairro,
-        metragem: metragem || null, quartos: quartos || null, conservacao: 'bom'
+        metragem: metragem || null, quartos: quartos || null, conservacao: 'bom', areaConferida: true
       });
       const comps = ((r || {}).analiseIA || {}).comparativos || [];
       const { usados } = filtrarHomonimos(comps, bairro);

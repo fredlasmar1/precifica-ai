@@ -5,8 +5,13 @@ const { estimarPrecoComIA, estimarPrecoPredio } = require('./analistaIA');
 const { getAncora } = require('./baseAnapolis');
 const { gerarFichaPredio, formatarFichaPredio } = require('./fichaPredio');
 const { validarEndereco } = require('./geoValidacao');
-const { perfilarLocal, gerarContextoGuru } = require('./guruAnapolis');
 const db = require('./database');
+
+const LIMITE_MAPA_MS = 10000;
+function comLimite(promessa, ms) {
+  let t;
+  return Promise.race([promessa, new Promise((r) => { t = setTimeout(() => r(null), ms); })]).finally(() => clearTimeout(t));
+}
 
 /**
  * Motor de precificação — GURU IMOBILIÁRIO DE ANÁPOLIS
@@ -28,10 +33,18 @@ const db = require('./database');
 async function calcularPreco(dadosImovel) {
   const { tipo, finalidade, cidade, bairro, endereco, condominio, metragem, areaLote, quartos, vagas, diferenciais, conservacao, idade, padrao } = dadosImovel;
 
+  // Comercial multiplica área CONSTRUÍDA pelo preço do bairro. Com a área do terreno
+  // no lugar, 4.900 m² no Centro viravam R$ 21,5 milhões. Acima de 2.000 m² só a
+  // amostragem separa terreno, construção e aluguel. (A matrícula já leu qual é qual.)
+  if (tipo === 'comercial' && finalidade !== 'aluguel' && metragem > 2000 && !dadosImovel.areaConferida) {
+    return { erro: true, mensagem: 'Imóvel comercial acima de 2.000 m² vai pela *Amostragem*, que separa o terreno das construções. Está no Início, em Área grande por amostragem.' };
+  }
+
   // 1. Validar endereço e analisar rua via Google Maps
   let geoInfo = null;
   try {
-    geoInfo = await validarEndereco(cidade, bairro, endereco);
+    // Só serve para medir a distância dos anúncios. Mapa lento não segura o preço.
+    geoInfo = await comLimite(validarEndereco(cidade, bairro, endereco), LIMITE_MAPA_MS);
     if (geoInfo?.valido) {
       console.log(`[Precificador] Geo OK: ${geoInfo.enderecoCompleto}`);
       // Salva info do bairro no DB se tiver dados novos
@@ -41,15 +54,8 @@ async function calcularPreco(dadosImovel) {
     console.error('[Precificador] Erro geo:', err.message);
   }
 
-  // 1b. Perfilar local com todas as APIs (OSM + IBGE + BrasilAPI)
-  let perfilGuru = null;
-  try {
-    if (geoInfo?.valido) {
-      perfilGuru = await perfilarLocal(cidade, bairro, geoInfo.lat, geoInfo.lng);
-    }
-  } catch (err) {
-    console.warn('[Precificador] Erro no Guru:', err.message);
-  }
+  // O perfil do entorno (comércio, serviços, IBGE) é INTELIGÊNCIA, não preço:
+  // não é consultado aqui, não atrasa o laudo e não mexe no valor.
 
   // Enriquece com bairros vizinhos da mesma zona (para a Perplexity buscar comparativos)
   const perfilBairro = getMultiplicadorBairro(cidade, bairro);
@@ -61,7 +67,7 @@ async function calcularPreco(dadosImovel) {
     geoInfo: geoInfo?.valido
       ? { ...geoInfo, bairrosProximos: [...(geoInfo.bairrosProximos || []), ...bairrosVizinhos].slice(0, 6) }
       : bairrosVizinhos.length > 0 ? { bairrosProximos: bairrosVizinhos, valido: false } : null,
-    contextoGuru: perfilGuru ? gerarContextoGuru(perfilGuru) : null,
+    contextoGuru: null,
     perfilBairro: perfilBairro.conhecido ? perfilBairro : null
   };
 
@@ -530,8 +536,17 @@ async function calcularPreco(dadosImovel) {
   if (tipo === 'terreno' && metragem > 500) {
     let fatorEscala = 1.0;
     let descEscala = null;
-    if (metragem > 5000)      { fatorEscala = 0.55; descEscala = '-45% escala (terreno acima de 5.000m²)'; }
-    else if (metragem > 2000) { fatorEscala = 0.65; descEscala = '-35% escala (terreno acima de 2.000m²)'; }
+    if (metragem > 2000) {
+      // Área grande não leva corte fixo: o desconto depende do tamanho das
+      // amostras que formaram o preço. Se elas já são grandes, quase não há o
+      // que descontar (o corte de 35% ou 45% descontava duas vezes).
+      const { fatorArea } = require('./amostragem');
+      const { mediana } = require('./fechamentos');
+      const areas = (analiseIA?.comparativos || []).map((c) => Number(c.area)).filter((a) => a > 0);
+      const areaBase = areas.length ? mediana(areas) : 360;   // sem áreas: lote padrão de Anápolis
+      fatorEscala = Math.min(1, fatorArea(areaBase, metragem));
+      descEscala = `-${Math.round((1 - fatorEscala) * 100)}% pelo tamanho (${Math.round(metragem).toLocaleString('pt-BR')} m² contra ${Math.round(areaBase).toLocaleString('pt-BR')} m² ${areas.length ? 'das amostras' : 'de um lote padrão'}). Para ver amostra por amostra, use a Amostragem.`;
+    }
     else if (metragem > 1000) { fatorEscala = 0.75; descEscala = '-25% escala (terreno acima de 1.000m²)'; }
     else if (metragem > 500)  { fatorEscala = 0.85; descEscala = '-15% escala (terreno acima de 500m²)'; }
     precoM2Final = Math.round(precoM2Final * fatorEscala);
@@ -623,26 +638,6 @@ async function calcularPreco(dadosImovel) {
       precoM2Final = Math.round(precoM2Final * fatorLote);
       if (descLote) ajustesDescricao.push(descLote);
       console.log(`[Precificador] Ajuste lote ${areaLote}m²: ×${fatorLote} → R$ ${precoM2Final}/m²`);
-    }
-  }
-
-  // Ajuste baseado no perfil OpenStreetMap
-  // REGRAS:
-  // - Score OSM < 30: área pouco mapeada no OSM (não significa isolada de verdade) → ignora
-  // - Só aplica ajuste quando score >= 30 E confiança da pesquisa é alta ou media
-  // - Nunca penaliza duplamente: confiança baixa já indica incerteza, não adiciona desconto
-  const perfilOSM = perfilGuru?.infraestrutura;
-  const osmConfiavel = perfilOSM && (perfilOSM.score || 0) >= 30 && confiancaFonte !== 'baixa';
-  if (osmConfiavel) {
-    if (perfilOSM.perfil === 'comercial forte') {
-      precoM2Final = Math.round(precoM2Final * 1.20);
-      ajustesDescricao.push('+20% localização comercial forte');
-    } else if (perfilOSM.perfil === 'misto' && perfilOSM.score >= 50) {
-      precoM2Final = Math.round(precoM2Final * 1.10);
-      ajustesDescricao.push('+10% boa infraestrutura local');
-    } else if (perfilOSM.perfil === 'residencial isolado' && perfilOSM.score >= 30) {
-      precoM2Final = Math.round(precoM2Final * 0.92);
-      ajustesDescricao.push('-8% região residencial com infraestrutura limitada');
     }
   }
 
@@ -796,7 +791,6 @@ async function calcularPreco(dadosImovel) {
   const liquidez = estimarLiquidez(finalidade, precoM2Final, precoM2Mercado);
 
   const fontes = [fontePrincipal];
-  if (perfilGuru) fontes.push('OpenStreetMap + IBGE');
 
   // Salva avaliação no histórico
   try {
@@ -805,7 +799,7 @@ async function calcularPreco(dadosImovel) {
       diferenciais: Array.isArray(diferenciais) ? diferenciais : [],
       preco_m2_mercado: precoM2Mercado, preco_m2_ajustado: precoM2Final,
       preco_recomendado: precoRecomendado, preco_minimo: precoMinimo, preco_maximo: precoMaximo,
-      fontes, confianca: confiancaFonte, analise_rua: perfilOSM, laudo: null, canal: 'web'
+      fontes, confianca: confiancaFonte, analise_rua: null, laudo: null, canal: 'web'
     });
   } catch {}
 
@@ -821,15 +815,11 @@ async function calcularPreco(dadosImovel) {
   // ─── ENRIQUECIMENTO: rentabilidade, infraestrutura, tendência, financiamento ──
   let enriquecimento = null;
   try {
-    let lat = geoInfo?.lat, lng = geoInfo?.lng;
-    if (lat == null) {
-      try { const { coordsBairro } = require('./pontoComercial'); const c = coordsBairro(bairro); if (c) { lat = c.lat; lng = c.lng; } } catch {}
-    }
     const { enriquecer } = require('./enriquecimento');
     enriquecimento = await enriquecer({
       tipo, cidade, bairro, metragem,
       valorVenda: finalidade === 'venda' ? precoRecomendado : null,
-      precoM2: precoM2Mercado, lat, lng,
+      precoM2: precoM2Mercado,   // sem coordenada: infraestrutura em volta é da parte de inteligência
     });
   } catch (e) { console.warn('[Enriquecimento] erro:', e.message); }
 
@@ -865,11 +855,7 @@ async function calcularPreco(dadosImovel) {
       distanciaCentroKm: geoInfo.distanciaCentroKm,
       viasProximas: geoInfo.viasProximas
     } : null,
-    perfilGuru: perfilGuru ? {
-      infraestrutura: perfilGuru.infraestrutura,
-      municipio: perfilGuru.municipio,
-      ruasPrincipais: perfilGuru.ruasPrincipais
-    } : null
+    perfilGuru: null
   };
 }
 
