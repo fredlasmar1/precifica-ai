@@ -52,11 +52,12 @@ function conteudo(r) {
     else if (p >= 100) resumo.push('**O preço está no terreno.** Sozinho, ele vale tanto quanto o conjunto.');
   }
   if (im.frentes.length > 1) resumo.push(`**São ${im.frentes.length} frentes:** ${lista(im.frentes.map((f) => limpo(f.rua)))}.`);
-  resumo.push(`**Comparamos ${plural(usadas, 'oferta', 'ofertas')}** de ${coisa}, ${`${r.contagem.parecidas} de porte parecido`}${fechadas ? `, e ${plural(fechadas, 'é negócio fechado', 'são negócios fechados')}` : ''}.`);
+  resumo.push(`**Comparamos ${plural(usadas, 'oferta', 'ofertas')}** de ${coisa}, ${r.contagem.parecidas} de porte parecido${fechadas ? `, e ${plural(fechadas, 'é negócio fechado', 'são negócios fechados')}` : ''}.`);
   if (contas.length > 1) resumo.push(`**A faixa vem de ${contas.length} contas diferentes.** A menor é a de ${contas[0].nome.toLowerCase()}; a maior, a de ${contas[contas.length - 1].nome.toLowerCase()}.`);
 
   const ressalvas = [];
   ressalvas.push(fechadas === usadas ? 'o estudo usa negócios fechados' : fechadas ? 'o estudo mistura negócios fechados e preços pedidos em anúncios' : 'o estudo usa preços pedidos em anúncios, não preços de venda fechada');
+  if (r.contagem.parecidas < 2) ressalvas.push(r.contagem.parecidas ? 'só uma oferta tem porte parecido com o do imóvel' : 'nenhuma oferta tem porte parecido com o do imóvel');
   if (r.contagem.semRua) ressalvas.push(`${plural(r.contagem.semRua, 'anúncio não informa', 'anúncios não informam')} a rua`);
   if (tudo && !c.valor && areaPredio) ressalvas.push('a área construída foi informada, sem medição');
   if (tudo && renda.aluguel && renda.estimado) ressalvas.push('o aluguel é estimado');
