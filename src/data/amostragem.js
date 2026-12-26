@@ -113,10 +113,27 @@ function limparAmostra(a, i, imovel) {
   };
 }
 
+/**
+ * O mesmo imóvel em dois portais raramente sai com a área idêntica (4.300 e
+ * 4.316 m²). Mesmo preço, área a menos de 2% e rua que não contradiz: é o mesmo.
+ */
+function mesmoImovel(a, b) {
+  if (Math.round(a.preco) !== Math.round(b.preco) || Math.abs(a.area / b.area - 1) > 0.02 || normBairro(a.bairro) !== normBairro(b.bairro)) return false;
+  const rua = (x) => semAcento(x.endereco).split(/[,\d]/)[0].replace(/^(rua|r\.?|avenida|av\.?|pra[cç]a)\s+/, '').trim();
+  return !rua(a) || !rua(b) || rua(a) === rua(b);
+}
+
+/** Preço de enfeite ("R$ 9.999") ou aluguel no lugar do preço de venda. */
+function precoSimbolico(a, imovel) {
+  const m2 = a.preco / a.area, pgv = imovel.pgv && imovel.pgv.valor;
+  return a.preco < 15000 || m2 < (imovel.base === 'construida' ? 100 : pgv ? pgv * 0.02 : 10);
+}
+
 /** Motivo para a amostra nem entrar na conta, ou null. */
-function motivoFora(a, imovel, vistos, hoje) {
+function motivoFora(a, imovel, vistos, hoje, comObra = []) {
   if (a.ignorar) return 'Você tirou esta amostra.';
   if (!a.preco || !a.area) return 'Falta o preço ou a área.';
+  if (a.natureza === 'pedido' && !a.confirmada && precoSimbolico(a, imovel)) return `Preço que não é de venda: R$ ${n0(a.preco)} por ${n0(a.area)} m². Costuma ser aluguel ou valor de enfeite.`;
   if (a.valorConstrucao >= a.preco) return 'O valor da construção é maior que o preço todo.';
   if (normCidade(a.cidade) !== normCidade(imovel.cidade)) return `Fica em outra cidade (${a.cidade}).`;
   const vizinha = CIDADES_VIZINHAS.find((c) => normCidade(c) !== normCidade(imovel.cidade)
@@ -128,7 +145,12 @@ function motivoFora(a, imovel, vistos, hoje) {
   if (a.semProva && !a.confirmada) return a.paginaLida ? 'O preço ou a área não aparece escrito na página. Confira no link para usar.' : 'Achada na pesquisa sem link para conferir. Confirme se ela existe para usar.';
   const chaves = [a.url && !a.paginaLista && `u|${a.url}`, `v|${Math.round(a.area)}|${Math.round(a.preco)}`].filter(Boolean);
   if (chaves.some((k) => vistos.has(k))) return 'Repetida: mesmo anúncio, ou mesma área e mesmo preço de outra amostra.';
+  if (!a.confirmada && [...vistos].some((k) => typeof k === 'object' && mesmoImovel(k, a))) return 'Repetida: mesmo preço e quase a mesma área de outra amostra.';
+  if (!a.temConstrucao && !a.confirmada && comObra.some((b) => b.area === a.area && normBairro(b.bairro) === normBairro(a.bairro) && Math.abs(b.preco / a.preco - 1) < 0.15)) {
+    return 'Outro anúncio com a mesma área diz que há construção. Confira se é o mesmo imóvel.';
+  }
   chaves.forEach((k) => vistos.add(k));
+  vistos.add(a);
   const m = mesesDesde(a.data, hoje);
   if (m !== null && m > MESES_MAX[a.natureza]) return `Antiga demais: tem ${Math.round(m)} meses.`;
   const r = a.area / imovel.area;
@@ -350,14 +372,14 @@ function calcular(imovelBruto, amostrasBrutas, hoje = new Date()) {
   const imovel = lerImovel(imovelBruto);
   if (!imovel.bairro || !imovel.area) return { erro: 'Informe o bairro e a área.' };
 
-  // Fechado e digitado à mão vêm antes: na repetição, fica o dado melhor.
-  const peso = (a) => (a.natureza === 'fechado' ? 0 : a.origem === 'manual' ? 1 : 2);
+  // Fechado, digitado à mão e com rua vêm antes: na repetição, fica o dado melhor.
+  const peso = (a) => (a.natureza === 'fechado' ? 0 : a.origem === 'manual' ? 1 : a.endereco ? 2 : 3);
   const lista = (Array.isArray(amostrasBrutas) ? amostrasBrutas : []).slice(0, 80)
     .map((a, i) => limparAmostra(a, i, imovel)).sort((a, b) => peso(a) - peso(b));
 
-  const vistos = new Set(), candidatas = [], fora = [];
+  const vistos = new Set(), candidatas = [], fora = [], comObra = lista.filter((a) => a.temConstrucao);
   for (const a of lista) {
-    const motivo = motivoFora(a, imovel, vistos, hoje);
+    const motivo = motivoFora(a, imovel, vistos, hoje, comObra);
     const r = motivo ? { fora: motivo } : ajustar(a, imovel);
     if (r.fora) fora.push({ ...a, m2Bruto: a.area ? Math.round(a.preco / a.area) : 0, motivo: r.fora });
     else candidatas.push({ ...a, ...r });
