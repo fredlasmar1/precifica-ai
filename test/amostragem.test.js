@@ -210,3 +210,16 @@ test('comercial grande no formulário comum não multiplica terreno por preço d
   assert.equal(r.erro, true);
   assert.match(r.mensagem, /Amostragem/);
 });
+
+test('anúncio repetido em outro portal, preço de enfeite e obra não dita ficam de fora', () => {
+  const x = (area, preco, o) => ({ origem: 'busca', fonte: 'x', bairro: 'Centro', cidade: 'Anápolis', data: '2026-10-01', area, preco, ...o });
+  const r = calcular({ bairro: 'Centro', area: 4900 }, [
+    x(4316, 4300000), x(4300, 4300000, { endereco: 'Rua Firmo de Velasco, 10' }), x(1000, 6999),
+    x(1010, 2800000, { temConstrucao: true }), x(1010, 2500000, { endereco: 'Rua Xavier de Almeida, 115' }), x(1550, 2250000),
+  ], new Date('2026-12-26T12:00:00Z'));
+  assert.deepEqual(r.usadas.map((a) => a.area).sort((a, b) => a - b), [1550, 4300]);
+  const motivo = (area, preco) => r.fora.find((a) => a.area === area && a.preco === preco).motivo;
+  assert.match(motivo(4316, 4300000), /quase a mesma área/);
+  assert.match(motivo(1000, 6999), /não é de venda/);
+  assert.match(motivo(1010, 2500000), /mesma área diz que há construção/);
+});
