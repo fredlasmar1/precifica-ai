@@ -33,11 +33,11 @@ test('PDF do cliente: valor, validade de 90 dias, limites, sem os detalhes técn
   const r = calcular(IMOVEL, AMOSTRAS, hoje);
   await gerarAmostragemPdf(r, { hoje, cliente: 'Cliente de teste' });
   const t = texto();
-  assert.match(t, /VALOR DE MERCADO ESTIMADO, COM AS CONSTRUÇÕES/);
+  assert.match(t, /VALOR DE MERCADO ESTIMADO, TERRENO E CONSTRUÇÕES/);
   assert.match(t, /Cliente de teste/);
   assert.match(t, /25\/03\/2027/);
   assert.match(t, /(não é|Não é) laudo/i);
-  assert.match(t, /aluguel é estimado/);
+  assert.match(t, /O aluguel \(R\$ 60\.000 por mês\) e a área construída \(3\.000 m²\) ainda não foram confirmados/);
   assert.doesNotMatch(t, /AJUSTES DE CADA AMOSTRA|FICARAM DE FORA|undefined|NaN|null/);
   for (const p of Caderno.ultimo.paginas) for (const i of p) assert.ok(i.y > 0 && i.y < 842 && i.x >= 0 && i.x < 595, `fora da página: ${i.t}`);
 });
@@ -61,10 +61,28 @@ test('Sem amostras que bastem não sai PDF', async () => {
   await assert.rejects(gerarAmostragemPdf(calcular({ bairro: 'Centro', area: 4900 }, AMOSTRAS.slice(0, 1), hoje)), /Sem amostras/);
 });
 
-test('Terreno mais construções fecha com o total impresso', async () => {
-  await gerarAmostragemPdf(calcular(IMOVEL, AMOSTRAS, hoje), { hoje });
-  const p = Caderno.ultimo.paginas[0].map((i) => i.t);
+test('Um valor só: terreno mais construções fecha com o total, e ele se repete em todas as páginas', async () => {
+  const r = calcular(IMOVEL, AMOSTRAS, hoje);
+  await gerarAmostragemPdf(r, { hoje });
+  const [p1, p2] = Caderno.ultimo.paginas.map((p) => p.map((i) => i.t));
   const num = (t) => Math.round(parseFloat(t.replace(/[^\d,]/g, '').replace(',', '.')) * (/mil$/.test(t) ? 0.01 : 10));
-  const depois = (rotulo) => num(p[p.findIndex((t) => t.startsWith(rotulo)) + 1]);
-  assert.equal(depois('Só o terreno') + depois('O que as construções somam'), depois('VALOR DE MERCADO'));
+  const depois = (p, rotulo) => num(p[p.findIndex((t) => t.startsWith(rotulo)) + 1]);
+  const valor = depois(p1, 'VALOR DE MERCADO');
+  assert.equal(valor, Math.round(r.valor.sugerido / 1e5));
+  assert.equal(depois(p1, 'Terreno') > 0 && num(p1[p1.lastIndexOf('Terreno') + 1]) + depois(p1, 'Construções'), valor);
+  assert.equal(depois(p1, 'Valor estimado'), valor);
+  // Página 2: o teto e o piso são as pontas da faixa, e o último passo é o valor.
+  const mi = p2.filter((t) => /^R\$ [\d,.]+ mi$/.test(t)).map(num);
+  assert.equal(mi.at(-1), valor);
+  assert.deepEqual([Math.min(...mi.slice(1, 3)), Math.max(...mi.slice(1, 3))], [r.valor.minimo, r.valor.maximo].map((v) => Math.round(v / 1e5)));
+});
+
+test('Nenhuma página sai em branco, com preço, com faixa ou só com área construída', async () => {
+  const casos = [[{ bairro: 'Centro', area: 4900 }, AMOSTRAS], [{ bairro: 'Centro', area: 4900 }, AMOSTRAS.slice(0, 3)], [{ bairro: 'Centro', area: 2500, base: 'construida' }, AMOSTRAS.slice(0, 5)]];
+  for (const [im, am] of casos) {
+    await gerarAmostragemPdf(calcular(im, am, hoje), { hoje });
+    // O cabeçalho e o rodapé somam seis textos.
+    for (const p of Caderno.ultimo.paginas) assert.ok(p.length > 12, JSON.stringify(p.map((i) => i.t)));
+    assert.doesNotMatch(texto(), /undefined|NaN|null/);
+  }
 });

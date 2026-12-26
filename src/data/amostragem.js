@@ -353,6 +353,7 @@ function lerImovel(b = {}) {
     cidade: String(b.cidade || '').trim() || 'Anápolis',
     bairro: String(b.bairro || '').trim(),
     endereco: String(b.endereco || '').trim(),
+    descricao: String(b.descricao || '').trim().slice(0, 400),
     area: num(b.area), base, descontoOferta,
     descontoMotivo: String(b.descontoMotivo || '').slice(0, 160)
       || (informado ? 'Desconto que você definiu.' : 'Usa 10%, o desconto de praxe em avaliação.'),
@@ -434,7 +435,7 @@ function comparar(id, amostras, imovel) {
   if (n < MIN_AMOSTRAS) {
     situacao = 'insuficiente';
     falta.push(porte ? `${n ? `Só ${n === 1 ? '1 área' : `${n} áreas`} de porte parecido na cidade` : 'Nenhuma área de porte parecido na cidade'}. São precisas ${MIN_AMOSTRAS}, de ${de} a ${ate} m².`
-      : `Só ${n === 1 ? '1 amostra serve' : `${n} amostras servem`}${imovel.base === 'terreno' ? ` ${noBairroDe(imovel.bairro)}` : ''}. São precisas ao menos ${MIN_AMOSTRAS} para uma faixa e ${MIN_PARA_PRECO} para um preço.`);
+      : `${!n ? 'Nenhuma amostra serve' : n === 1 ? 'Só 1 amostra serve' : `Só ${n} amostras servem`}${imovel.base === 'terreno' ? ` ${noBairroDe(imovel.bairro)}` : ''}. São precisas ao menos ${MIN_AMOSTRAS} para uma faixa e ${MIN_PARA_PRECO} para um preço.`);
   } else {
     if (n < MIN_PARA_PRECO) {
       situacao = 'faixa';

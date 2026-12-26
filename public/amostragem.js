@@ -93,6 +93,7 @@
     const outro = E.imovel && (E.imovel.bairro !== im.bairro || E.imovel.cidade !== im.cidade || E.imovel.base !== im.base);
     if (outro) { E.amostras = []; E.fontes = []; abertas = new Set(); }
     if (!outro && E.imovel && E.imovel.descontoMotivo && im.descontoOferta === E.imovel.descontoOferta) im.descontoMotivo = E.imovel.descontoMotivo;
+    if (!outro && E.imovel && E.imovel.area === im.area && E.imovel.endereco === im.endereco) im.descricao = E.imovel.descricao;
     E.imovel = im;
     return im;
   }
@@ -241,6 +242,7 @@
     pdf = { estudo, cliente: pdf.estudo === estudo ? pdf.cliente : '', arquivo: null };
     return `<div class="px-sec am-pdf"><h3>PDF com a marca da Bens</h3>
       <div class="field"><label>Nome do cliente <span class="opt">Opcional.</span></label><input id="am-pdf-cliente" maxlength="80" autocomplete="off" value="${h(pdf.cliente)}" /></div>
+      <div class="field"><label>O que há no imóvel <span class="opt">Opcional. Sai na página do imóvel.</span></label><textarea id="am-pdf-descricao" rows="3" maxlength="400" placeholder="Esquina com prédio de três andares, lojas no térreo e galpão nos fundos.">${h(E.imovel.descricao || '')}</textarea></div>
       <label class="am-assina"><input type="checkbox" id="am-pdf-assina" /> Pôr minha assinatura</label>
       <div class="am-dois"><button type="button" class="btn btn-sec" onclick="AMOSTRAGEM.pdf('cliente', this)">PDF do cliente</button>
         <button type="button" class="btn btn-sec" onclick="AMOSTRAGEM.pdf('tecnica', this)">PDF técnico</button></div>
@@ -321,6 +323,11 @@
     if (b.dataset.acao === 'apagar') E.amostras = E.amostras.filter((x) => x !== a);
     abertas.delete(id);
     recalcular();
+  });
+
+  // A descrição fica com o imóvel enquanto é digitada, para não se perder num recálculo.
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'am-pdf-descricao') { E.imovel.descricao = e.target.value.trim(); guardar(); }
   });
 
   // Corrigir a rua ou o valor da construção de uma amostra refaz a conta.
