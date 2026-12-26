@@ -614,7 +614,7 @@
     .am-busca b { display: block; font-size: 14.5px; }
     .am-busca small { font-size: 12.5px; color: var(--muted); }
     .am-mais-frente { margin: -2px 0 16px; padding: 6px 0; display: block; text-align: left; }
-    .am-mais-frente[hidden], #am-pred[hidden], .field[data-am][hidden] { display: none; }
+    .am-mais-frente[hidden], label .opt[hidden], #am-pred[hidden], .field[data-am][hidden] { display: none; }
     .am-parte { margin-bottom: 0; }
     .am-grupo > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--line); }
     .am-grupo > summary::-webkit-details-marker { display: none; }
@@ -640,6 +640,8 @@
     .am-fonte a { color: var(--blue); }
     .am-selo { display: inline-block; margin-right: 6px; padding: 2px 8px; border-radius: 100px; background: #f1f4fb; color: var(--ink); font-size: 11.5px; font-weight: 700; }
     .am-selo.ok { background: #dcfce7; color: #14532d; }
+    .am-passos { width: 100%; }
+    .am-passos th { padding-left: 0; }
     .am-passos small { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
     .am-passos td { padding: 8px 6px 8px 0; }
     .am-acoes { display: flex; gap: 8px; margin-top: 10px; }
@@ -679,7 +681,7 @@
 
       /* campos: maiores e mais leves (fundo suave, sem moldura) */
       label { font-size: 13px; color: #3a4762; margin-bottom: 6px; }
-      label .opt { display: block; margin-top: 2px; font-size: 12px; }
+      label .opt:not([hidden]) { display: block; margin-top: 2px; font-size: 12px; }
       /* 16 px: o iPhone dá zoom sozinho ao focar campo com letra menor */
       input, select, textarea { font-size: 16px; min-height: 50px; padding: 12px 14px; border-radius: 12px; border: 1px solid transparent; background-color: #f3f5fa; }
       input:focus, select:focus, textarea:focus { background-color: #fff; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(1,62,248,.12); }
