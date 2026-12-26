@@ -339,7 +339,7 @@ function gerarAmostragemPdf(r, opts = {}) {
     if (opts.assinar === true) require('./relatorioPdf').desenharAssinatura(doc, LX + 115, y);
     doc.moveTo(LX, y).lineTo(LX + 230, y).lineWidth(0.7).strokeColor(INK).stroke();
     linha(LX, y + 5, CORRETOR, { tam: 10.5, negrito: true }); linha(LX, y + 19, `Corretor responsável · ${CRECI_F}`, { tam: 9.3, cor: MUTED });
-    linha(RX, y + 5, 'Local e data:  ______________________', { tam: 9.8, cor: MUTED, lado: 'r' });
+    linha(RX, y + 5, `Anápolis, ${hoje.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo' })}`, { tam: 10.5, lado: 'r' });
 
     // ── Cabeçalho e rodapé em todas ─────────────────────────────────
     const pag = doc.bufferedPageRange();
