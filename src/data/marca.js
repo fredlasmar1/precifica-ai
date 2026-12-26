@@ -2,7 +2,7 @@
  * Dados da Bens que saem nos PDFs e nas mensagens. Um lugar só: telefone,
  * endereço ou CRECI mudam aqui e valem para todos os documentos.
  */
-const TELEFONE = '(62) 9973-9596';
+const TELEFONE = '(62) 99973-9596';
 const SITE = 'www.benscorporativos.com.br';
 
 module.exports = {

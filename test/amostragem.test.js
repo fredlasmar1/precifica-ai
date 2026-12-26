@@ -111,19 +111,6 @@ test('valor da construção sai do preço da amostra para sobrar o terreno', () 
   assert.ok(Math.abs(r.usadas[0].m2Ajustado - 800) <= 1);
 });
 
-test('construções: custo e aluguel saem lado a lado, e uma conta só não vira preço', () => {
-  const lista = [1000, 1010, 990, 1005, 995].map((m2, i) => am(4900 + i, m2));
-  const terreno = calc(lista), so = calc(lista, { comConstrucoes: true, valorConstrucoes: 1e6 });
-  assert.equal(so.m2.sugerido, terreno.m2.sugerido);
-  assert.equal(so.conjunto.contas.length, 1);
-  assert.equal(so.conjunto.valor, null);
-  assert.deepEqual(so.valor, terreno.terreno);
-  assert.equal(so.conjunto.contas[0].valor, terreno.terreno.sugerido + 1e6);
-  const duas = calc(lista, { comConstrucoes: true, valorConstrucoes: 1e6, aluguel: 50000 });
-  assert.equal(duas.conjunto.contas.find((c) => c.id === 'renda').valor, 5670000);   // 50 mil − 15% × 12 ÷ 9%
-  assert.ok(duas.valor.minimo < duas.valor.sugerido && duas.valor.sugerido < duas.valor.maximo);
-});
-
 test('só preço pedido nunca chega a confiança alta; com fechados chega', () => {
   const lista = (n) => Array.from({ length: 14 }, (_, i) => am(4500 + i * 50, 1000 + (i % 3) * 10, i < n ? { natureza: 'fechado' } : {}));
   assert.equal(calc(lista(0)).confianca, 'media');
@@ -138,37 +125,40 @@ test('entrada torta não derruba o cálculo', () => {
   assert.equal(r.fora.length, 5);
 });
 
-// ── Caso de referência: área com três frentes no Centro e sete ofertas de 2026 ──
+// ── Área com três frentes no Centro: ofertas do bairro e áreas do mesmo porte na cidade ──
 const FRENTES = [{ rua: 'Rua Rui Barbosa', medida: 83 }, { rua: 'Avenida Goiás', medida: 61 }, { rua: 'Rua 14 de Julho', medida: 57 }];
 const ESTUDO = [
   [4316, 4300000, '2026-11-24', { endereco: 'Rua Quintino Bocaiúva' }], [627, 850000, '2026-08-13'], [400, 850000, '2026-09-24'],
   [342, 500000, '2025-11-27'], [300, 250000, '2026-06-02'], [180, 300000, '2026-05-15'],
   [484.52, 1600000, '2026-02-12', { endereco: 'Rua Engenheiro Portela', valorConstrucao: 154493 }],
 ].map(([area, preco, data, x], i) => ({ fonte: 'estudo', url: `https://exemplo.com/estudo/${i}`, bairro: i % 2 ? 'Setor Central' : 'Centro', area, preco, data, ...x }));
+const PORTE = [[4650, 7000000], [4360, 5232000], [3265, 2500000], [3160, 4500000]].map(([area, preco], i) => ({ fonte: 'estudo', url: `https://exemplo.com/porte/${i}`, bairro: 'Jundiaí', area, preco, data: '2026-10-01' }));
 const TRES_FRENTES = { cidade: 'Anápolis', bairro: 'Centro', area: 4894.38, frentes: FRENTES };
 
-test('caso de referência: sete amostras dão R$ 1.624/m² e R$ 7,95 milhões de terreno', () => {
-  const r = calcular(TRES_FRENTES, ESTUDO, HOJE);
+test('terreno: média das ofertas do bairro com o valor do meio das áreas de porte parecido', () => {
+  const r = calcular(TRES_FRENTES, [...ESTUDO, ...PORTE], HOJE), [b, p] = r.comparacoes;
   assert.equal(Math.round(r.imovel.pgv.valor), 1206);          // média das três ruas pela medida
-  assert.equal(r.contagem.usadas, 7);
-  assert.ok(Math.abs(r.usadas.reduce((x, a) => x + a.m2Ajustado, 0) / 7 - 1476) <= 1);
-  assert.ok(Math.abs(r.m2.sugerido - 1624) <= 1, String(r.m2.sugerido));
-  assert.equal(r.terreno.sugerido, 7950000);
-  assert.ok(Math.abs(r.terreno.minimo - 6760000) <= 20000 && Math.abs(r.terreno.maximo - 9132000) <= 20000, JSON.stringify(r.terreno));
-  assert.equal(r.confianca, 'baixa');                          // uma só de porte parecido, cinco sem rua
-  assert.equal(r.imovel.ajusteImovel, 10);
+  assert.equal(r.imovel.ajusteImovel, 0);                      // a média das frentes já conta a esquina
+  assert.deepEqual([b.n, p.n], [7, 5]);                        // a de 4.316 m² entra nas duas
+  const doMeio = p.amostras.map((a) => a.exato).sort((x, y) => x - y)[2];
+  assert.equal(p.exato, doMeio);
+  assert.ok(Math.abs(r.terreno.exato - (b.exato + p.exato) / 2) < 1e-6);
+  assert.ok(r.valor.minimo <= r.valor.sugerido * 0.8501 && r.valor.maximo >= r.valor.sugerido * 1.1499);
+  // Sem as áreas de porte parecido o preço sai só do bairro, e a confiança cai.
+  const so = calcular(TRES_FRENTES, ESTUDO, HOJE);
+  assert.equal(so.confianca, 'baixa');
+  assert.match(so.falta.join(' '), /porte parecido na cidade/);
 });
 
-test('caso de referência com construções: três contas, média perto de R$ 9,3 milhões', () => {
-  const pronta = { fonte: 'estudo', url: 'https://exemplo.com/estudo/9', bairro: 'Centro', area: 1010, preco: 2800000, data: '2026-08-01', temConstrucao: true, pgv: 1206 };
-  const r = calcular({ ...TRES_FRENTES, comConstrucoes: true, areaLojas: 3000, areaGalpoes: 2500, aluguel: 70100, aluguelEstimado: true }, [...ESTUDO, pronta], HOJE);
-  const conta = Object.fromEntries(r.conjunto.contas.map((c) => [c.id, c.valor / 1e6]));
-  assert.ok(Math.abs(conta.renda - 7.2) < 0.1, String(conta.renda));
-  assert.ok(Math.abs(conta.ofertas - 9.9) < 0.1, String(conta.ofertas));
-  assert.ok(Math.abs(conta.custo - 10.8) < 0.15, String(conta.custo));
-  assert.ok(Math.abs(r.valor.sugerido / 1e6 - 9.3) < 0.1, String(r.valor.sugerido));
-  assert.equal(r.terreno.sugerido, 7950000);                   // o terreno continua em linha separada
-  assert.ok(r.fora.some((a) => a.area === 1010 && /não foi separado/.test(a.motivo)));
+test('mesmo terreno em duas ruas usa a média delas e avisa', () => {
+  const outra = { ...ESTUDO[0], url: 'https://exemplo.com/outra', endereco: 'Rua Rui Barbosa' };
+  const r = calcular(TRES_FRENTES, [...ESTUDO, outra], HOJE);
+  assert.match(r.falta.join(' '), /dois endereços/);
+  const v = [ESTUDO, ESTUDO.map((a, i) => (i ? a : outra)), [...ESTUDO, outra]].map((l) => calcular(TRES_FRENTES, l, HOJE).usadas.find((a) => a.area === 4316).m2Ajustado);
+  assert.ok(v[2] < v[0] && v[2] > v[1], String(v));
+  // Lote pequeno de mesmo preço em rua diferente é outro lote.
+  const lote = (endereco, i) => ({ fonte: 'x', url: `https://exemplo.com/l${i}`, bairro: 'Centro', area: 360, preco: 400000, endereco });
+  assert.equal(calcular({ bairro: 'Centro', area: 400, frentes: FRENTES }, [lote('Rua Rui Barbosa', 1), { ...lote('Avenida Goiás', 2), area: 361 }], HOJE).usadas.length, 2);
 });
 
 test('rua do anúncio: usa a planta por rua, e corrigir a rua muda a conta', () => {

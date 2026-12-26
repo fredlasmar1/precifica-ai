@@ -283,6 +283,23 @@ async function inicializar() {
       )
     `);
     await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS predios_uniq ON predios (LOWER(cidade), LOWER(bairro), LOWER(condominio))`);
+
+    // ─── amostragem_buscas: o que cada busca de anúncios achou ─────────────────
+    // Anúncio sai do ar e a busca seguinte traz outra lista. Sem guardar, não há
+    // como conferir depois de onde veio um preço. Guarda todos, com os links,
+    // inclusive os que ficaram fora da conta.
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS amostragem_buscas (
+        id SERIAL PRIMARY KEY,
+        criado_em TIMESTAMP DEFAULT NOW(),
+        cidade TEXT, bairro TEXT, area NUMERIC,
+        imovel JSONB NOT NULL,
+        amostras JSONB NOT NULL,
+        fontes JSONB,
+        custo_usd NUMERIC
+      )
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS amostragem_buscas_data ON amostragem_buscas (criado_em DESC)`);
     console.log('[DB] Tabelas inicializadas com sucesso');
   } catch (err) {
     console.error('[DB] Erro ao inicializar:', err.message);
@@ -748,7 +765,32 @@ async function apagarLaudo(id) {
   return r.rowCount || 0;
 }
 
+// ─── Buscas da Amostragem ───────────────────────────────────────
+/** Guarda a busca. Falha do banco não pode custar a busca que já foi paga. */
+async function salvarBuscaAmostras({ imovel, area, amostras, fontes, custoUSD = null }) {
+  try {
+    const r = await pool.query(
+      `INSERT INTO amostragem_buscas (cidade, bairro, area, imovel, amostras, fontes, custo_usd) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, criado_em`,
+      [imovel.cidade || null, imovel.bairro || null, Number(area) || null, JSON.stringify(imovel), JSON.stringify(amostras), JSON.stringify(fontes || []), custoUSD]);
+    return r.rows[0];
+  } catch (e) {
+    console.warn('[DB] busca entregue, mas não foi guardada:', e.message);
+    return null;
+  }
+}
+async function listarBuscasAmostras(limite = 30) {
+  const r = await pool.query(
+    `SELECT id, criado_em, cidade, bairro, area::float AS area, jsonb_array_length(amostras) AS anuncios, custo_usd::float AS custo
+     FROM amostragem_buscas ORDER BY criado_em DESC LIMIT $1`, [limite]);
+  return r.rows;
+}
+async function abrirBuscaAmostras(id) {
+  const r = await pool.query(`SELECT id, criado_em, imovel, amostras, fontes FROM amostragem_buscas WHERE id = $1`, [id]);
+  return r.rows[0] || null;
+}
+
 module.exports = {
+  salvarBuscaAmostras, listarBuscasAmostras, abrirBuscaAmostras,
   salvarFechamento, buscarFechamentos, placarFechamentos, apagarFechamento,
   registrarPontosFechados, buscarPontosVagos, marcarPontoContatado,
   lerPlacesCache, gravarPlacesCache, lerPortaisCache, gravarPortaisCache,

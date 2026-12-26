@@ -1,25 +1,36 @@
 const express = require('express');
-const { calcular } = require('../data/amostragem');
+const { calcular, lerImovel } = require('../data/amostragem');
 
 const router = express.Router();
-
-function lerImovel(b = {}) {
-  return {
-    cidade: String(b.cidade || '').trim() || 'Anápolis', bairro: String(b.bairro || '').trim(),
-    area: Number(b.area) || 0, base: b.base === 'construida' ? 'construida' : 'terreno',
-  };
-}
 
 /** Procura amostras nas fontes. Não calcula nada: quem usa confere a lista antes. */
 router.post('/amostragem/buscar', async (req, res) => {
   const im = lerImovel((req.body || {}).imovel);
-  if (!im.bairro || !(im.area > 0)) return res.status(400).json({ error: 'Informe o bairro e a área.' });
+  if (!im.bairro || !(im.area || im.partes.length)) return res.status(400).json({ error: 'Informe o bairro e a área.' });
   try {
-    res.json(await require('../data/buscaAmostras').buscarAmostras(im));
+    const r = await require('../data/buscaAmostras').buscarAmostras(im);
+    // Guarda o que foi achado, com os links, para conferir depois de onde veio o preço.
+    const salva = r.amostras.length ? await require('../data/database').salvarBuscaAmostras({ imovel: { ...req.body.imovel, bairro: im.bairro, cidade: im.cidade }, area: im.partes.reduce((t, p) => t + p.area, 0) || im.area, amostras: r.amostras, fontes: r.fontes, custoUSD: r.gasto && r.gasto.usd }) : null;
+    res.json({ ...r, guardada: !!salva });
   } catch (err) {
     console.error('[Amostragem] busca:', err.message);
     res.status(500).json({ error: 'Não consegui buscar agora. Você ainda pode incluir amostras à mão.' });
   }
+});
+
+/** Buscas guardadas: a lista, e uma delas inteira com os anúncios e links. */
+router.get('/amostragem/buscas', async (req, res) => {
+  try { res.json(await require('../data/database').listarBuscasAmostras()); }
+  catch (err) { console.error('[Amostragem] buscas:', err.message); res.status(500).json({ error: 'Não consegui abrir as buscas guardadas.' }); }
+});
+router.get('/amostragem/buscas/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647) return res.status(400).json({ error: 'Busca inválida.' });
+  try {
+    const b = await require('../data/database').abrirBuscaAmostras(id);
+    if (!b) return res.status(404).json({ error: 'Não achei essa busca.' });
+    res.json(b);
+  } catch (err) { console.error('[Amostragem] busca guardada:', err.message); res.status(500).json({ error: 'Não consegui abrir essa busca.' }); }
 });
 
 /** Calcula com a lista que está na tela. `salvar: true` guarda no Histórico. */
@@ -30,8 +41,8 @@ router.post('/amostragem', async (req, res) => {
   if (b.salvar !== true) return res.json({ resultado });
   const im = resultado.imovel;
   const salvo = await require('../data/database').salvarLaudo({
-    kind: 'amostragem', titulo: `Área de ${Math.round(im.area).toLocaleString('pt-BR')} m²`,
-    tipo: im.base === 'construida' ? 'comercial' : 'terreno', finalidade: 'venda',
+    kind: 'amostragem', titulo: `${resultado.partida === 'construido' ? 'Imóvel construído' : 'Terreno'}, ${Math.round(resultado.partida === 'construido' ? resultado.construido.bruta : im.area).toLocaleString('pt-BR')} m²`,
+    tipo: resultado.partida === 'construido' ? 'comercial' : 'terreno', finalidade: 'venda',
     cidade: im.cidade, bairro: im.bairro, endereco: im.endereco || null,
     valor: (resultado.valor && resultado.valor.sugerido) || 0,
     dados: { imovel: b.imovel, amostras: b.amostras }, resultado,
