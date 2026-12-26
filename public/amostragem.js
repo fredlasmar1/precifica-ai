@@ -97,6 +97,9 @@
     return im;
   }
 
+  // Uma página de lista traz vários anúncios com o mesmo link.
+  const chave = (a) => (a.url && !a.paginaLista ? a.url : `${a.url || ''}|${a.area}|${a.preco}`);
+
   async function buscar(e) {
     if (e) e.preventDefault();
     if (busy) return;
@@ -108,9 +111,9 @@
       const d = await chamar('/api/amostragem/buscar', { imovel: im });
       const minhas = E.amostras.filter((a) => a.origem === 'manual');
       // O que você já tinha tirado ou confirmado continua assim numa nova busca.
-      const antes = new Map(E.amostras.map((a) => [a.url || `${a.area}|${a.preco}`, a]));
+      const antes = new Map(E.amostras.map((a) => [chave(a), a]));
       const novas = d.amostras.map((a) => {
-        const v = antes.get(a.url || `${a.area}|${a.preco}`);
+        const v = antes.get(chave(a));
         return v ? { ...a, ignorar: v.ignorar, confirmada: v.confirmada, endereco: v.endereco || a.endereco, valorConstrucao: v.valorConstrucao || a.valorConstrucao } : a;
       });
       E.amostras = minhas.concat(novas);
