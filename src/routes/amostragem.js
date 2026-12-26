@@ -15,11 +15,29 @@ router.post('/amostragem/buscar', async (req, res) => {
   const im = lerImovel((req.body || {}).imovel);
   if (!im.bairro || !(im.area > 0)) return res.status(400).json({ error: 'Informe o bairro e a área.' });
   try {
-    res.json(await require('../data/buscaAmostras').buscarAmostras(im));
+    const r = await require('../data/buscaAmostras').buscarAmostras(im);
+    // Guarda o que foi achado, com os links, para conferir depois de onde veio o preço.
+    const salva = r.amostras.length ? await require('../data/database').salvarBuscaAmostras({ imovel: { ...req.body.imovel, ...im }, amostras: r.amostras, fontes: r.fontes }) : null;
+    res.json({ ...r, guardada: !!salva });
   } catch (err) {
     console.error('[Amostragem] busca:', err.message);
     res.status(500).json({ error: 'Não consegui buscar agora. Você ainda pode incluir amostras à mão.' });
   }
+});
+
+/** Buscas guardadas: a lista, e uma delas inteira com os anúncios e links. */
+router.get('/amostragem/buscas', async (req, res) => {
+  try { res.json(await require('../data/database').listarBuscasAmostras()); }
+  catch (err) { console.error('[Amostragem] buscas:', err.message); res.status(500).json({ error: 'Não consegui abrir as buscas guardadas.' }); }
+});
+router.get('/amostragem/buscas/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647) return res.status(400).json({ error: 'Busca inválida.' });
+  try {
+    const b = await require('../data/database').abrirBuscaAmostras(id);
+    if (!b) return res.status(404).json({ error: 'Não achei essa busca.' });
+    res.json(b);
+  } catch (err) { console.error('[Amostragem] busca guardada:', err.message); res.status(500).json({ error: 'Não consegui abrir essa busca.' }); }
 });
 
 /** Calcula com a lista que está na tela. `salvar: true` guarda no Histórico. */

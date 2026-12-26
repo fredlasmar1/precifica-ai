@@ -50,6 +50,8 @@ function exemplo(modulos, pagina) {
     frentes: [{ rua: 'Rua Rui Barbosa', medida: 83 }, { rua: 'Avenida Goiás', medida: 61 }, { rua: 'Rua 14 de Julho', medida: 57 }] };
   window.responder = (caminho, corpo) => {
     if (caminho === '/api/laudos') return [];
+    if (caminho === '/api/amostragem/buscas') return [{ id: 2, criado_em: '2026-12-26T11:56:00Z', bairro: 'Centro', area: 4900, anuncios: 24 }, { id: 1, criado_em: '2026-12-25T14:10:00Z', bairro: 'Jundiaí', area: 1200, anuncios: 1 }];
+    if (caminho.startsWith('/api/amostragem/buscas/')) return { id: 2, imovel: IMOVEL, amostras: AMOSTRAS, fontes: [] };
     if (caminho === '/api/uso') return {};
     if (caminho === '/api/fontes') return FONTES;
     if (caminho === '/api/fontes/testar') return FONTES.find((f) => f.id === corpo.id);
