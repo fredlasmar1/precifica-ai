@@ -2,7 +2,7 @@
  * Gera uma página única com o app em tamanho de iPhone, para ver as telas sem servidor:
  *   node test/tela/gerar.js > /tmp/tela.html
  * As respostas de /api são de exemplo, menos a Amostragem, que roda o cálculo real.
- * ?tela=amostragem abre direto em uma tela; ?caso=referencia carrega o caso de teste;
+ * ?tela=amostragem abre direto em uma tela; ?caso=predio, loja ou terreno carrega um exemplo;
  * ?y=600 rola a página.
  */
 const fs = require('fs');
@@ -38,16 +38,22 @@ function exemplo(modulos, pagina) {
     fonte('osm', 'OpenStreetMap', 'inteligencia', 'ok', 'achou o Centro e 120 pontos a 500 m', 'Grátis', 'Endereço, bairros vizinhos e comércio em volta'),
     fonte('google', 'Google', 'inteligencia', 'desligada', 'o preço não precisa dele', 'Opcional, com teto', 'Concorrentes com nota e mapa do ponto comercial'),
   ];
-  const am = (id, area, preco, data, x) => ({ id, origem: 'busca', fonte: 'exemplo.com', url: 'https://exemplo.com/' + id, bairro: 'Centro', cidade: 'Anápolis', natureza: 'pedido', area, preco, data, ...x });
+  const am = (id, area, preco, data, x) => ({ id, origem: 'busca', fonte: 'exemplo.com', url: 'https://exemplo.com/' + id, bairro: 'Centro', cidade: 'Anápolis', natureza: 'pedido', negocio: 'venda', uso: 'terreno', area, preco, data, ...x });
+  const pronto = (id, construida, preco, x) => am(id, 0, preco, '2026-10-0' + (1 + (construida % 9)), { uso: 'loja', construida, ...x });
   const AMOSTRAS = [
     am('a1', 4316, 4300000, '2026-11-24', { endereco: 'Rua Quintino Bocaiúva' }), am('a2', 627, 850000, '2026-08-13'), am('a3', 400, 850000, '2026-09-24'),
     am('a4', 342, 500000, '2025-12-27'), am('a5', 300, 250000, '2026-06-02'), am('a6', 180, 300000, '2026-05-15'),
-    am('a7', 484.52, 1600000, '2026-02-12', { endereco: 'Rua Engenheiro Portela', temConstrucao: true, valorConstrucao: 154493 }),
-    am('a8', 1010, 2800000, '2026-08-01', { endereco: 'Rua Rui Barbosa', temConstrucao: true }), am('a9', 2010, 280000, '2026-10-01', { titulo: 'Lote no Condomínio Mansões do Lago' }),
+    am('a9', 2010, 280000, '2026-10-01', { titulo: 'Lote no Condomínio Mansões do Lago' }),
+    ...[3900, 3200, 2700].map((m, i) => am('g' + i, m, m * (1100 + i * 150), '2026-11-02', { bairro: 'Jundiaí' })),
+    pronto('p1', 270, 1200000, { endereco: 'Rua Rui Barbosa' }), pronto('p2', 180, 420000, { endereco: 'Avenida Goiás' }), pronto('p3', 440, 1500000, { uso: 'predio' }), pronto('p4', 570, 1300000, { areaSemRotulo: true }),
+    pronto('p5', 450, 800000), pronto('p6', 360, 900000, { uso: 'galpao' }), pronto('p7', 290, 650000), pronto('p8', 125, 260000), pronto('p9', 1300, 3900000, { uso: 'predio', endereco: 'Rua 14 de Julho' }),
+    pronto('p10', 60, 200000), pronto('p11', 170, 300000, { uso: 'sala' }), pronto('p12', 900, 1500000, { titulo: 'Prédio em leilão' }),
+    ...[18, 21, 16, 24, 19, 17.5].map((m, i) => pronto('r' + i, 100 + i * 30, Math.round(m * (100 + i * 30)), { negocio: 'aluguel' })),
   ];
-  const IMOVEL = { cidade: 'Anápolis', bairro: 'Centro', area: 4900, base: 'terreno', comConstrucoes: true, areaLojas: 3000, areaGalpoes: 2500, aluguel: 70100, aluguelEstimado: true,
-    descontoOferta: '', ajusteImovel: '', vacancia: '', taxa: '', restaConstrucao: '',
-    frentes: [{ rua: 'Rua Rui Barbosa', medida: 83 }, { rua: 'Avenida Goiás', medida: 61 }, { rua: 'Rua 14 de Julho', medida: 57 }] };
+  const IMOVEL = q.get('caso') === 'loja' ? { cidade: 'Anápolis', bairro: 'Centro', tipo: 'comercial', area: 0, partes: [{ uso: 'loja', area: 200 }], frentes: [{ rua: 'Rua Leopoldo de Bulhões', medida: 0 }] }
+    : q.get('caso') === 'terreno' ? { cidade: 'Anápolis', bairro: 'Centro', tipo: 'terreno', area: 3500, partes: [], frentes: [{ rua: 'Rua Rui Barbosa', medida: 0 }] }
+      : { cidade: 'Anápolis', bairro: 'Centro', tipo: 'comercial', area: 3000, partes: [{ uso: 'loja', area: 1500 }, { uso: 'andar', area: 1200 }, { uso: 'galpao', area: 600 }],
+        frentes: [{ rua: 'Rua Rui Barbosa', medida: 83 }, { rua: 'Avenida Goiás', medida: 61 }, { rua: 'Rua 14 de Julho', medida: 57 }] };
   window.responder = (caminho, corpo) => {
     if (caminho === '/api/laudos') return [];
     if (caminho === '/api/amostragem/buscas') return [{ id: 2, criado_em: '2026-12-26T11:56:00Z', bairro: 'Centro', area: 4900, anuncios: 24 }, { id: 1, criado_em: '2026-12-25T14:10:00Z', bairro: 'Jundiaí', area: 1200, anuncios: 1 }];
@@ -56,7 +62,7 @@ function exemplo(modulos, pagina) {
     if (caminho === '/api/fontes') return FONTES;
     if (caminho === '/api/fontes/testar') return FONTES.find((f) => f.id === corpo.id);
     if (caminho === '/api/jobs') return { jobId: 'exemplo' };
-    if (caminho === '/api/jobs/exemplo') return { status: 'pronto', http: 200, corpo: { amostras: AMOSTRAS, fontes: [{ nome: 'Pesquisa na internet', ok: true, n: AMOSTRAS.length }, { nome: 'ZAP, VivaReal, OLX e Imovelweb', ok: false, n: 0, motivo: 'conta suspensa' }], desconto: null } };
+    if (caminho === '/api/jobs/exemplo') return { status: 'pronto', http: 200, corpo: { amostras: AMOSTRAS, fontes: [{ nome: 'Pesquisa na internet', ok: true, n: AMOSTRAS.length }, { nome: 'ZAP, VivaReal, OLX e Imovelweb', ok: false, n: 0, motivo: 'conta suspensa' }], desconto: null, guardada: true, gasto: { usd: 0.11 } } };
     if (caminho === '/api/amostragem') { const r = motor.calcular(corpo.imovel, corpo.amostras); return r.erro ? { error: r.erro } : { resultado: r }; }
     if (caminho === '/api/relatorio-amostragem') return { exemplo: true };
     return { error: 'sem resposta de exemplo' };
@@ -64,9 +70,10 @@ function exemplo(modulos, pagina) {
   const tela = document.getElementById('tela');
   tela.onload = () => {
     const w = tela.contentWindow;
-    if (q.get('caso') === 'referencia') { w.switchTab('amostragem'); w.AMOSTRAGEM.abrir({ imovel: IMOVEL, amostras: AMOSTRAS }); }
+    if (q.get('caso')) { w.switchTab('amostragem'); w.AMOSTRAGEM.abrir({ imovel: IMOVEL, amostras: AMOSTRAS }); }
     else if (q.get('tela')) w.switchTab(q.get('tela'));
-    if (q.get('base')) { w.document.getElementById('am-base').value = q.get('base'); w.AMOSTRAGEM.tipoTela(); }
+    if (q.get('tipo')) { w.document.getElementById('am-tipo').value = q.get('tipo'); w.AMOSTRAGEM.tipoTela(true); }
+    if (q.get('grupos')) setTimeout(() => w.document.querySelectorAll('.am-grupo').forEach((d) => { d.open = true; }), 200);
     if (q.get('abre')) setTimeout(() => { w.document.querySelectorAll('.am-item')[Number(q.get('abre')) - 1].open = true; }, 300);
     setTimeout(() => w.scrollTo(0, Number(q.get('y')) || 0), 700);
   };

@@ -100,7 +100,10 @@ function blocoParaClaude(b) {
   return b;   // ja esta no formato do Claude
 }
 
-async function completar({ messages = [], forte = false, maxTokens = 1024, effort = 'low' }) {
+// US$ por milhão de tokens (entrada, saída), da tabela acima. Modelo fora daqui não tem custo calculado.
+const PRECO_TOKENS = { 'claude-opus-5': [5, 25], 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10], 'claude-haiku-4-5': [1, 5], 'claude-haiku-5-5': [0.1, 0.5] };
+
+async function completar({ messages = [], forte = false, maxTokens = 1024, effort = 'low', aoGastar = null }) {
   // O system sai da lista e vira parâmetro próprio.
   const system = messages
     .filter((m) => m.role === 'system')
@@ -130,6 +133,10 @@ async function completar({ messages = [], forte = false, maxTokens = 1024, effor
   if (forte) req.output_config = { effort };
 
   const resposta = await getClient().messages.create(req);
+  if (aoGastar) {
+    const { input_tokens: entrada = 0, output_tokens: saida = 0 } = resposta.usage || {}, t = PRECO_TOKENS[req.model];
+    aoGastar({ entrada, saida, usd: t ? (entrada * t[0] + saida * t[1]) / 1e6 : null });
+  }
 
   // Segurança: a resposta pode vir recusada (política). Nunca ler content sem checar.
   if (resposta.stop_reason === 'refusal') {

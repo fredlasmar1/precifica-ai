@@ -614,7 +614,15 @@
     .am-busca b { display: block; font-size: 14.5px; }
     .am-busca small { font-size: 12.5px; color: var(--muted); }
     .am-mais-frente { margin: -2px 0 16px; padding: 6px 0; display: block; text-align: left; }
-    .am-mais-frente[hidden], #am-frentes[hidden], #am-pred[hidden] { display: none; }
+    .am-mais-frente[hidden], #am-pred[hidden], .field[data-am][hidden] { display: none; }
+    .am-parte { margin-bottom: 0; }
+    .am-grupo > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--line); }
+    .am-grupo > summary::-webkit-details-marker { display: none; }
+    .am-grupo > summary b { font-size: 15px; }
+    .am-grupo > summary b::before { content: '+'; display: inline-block; width: 18px; color: var(--blue); }
+    .am-grupo[open] > summary b::before { content: '–'; }
+    .am-grupo > summary span { font-size: 13px; color: var(--muted); text-align: right; }
+    .am-total td { font-weight: 700; color: var(--blue); }
     .am-corrige { margin-top: 10px; }
     .am-corrige .field { margin-bottom: 10px; }
     .am-item { border-bottom: 1px solid var(--line); }
@@ -827,7 +835,7 @@
         </button>
         <button class="ini-acao" type="button" onclick="switchTab('amostragem')">
           <span class="ini-ic"><svg viewBox="0 0 24 24"><path d="M3 21V8l6-4 6 4 6-4v13l-6 4-6-4z"/><path d="M9 4v13M15 8v13"/></svg></span>
-          <span class="ini-tx"><b>Área grande por amostragem</b><small>Cada amostra e cada ajuste à vista.</small></span>
+          <span class="ini-tx"><b>Imóvel comercial ou terreno</b><small>Valor por aproximação, com cada anúncio à vista.</small></span>
           <span class="ini-seta">›</span>
         </button>
         <button class="ini-acao" type="button" onclick="switchTab('matricula')">
@@ -949,7 +957,7 @@
           </button>
           <div class="hint">Leva de 20 a 60 segundos.</div>
           <div class="hint" id="hint-terreno" style="display:none">💡 Para terreno, a aba <b>Terrenos</b> faz o estudo completo (potencial construtivo + viabilidade de incorporação).</div>
-          <div class="hint" id="hint-area-grande" hidden>Acima de 2.000 m², a <button type="button" class="link" onclick="AMOSTRAGEM.daqui(document.getElementById('f-bairro').value, document.getElementById('f-metragem').value, document.getElementById('f-endereco').value)">Amostragem</button> mostra cada comparação e cada ajuste.</div>
+          <div class="hint" id="hint-area-grande" hidden>Acima de 2.000 m², a <button type="button" class="link" onclick="AMOSTRAGEM.daqui(document.getElementById('f-bairro').value, document.getElementById('f-metragem').value, document.getElementById('f-endereco').value)">Amostragem</button> compara com anúncios de imóvel comercial e de terreno.</div>
         </form>
       </div>
 
@@ -1343,64 +1351,53 @@
         <form onsubmit="AMOSTRAGEM.buscar(event)">
           <div class="row">
             <div class="field">
+              <label>O que é</label>
+              <select id="am-tipo" onchange="AMOSTRAGEM.tipoTela(true)">
+                <option value="comercial">Loja ou prédio comercial</option>
+                <option value="galpao">Galpão</option>
+                <option value="terreno">Só terreno</option>
+              </select>
+            </div>
+            <div class="field">
               <label>Bairro</label>
               <input id="am-bairro" placeholder="Ex: Centro" autocomplete="off" />
             </div>
-            <div class="field">
-              <label>Área (m²)</label>
-              <input id="am-area" inputmode="decimal" placeholder="4.900" autocomplete="off" />
-            </div>
-          </div>
-          <div class="field">
-            <label>O preço é de quê</label>
-            <select id="am-base" onchange="AMOSTRAGEM.tipoTela()">
-              <option value="terreno">Só o terreno</option>
-              <option value="conjunto">Terreno e construções</option>
-              <option value="construida">Área construída (galpão, loja, sala)</option>
-            </select>
           </div>
           <div class="field full" id="am-frentes"></div>
-          <button class="link am-mais-frente" id="am-mais-frente" type="button" onclick="AMOSTRAGEM.maisFrente()">Mais uma frente</button>
-          <div class="field full" id="am-pred" hidden>
-            <div class="row">
-              <div class="field"><label>Lojas e andares (m²)</label><input id="am-c-lojas" inputmode="decimal" autocomplete="off" /></div>
-              <div class="field"><label>Galpões (m²)</label><input id="am-c-galpoes" inputmode="decimal" autocomplete="off" /></div>
-            </div>
-            <div class="row">
-              <div class="field"><label>Aluguel por mês (R$)</label><input id="am-aluguel" inputmode="decimal" placeholder="Total, se houver" autocomplete="off" /></div>
-              <div class="field"><label>Esse aluguel é</label><select id="am-aluguel-tipo"><option value="pago">Pago hoje</option><option value="estimado">Estimado</option></select></div>
-            </div>
+          <button class="link am-mais-frente" id="am-mais-frente" type="button" onclick="AMOSTRAGEM.maisFrente()">Dá para mais de uma rua</button>
+          <div class="field full" id="am-pred">
+            <div id="am-partes"></div>
+            <button class="link am-mais-frente" type="button" onclick="AMOSTRAGEM.maisParte()">Tem andar de cima ou outra parte</button>
+          </div>
+          <div class="field full">
+            <label>Área do terreno (m²) <span class="opt" id="am-area-opt">Se souber. Ajuda a conferir o valor.</span></label>
+            <input id="am-area" inputmode="decimal" autocomplete="off" />
           </div>
           <details class="mais-det field full" id="am-det">
-            <summary><span class="md-t">Mais detalhes</span><span class="md-s">cidade e critérios da conta</span></summary>
+            <summary><span class="md-t">Mais detalhes</span><span class="md-s">nada aqui é obrigatório</span></summary>
             <div class="mais-det-in">
+              <div class="field" data-am="construido"><label>Aluguel pago hoje (R$ por mês) <span class="opt">Em branco, o app estima pelos anúncios.</span></label><input id="am-aluguel" inputmode="decimal" autocomplete="off" /></div>
+              <div class="field" data-am="construido"><label>A área construída é</label><select id="am-medida"><option value="">Aproximada</option><option value="sim">Medida em documento</option></select></div>
               <div class="field"><label>Cidade</label><input id="am-cidade" value="Anápolis" /></div>
-              <div class="field">
-                <label>Desconto do pedido até fechar (%) <span class="opt">Em branco usa 10%, a praxe em avaliação. Até 20%.</span></label>
-                <input id="am-desconto" inputmode="decimal" placeholder="10" />
-              </div>
-              <div class="field">
-                <label>Ajuste do seu imóvel (%) <span class="opt">Desnível, formato, esquina. De -15 a +15. Com mais de uma frente, em branco usa 10%.</span></label>
-                <input id="am-ajuste" autocomplete="off" />
-              </div>
-              <div class="field"><label>Motivo desse ajuste</label><input id="am-ajuste-motivo" /></div>
-              <div class="field">
-                <label>Valor da rua quando o anúncio não diz (R$/m²) <span class="opt">Em branco usa a mediana do bairro na planta da Prefeitura. No Centro, 800.</span></label>
-                <input id="am-sem-rua" inputmode="decimal" />
-              </div>
-              <div class="field">
-                <label>Quanto resta das construções (%) <span class="opt">Do custo de fazer novas. Em branco usa 30%, para prédio antigo.</span></label>
-                <input id="am-c-resta" inputmode="decimal" placeholder="30" />
-              </div>
-              <div class="field"><label>Ou o valor delas (R$) <span class="opt">Se você já souber.</span></label><input id="am-construcoes" inputmode="decimal" autocomplete="off" /></div>
-              <div class="field"><label>Tempo vago no ano (%)</label><input id="am-vacancia" inputmode="decimal" placeholder="15" /></div>
-              <div class="field">
-                <label>Renda esperada ao ano (%) <span class="opt">Quanto o comprador quer de aluguel sobre o preço. Em branco usa 9%.</span></label>
-                <input id="am-taxa" inputmode="decimal" placeholder="9" />
-              </div>
             </div>
+            <details class="mais-det" id="am-crit">
+              <summary><span class="md-t">Critérios da conta</span><span class="md-s">já vêm prontos, mude só se quiser</span></summary>
+              <div class="mais-det-in">
+                <div class="field"><label>Desconto do pedido até fechar (%)</label><input id="am-desconto" inputmode="decimal" placeholder="10" /></div>
+                <div class="field" data-am="construido"><label>Folga da área aproximada (%)</label><input id="am-folga" inputmode="decimal" placeholder="15" /></div>
+                <div class="field" data-am="construido"><label>Quanto vale o m² de andar de cima, perto da loja (%)</label><input id="am-p-andar" inputmode="decimal" placeholder="50" /></div>
+                <div class="field" data-am="construido"><label>Quanto vale o m² de galpão, perto da loja (%)</label><input id="am-p-galpao" inputmode="decimal" placeholder="50" /></div>
+                <div class="field" data-am="construido"><label>Quanto vale o m² de cobertura, perto da loja (%)</label><input id="am-p-cobertura" inputmode="decimal" placeholder="25" /></div>
+                <div class="field" data-am="construido"><label>Tempo vago no ano (%)</label><input id="am-vacancia" inputmode="decimal" placeholder="15" /></div>
+                <div class="field" data-am="construido"><label>Renda que o comprador espera ao ano (%)</label><input id="am-taxa" inputmode="decimal" placeholder="9" /></div>
+                <div class="field"><label>Quanto resta das construções (%) <span class="opt">Do custo de fazer novas.</span></label><input id="am-c-resta" inputmode="decimal" placeholder="30" /></div>
+                <div class="field"><label>Valor da rua quando o anúncio não diz (R$/m²) <span class="opt">Em branco usa a mediana do bairro na planta da Prefeitura.</span></label><input id="am-sem-rua" inputmode="decimal" /></div>
+                <div class="field"><label>Ajuste do terreno (%) <span class="opt">Desnível ou formato. De -15 a +15.</span></label><input id="am-ajuste" autocomplete="off" /></div>
+                <div class="field"><label>Motivo desse ajuste</label><input id="am-ajuste-motivo" /></div>
+              </div>
+            </details>
           </details>
-          <button class="btn-primary" id="btn-am" type="submit">Buscar amostras</button>
+          <button class="btn-primary" id="btn-am" type="submit">Calcular o valor</button>
           <button class="btn btn-sec am-mao" type="button" onclick="AMOSTRAGEM.aMao()">Incluir amostras à mão</button>
         </form>
         <details class="mais-det am-buscas" id="am-buscas" hidden>
@@ -2190,7 +2187,7 @@
         comercial: ['Ponto comercial', 'Fluxo, concorrência e perfil do entorno para decidir onde instalar.'],
         predio: ['Prédios', 'Ficha do edifício com as unidades à venda no mesmo prédio.'],
         terreno: ['Terrenos', 'Viabilidade: o que pode ser construído e quanto vale o potencial.'],
-        amostragem: ['Amostragem', 'Área grande e imóvel comercial: cada amostra e cada ajuste à vista.'],
+        amostragem: ['Amostragem', 'Imóvel comercial e terreno: valor por aproximação, com cada anúncio à vista.'],
         bts: ['Build to Suit', 'Estudo de BTS: aluguel, retorno e prazo para o investidor.'],
         fazenda: ['Fazendas', 'Avaliação rural por aptidão, benfeitorias e mercado regional.'],
         fipe: ['FIPE Anápolis', 'Índice de venda e aluguel por m², bairro a bairro.'],

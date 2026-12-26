@@ -295,7 +295,8 @@ async function inicializar() {
         cidade TEXT, bairro TEXT, area NUMERIC,
         imovel JSONB NOT NULL,
         amostras JSONB NOT NULL,
-        fontes JSONB
+        fontes JSONB,
+        custo_usd NUMERIC
       )
     `);
     await pool.query(`CREATE INDEX IF NOT EXISTS amostragem_buscas_data ON amostragem_buscas (criado_em DESC)`);
@@ -766,11 +767,11 @@ async function apagarLaudo(id) {
 
 // ─── Buscas da Amostragem ───────────────────────────────────────
 /** Guarda a busca. Falha do banco não pode custar a busca que já foi paga. */
-async function salvarBuscaAmostras({ imovel, amostras, fontes }) {
+async function salvarBuscaAmostras({ imovel, area, amostras, fontes, custoUSD = null }) {
   try {
     const r = await pool.query(
-      `INSERT INTO amostragem_buscas (cidade, bairro, area, imovel, amostras, fontes) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, criado_em`,
-      [imovel.cidade || null, imovel.bairro || null, Number(imovel.area) || null, JSON.stringify(imovel), JSON.stringify(amostras), JSON.stringify(fontes || [])]);
+      `INSERT INTO amostragem_buscas (cidade, bairro, area, imovel, amostras, fontes, custo_usd) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, criado_em`,
+      [imovel.cidade || null, imovel.bairro || null, Number(area) || null, JSON.stringify(imovel), JSON.stringify(amostras), JSON.stringify(fontes || []), custoUSD]);
     return r.rows[0];
   } catch (e) {
     console.warn('[DB] busca entregue, mas não foi guardada:', e.message);
@@ -779,7 +780,7 @@ async function salvarBuscaAmostras({ imovel, amostras, fontes }) {
 }
 async function listarBuscasAmostras(limite = 30) {
   const r = await pool.query(
-    `SELECT id, criado_em, cidade, bairro, area::float AS area, jsonb_array_length(amostras) AS anuncios
+    `SELECT id, criado_em, cidade, bairro, area::float AS area, jsonb_array_length(amostras) AS anuncios, custo_usd::float AS custo
      FROM amostragem_buscas ORDER BY criado_em DESC LIMIT $1`, [limite]);
   return r.rows;
 }

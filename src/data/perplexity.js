@@ -135,4 +135,4 @@ function maisRecente(resultados) {
   return datas.length ? datas[datas.length - 1] : null;
 }
 
-module.exports = { pesquisar, buscarPaginas, limparJSON, maisRecente, PORTAIS_IMOVEIS, gasto: () => gastoSessaoUSD };
+module.exports = { CUSTO_BUSCA_USD, pesquisar, buscarPaginas, limparJSON, maisRecente, PORTAIS_IMOVEIS, gasto: () => gastoSessaoUSD };
