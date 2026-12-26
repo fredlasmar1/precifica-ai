@@ -237,4 +237,4 @@ function passosDe(c, im) {
   return l;
 }
 
-module.exports = { passosDe,  valorarConstruido, custoNovo, areaDe, PESO, CUSTO, NOME };
+module.exports = { AREA_MIN, LOJA_GRANDE, passosDe, valorarConstruido, custoNovo, areaDe, PESO, CUSTO, NOME };
