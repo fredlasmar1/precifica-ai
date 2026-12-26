@@ -53,8 +53,70 @@ function proxyEmUso() {
   return 'nenhum (acesso direto, o Cloudflare bloqueia)';
 }
 
+/**
+ * PROXY FORA DO AR — quando a recusa é da CONTA, não do portal.
+ *
+ * Em out/2026 o período de teste do Zyte acabou e a conta foi suspensa. O Zyte
+ * passou a responder 403 (/auth/account-suspended) para tudo, mas o log só
+ * dizia "[ZAP] Erro: Request failed with status code 403" — com cara de portal
+ * bloqueando. O app ficou dois meses tentando 4 portais por laudo, falhando 4
+ * vezes e caindo na Perplexity sem ninguém saber por quê.
+ *
+ * Agora a recusa da conta (403 suspensa / 401 chave) é reconhecida pelo nome,
+ * suspende as tentativas por 10 minutos (não adianta repetir), aparece no
+ * /api/uso e dispara um aviso no Telegram, no máximo um por dia.
+ */
+const PAUSA_PROXY_MS = 10 * 60 * 1000;
+let _proxyFora = null;        // { motivo, ate }
+let _ultimoAvisoProxy = 0;
+
+function situacaoProxy() {
+  if (_proxyFora && _proxyFora.ate > Date.now()) return { ok: false, motivo: _proxyFora.motivo };
+  return { ok: true };
+}
+
+function marcarProxyFora(motivo) {
+  _proxyFora = { motivo, ate: Date.now() + PAUSA_PROXY_MS };
+  if (Date.now() - _ultimoAvisoProxy < 24 * 60 * 60 * 1000) return;
+  _ultimoAvisoProxy = Date.now();
+  console.error(`[Portais] 🛑 PROXY FORA: ${motivo}. Os laudos seguem sem anúncios dos portais até isso ser resolvido.`);
+  try {
+    require('./alertas').enviarTelegram(
+      process.env.ALERT_CHAT_ID,
+      `🛑 *Precifica Aí* — portais fora do ar: ${motivo}. Enquanto isso os laudos saem sem os anúncios do ZAP, VivaReal, OLX e Imovelweb.`
+    ).catch(() => {});
+  } catch {}
+}
+
 async function buscarComparativos(dados) {
-  if (!scrapingLigado()) return null;   // desligado: o motor segue para a Perplexity
+  // Primeiro os portais pelo Zyte, se houver; senão a interface aberta do
+  // Chaves na Mão, se o portal tiver autorizado (CHAVES_ATIVO).
+  return (await buscarPeloProxy(dados)) || buscarNoChaves(dados);
+}
+
+/**
+ * Só o Chaves na Mão, só o próprio bairro. Com menos de 5 anúncios devolve null
+ * e o motor segue para a Perplexity, que alcança os outros portais: um punhado
+ * de anúncios de um portal só não pode calar a pesquisa maior.
+ */
+async function buscarNoChaves(dados) {
+  const { tipo, finalidade, cidade, bairro, quartos } = dados;
+  const { ligado, buscar } = require('./chavesNaMao');
+  if (!ligado()) return null;
+  try {
+    const { normBairro } = require('./amostragem');
+    const { anuncios } = await buscar({ tipo, finalidade, cidade, bairro, paginas: 2 });
+    const alvo = normBairro(bairro);
+    const imoveis = anuncios
+      .filter((a) => normBairro(a.bairro) === alvo && !/leil[ãa]o|[áa]gio|venda direta online/i.test(a.titulo))
+      .map((a) => ({ ...a, quartos: quartos || null, precoM2: Math.round(a.preco / a.area * (finalidade === 'aluguel' ? 100 : 1)) / (finalidade === 'aluguel' ? 100 : 1), fonte: 'Chaves na Mão' }));
+    if (imoveis.length < 5) { console.log(`[ChavesNaMao] ${imoveis.length} anúncio(s) em ${bairro}: pouco para mandar no preço`); return null; }
+    return montarResultado(imoveis, ['Chaves na Mão'], dados);
+  } catch (e) { console.warn('[ChavesNaMao]', e.message); return null; }
+}
+
+async function buscarPeloProxy(dados) {
+  if (!scrapingLigado()) return null;   // desligado: o motor segue sem estes portais
   console.log(`[Portais] scraping LIGADO via ${proxyEmUso()}`);
   const { tipo, finalidade, cidade, bairro, quartos } = dados;
   const cacheKey = `comp_${tipo}_${finalidade}_${cidade}_${bairro}_${quartos}`
@@ -71,6 +133,14 @@ async function buscarComparativos(dados) {
     console.log(`[Portais] cache do banco: ${cacheKey}`);
     cache.set(cacheKey, doBanco);
     return doBanco;
+  }
+
+  // Conta do proxy recusada há pouco: não gasta 4 tentativas para ouvir o mesmo
+  // não. (Depois do cache de propósito: o que já está guardado continua valendo.)
+  const sit = situacaoProxy();
+  if (!sit.ok) {
+    console.warn(`[Portais] sem portais neste laudo — ${sit.motivo}`);
+    return null;
   }
 
   // Busca real via ScraperAPI. VivaReal/ZAP (JSON-LD, ~30 anúncios cada) +
@@ -144,16 +214,38 @@ function getUrl(targetUrl) {
 const ZYTE_URL = 'https://api.zyte.com/v1/extract';
 
 async function fetchViaZyte(targetUrl, label) {
+  const fora = situacaoProxy();
+  if (!fora.ok) throw new Error(fora.motivo);
+
   const key = process.env.ZYTE_API_KEY;
   const auth = Buffer.from(`${key}:`).toString('base64');
-  const { data } = await axios.post(ZYTE_URL, {
-    url: targetUrl,
-    httpResponseBody: true,
-    geolocation: 'BR',          // IP brasileiro — sem isto o portal bloqueia
-  }, {
-    timeout: PROXY_TIMEOUT,
-    headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
-  });
+  let data;
+  try {
+    ({ data } = await axios.post(ZYTE_URL, {
+      url: targetUrl,
+      httpResponseBody: true,
+      geolocation: 'BR',          // IP brasileiro — sem isto o portal bloqueia
+    }, {
+      timeout: PROXY_TIMEOUT,
+      headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
+    }));
+  } catch (err) {
+    // O Zyte devolve o motivo no corpo: { type: "/auth/account-suspended", ... }.
+    // 403 e 401 são da CONTA (suspensa / chave inválida); bloqueio do portal
+    // chega como 520/521. Sem ler o `type`, os dois casos pareciam iguais.
+    const status = err.response?.status;
+    const tipo = err.response?.data?.type;
+    if (status === 403) {
+      marcarProxyFora(`conta do Zyte suspensa (${tipo || 'HTTP 403'}) — reative a assinatura e defina o limite de gasto no painel do Zyte`);
+      throw new Error(_proxyFora.motivo);
+    }
+    if (status === 401) {
+      marcarProxyFora(`chave do Zyte recusada (${tipo || 'HTTP 401'}) — confira a variável ZYTE_API_KEY`);
+      throw new Error(_proxyFora.motivo);
+    }
+    if (tipo) err.message = `${err.message} — Zyte: ${tipo}`;
+    throw err;
+  }
   if (!data?.httpResponseBody) throw new Error('Zyte respondeu sem httpResponseBody');
   const html = Buffer.from(data.httpResponseBody, 'base64').toString('utf-8');
   console.log(`[${label}] OK via Zyte/BR (${html.length} chars)`);
@@ -620,4 +712,4 @@ function extrairNumero(texto) {
   return num ? parseInt(num, 10) : null;
 }
 
-module.exports = { buscarComparativos, filtrarHomonimos };
+module.exports = { buscarComparativos, buscarPeloProxy, buscarVivaReal, scrapingLigado, filtrarHomonimos, situacaoProxy };

@@ -1,5 +1,5 @@
 const { pesquisar: pesquisarPplx } = require('./perplexity');
-const { completar: completarLLM } = require('../agent/llm');
+const { completar: completarLLM, iaDisponivel } = require('../agent/llm');
 // Avaliação de imóveis RURAIS no padrão profissional (referência ABNT NBR 14653-3):
 // valor = TERRA NUA (ponderada pela APTIDÃO: lavoura × pastagem × reserva) + BENFEITORIAS,
 // com R$/ha por uso puxado ao vivo (Scot/CEPEA/AgriFatto/INCRA via Perplexity) e base
@@ -7,11 +7,8 @@ const { completar: completarLLM } = require('../agent/llm');
 // Unidade: alqueire goiano = 4,84 ha.
 
 const axios = require('axios');
-const OpenAI = require('openai');
 const ALQ_HA = 4.84;
 
-let _openai = null;
-function getOpenAI() { if (!_openai && process.env.OPENAI_API_KEY) _openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY }); return _openai; }
 function norm(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); }
 
 // ── Base regional de Goiás: R$/ha por uso (REFERÊNCIA 2024-25, calibrar) ──
@@ -140,7 +137,7 @@ async function avaliarFazenda(input = {}) {
 }
 
 async function gerarParecerFazenda(r) {
-  const client = getOpenAI();
+  const client = iaDisponivel();
   if (!client) return null;
   try {
     const m = (v) => `R$ ${Number(v).toLocaleString('pt-BR')}`;
@@ -323,7 +320,7 @@ async function avaliarChacara(input = {}) {
 }
 
 async function gerarParecerChacara(r) {
-  const client = getOpenAI();
+  const client = iaDisponivel();
   if (!client) return null;
   try {
     const m = (v) => `R$ ${Number(v).toLocaleString('pt-BR')}`;

@@ -1,4 +1,4 @@
-const { completar: completarLLM } = require('../agent/llm');
+const { completar: completarLLM, iaDisponivel } = require('../agent/llm');
 
 /**
  * O Claude nao tem `response_format: json_object`. O JSON vem por instrucao no
@@ -28,16 +28,10 @@ function parseJSON(bruto) {
  * Convergindo os três, a dispersão vira a medida de confiança.
  */
 
-const OpenAI = require('openai');
 const { buscarComparativos, filtrarHomonimos } = require('./portais');
 const { getBaseVenda, getBaseLote } = require('./baseAnapolis');
 const { rossHeidecke } = require('./depreciacao');
 
-let _openai;
-function getOpenAI() {
-  if (!_openai && process.env.OPENAI_API_KEY) _openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  return _openai;
-}
 
 // ── Parâmetros do modelo (todos editáveis pelo usuário na tela) ──────
 // CUB-GO residencial + BDI, projetos e taxas. O modelo do escritório usou
@@ -118,8 +112,8 @@ Responda SOMENTE com JSON válido nesta forma:
 }`;
 
 async function lerMatricula(paginas = []) {
-  const ai = getOpenAI();
-  if (!ai) throw new Error('OPENAI_API_KEY não configurada — não dá para ler a matrícula.');
+  const ai = iaDisponivel();
+  if (!ai) throw new Error('ANTHROPIC_API_KEY não configurada — não dá para ler a matrícula.');
   if (!paginas.length) throw new Error('Envie ao menos uma página da matrícula.');
 
   const content = [{ type: 'text', text: PROMPT_MATRICULA }];
@@ -312,7 +306,7 @@ Responda SOMENTE com JSON:
 }`;
 
 async function lerFotos(fotos = []) {
-  const ai = getOpenAI();
+  const ai = iaDisponivel();
   if (!ai || !fotos.length) return null;
 
   const content = [{ type: 'text', text: PROMPT_FOTOS }];
@@ -393,7 +387,7 @@ async function pesquisarMercado({ cidade, bairro, tipo = 'casa', metragem, quart
       const { calcularPreco } = require('./precificador');
       const r = await calcularPreco({
         tipo, finalidade: 'venda', cidade, bairro,
-        metragem: metragem || null, quartos: quartos || null, conservacao: 'bom'
+        metragem: metragem || null, quartos: quartos || null, conservacao: 'bom', areaConferida: true
       });
       const comps = ((r || {}).analiseIA || {}).comparativos || [];
       const { usados } = filtrarHomonimos(comps, bairro);

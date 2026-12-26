@@ -1,13 +1,7 @@
 const { pesquisar: pesquisarPplx } = require('./perplexity');
-const { completar: completarLLM } = require('../agent/llm');
+const { completar: completarLLM, iaDisponivel } = require('../agent/llm');
 const axios = require('axios');
-const OpenAI = require('openai');
 
-let _openai = null;
-function getOpenAI() {
-  if (!_openai && process.env.OPENAI_API_KEY) _openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  return _openai;
-}
 
 /**
  * ANÁLISE DE PONTO COMERCIAL — "Buscador Inteligente Comercial"
@@ -51,43 +45,12 @@ function chavePlaces(tipo, { lat, lng, keyword, radius, maxPages }) {
 /** Dias de validade: o entorno urbano muda devagar. */
 const CACHE_DIAS = 30;
 
-/**
- * TETO DE GASTO — o app se recusa a continuar chamando o Google depois do
- * limite. Estrutural, nao conselho: com a trava em pe, nenhuma alteracao de
- * codigo (nem um laco acidental) consegue repetir a fatura de R$ 1.403 num dia.
- *
- * O teto do DIA e o que importa: o estouro de ago/2026 foi num unico dia.
- * Ajustavel por env sem mexer em codigo.
- */
-const TETO_DIA = Number(process.env.GOOGLE_TETO_DIA) || 300;
-const TETO_MES = Number(process.env.GOOGLE_TETO_MES) || 1500;
-
-let _avisouTeto = null;   // evita encher o log com o mesmo aviso
-
-/**
- * @returns null se pode chamar; senao a razao (que vira `indisponivel` para
- * quem chamou — o app ja sabe degradar com honestidade nesse caso).
- */
-async function tetoEstourado() {
-  try {
-    const db = require('./database');
-    const [dia, mes] = await Promise.all([db.obterUsoDia('google_places'), db.obterUso('google_places')]);
-    if (dia >= TETO_DIA) return `teto diário de ${TETO_DIA} buscas atingido (${dia} hoje)`;
-    if (mes >= TETO_MES) return `teto mensal de ${TETO_MES} buscas atingido (${mes} neste mês)`;
-    return null;
-  } catch { return null; }   // trava com defeito nao pode cegar o sistema
-}
-
-function avisarTeto(razao) {
-  const hoje = new Date().toISOString().slice(0, 10);
-  if (_avisouTeto === hoje + razao) return;
-  _avisouTeto = hoje + razao;
-  console.warn(`[TetoGoogle] 🛑 ${razao} — parando de consultar o Google. Ajuste GOOGLE_TETO_DIA/GOOGLE_TETO_MES se for legítimo.`);
-}
+// O teto de gasto do Google mora em google.js e vale para toda chamada.
+const google = require('./google');
 
 async function placesNearby({ lat, lng, keyword, radius }) {
-  const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-  if (!apiKey) return { erro: 'GOOGLE_PLACES_API_KEY não configurada', indisponivel: true, results: [] };
+  const apiKey = google.chave();
+  if (!apiKey) return { erro: 'Google desligado', indisponivel: true, results: [] };
 
   const chave = chavePlaces('nearby', { lat, lng, keyword, radius });
   try {
@@ -97,11 +60,10 @@ async function placesNearby({ lat, lng, keyword, radius }) {
 
   // O teto é checado DEPOIS do cache: resposta guardada não gasta nada e deve
   // continuar servindo mesmo com a trava acionada.
-  const razao = await tetoEstourado();
-  if (razao) { avisarTeto(razao); return { erro: razao, indisponivel: true, results: [] }; }
+  const razao = await google.pedirLicenca();
+  if (razao) return { erro: razao, indisponivel: true, results: [] };
 
   try {
-    try { require('./database').registrarUso('google_places', 1); require('./database').registrarUsoDia('google_places', 1); } catch {} // contador de custo (best-effort)
     const { data } = await axios.get(PLACES_URL, {
       params: { location: `${lat},${lng}`, radius, keyword, key: apiKey },
       timeout: 15000
@@ -114,7 +76,7 @@ async function placesNearby({ lat, lng, keyword, radius }) {
       // "This API project is not authorized...", "API key not valid"). Logar so
       // o status joga fora a unica informacao que diz qual das tres causas e.
       console.warn(`[Places] status ${data.status} p/ "${keyword}" — fonte INDISPONIVEL — motivo: ${data.error_message || '(o Google nao detalhou)'}`);
-      return { erro: data.status, indisponivel: true, results: [] };
+      return { erro: data.status, motivo: data.error_message, indisponivel: true, results: [] };
     }
     // Separa em vez de descartar: `results` continua sendo só quem está ABERTO
     // (a contagem de concorrente não pode inflar), mas o que fechou vira sinal
@@ -136,7 +98,7 @@ async function placesNearby({ lat, lng, keyword, radius }) {
  * O next_page_token só fica válido ~2s depois — daí o delay.
  */
 async function placesCountExato({ lat, lng, keyword, radius, maxPages = 3 }) {
-  const apiKey = process.env.GOOGLE_PLACES_API_KEY;
+  const apiKey = google.chave();
   if (!apiKey) return { total: 0, results: [], capou: false, indisponivel: true };
 
   const chaveC = chavePlaces('count', { lat, lng, keyword, radius, maxPages });
@@ -145,16 +107,17 @@ async function placesCountExato({ lat, lng, keyword, radius, maxPages = 3 }) {
     if (guardado) return { ...guardado, doCache: true };
   } catch {}
 
-  const razaoC = await tetoEstourado();
-  if (razaoC) { avisarTeto(razaoC); return { total: 0, results: [], capou: false, indisponivel: true, erro: razaoC }; }
-
   let results = [];
   let fechados = [];        // negócios mortos = pontos que vagaram
   let pageToken = null;
   let pages = 0;
   try {
     while (pages < maxPages) {
-      try { require('./database').registrarUso('google_places', 1); require('./database').registrarUsoDia('google_places', 1); } catch {}
+      const razao = await google.pedirLicenca();
+      if (razao) {
+        if (pages) break;   // já há uma página boa: entrega o que tem
+        return { total: 0, results: [], capou: false, indisponivel: true, erro: razao };
+      }
       const params = pageToken
         ? { pagetoken: pageToken, key: apiKey }
         : { location: `${lat},${lng}`, radius, keyword, key: apiKey };
@@ -202,8 +165,8 @@ function resumirConcorrentes(results) {
 
 /** Mapa estático (Google) com o ponto do imóvel (azul) e concorrentes (vermelho). */
 async function gerarMapaEstatico(center, pontos) {
-  const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-  if (!apiKey || !center) return null;
+  const apiKey = google.chave();
+  if (!apiKey || !center || await google.pedirLicenca()) return null;
   try {
     const markers = [
       `markers=color:0x013EF8|size:mid|${center[0]},${center[1]}`,
@@ -220,7 +183,7 @@ async function gerarMapaEstatico(center, pontos) {
 
 /** Extrai o ramo do negócio de uma pergunta em linguagem natural (via IA). */
 async function extrairRamo(pergunta) {
-  const client = getOpenAI();
+  const client = iaDisponivel();
   const txt = String(pergunta || '').trim();
   if (!txt) return null;
   if (!client) return txt; // sem IA, usa o texto cru
@@ -238,7 +201,7 @@ function semCit(s) { return String(s == null ? '' : s).replace(/\s*\[\d+\](\[\d+
 
 /** Ticket médio + faturamento mensal estimado (IA, escalado pela renda do bairro). */
 async function estimarTicketMedio(ramo, bairro, cidade, rendaTier) {
-  const client = getOpenAI();
+  const client = iaDisponivel();
   if (!client) return null;
   try {
     const r = await completarLLM({ forte: false, maxTokens: 400, messages: [
@@ -289,8 +252,8 @@ async function precoComercialBairro(cidade, bairro) {
  * @param {object} ctx — { cidade, bairro, perfilGuru } (perfilGuru opcional, p/ demanda)
  */
 async function analisarPontoComercial(lat, lng, ramo, ctx = {}) {
-  if (!process.env.GOOGLE_PLACES_API_KEY) {
-    return { erro: 'Busca comercial indisponível (Google Places não configurado).' };
+  if (!google.chave()) {
+    return { erro: 'Esta análise conta os concorrentes em volta e hoje depende do Google, que está desligado. Veja em Fontes.', fonteIndisponivel: 'google_places' };
   }
   const ramoLimpo = String(ramo || '').trim();
   if (!ramoLimpo) return { erro: 'Informe o ramo do cliente (ex: farmácia, academia, padaria).' };
@@ -439,7 +402,7 @@ async function analisarPontoComercial(lat, lng, ramo, ctx = {}) {
  * já calculados. Usa gpt-4o-mini (barato, ~US$0,002/parecer). Falha = null.
  */
 async function gerarParecerIA(a) {
-  const client = getOpenAI();
+  const client = iaDisponivel();
   if (!client) return null;
   const resumo = {
     ramo: a.ramo, bairro: a.bairro, score: a.score, veredito: a.veredito,
@@ -677,7 +640,7 @@ function txtRendaSimples(renda) {
 }
 
 async function melhorBairro(ramo) {
-  if (!process.env.GOOGLE_PLACES_API_KEY) return { erro: 'Busca indisponível (Google Places não configurado).' };
+  if (!google.chave()) return { erro: 'Esta busca conta os concorrentes em volta e hoje depende do Google, que está desligado. Veja em Fontes.' };
   const ramoLimpo = String(ramo || '').trim();
   if (!ramoLimpo) return { erro: 'Diga o ramo do negócio (ex: barbearia, padaria, academia).' };
 
@@ -697,7 +660,7 @@ async function melhorBairro(ramo) {
 }
 
 async function gerarRespostaMelhorBairro(ramo, ranking) {
-  const client = getOpenAI();
+  const client = iaDisponivel();
   const top = ranking.slice(0, 5).map(r => ({
     bairro: r.bairro,
     concorrentes: `${r.concorrentes}${r.capado ? '+' : ''}`,

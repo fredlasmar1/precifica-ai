@@ -5,17 +5,34 @@ const { handleWebhook } = require('./whatsapp/webhook');
 const { handleTelegram } = require('./telegram/bot');
 const chatRoutes = require('./routes/chat');
 const estimateRoutes = require('./routes/estimate');
+const amostragemRoutes = require('./routes/amostragem');
+const auth = require('./auth');
+const jobs = require('./jobs');
 
 const app = express();
+// A Railway fica na frente como proxy: sem isto o req.ip é o do proxy (o freio
+// de tentativas de login contaria todo mundo como um só) e o cookie não sairia
+// marcado como Secure.
+app.set('trust proxy', 1);
 // 25mb: a aba Matrícula envia a certidão em imagens + as fotos do imóvel em
 // base64 (o navegador já encolhe; ainda assim passa dos 8mb do dossiê comercial).
 app.use(express.json({ limit: '25mb' }));
 
+// Login: daqui para baixo só passa quem tem sessão ou X-API-Key. Ficam livres
+// /health, os webhooks e os arquivos de instalação do app (ver auth.js).
+auth.instalar(app);
+
 // Interface web (pasta public)
 app.use(express.static(path.join(__dirname, '../public')));
 
+// Tarefas longas em segundo plano (o laudo não depende da tela do celular acesa)
+app.use('/api', jobs.router);
+
 // Rotas da API de chat (interface web)
 app.use('/api', chatRoutes);
+
+// Preço por amostragem (áreas grandes e imóvel comercial)
+app.use('/api', amostragemRoutes);
 
 // API REST autenticada para consumidores externos (ex: Bens Gestão)
 app.use('/api', estimateRoutes);
@@ -73,6 +90,13 @@ app.post('/api/alerta-teste', async (req, res) => {
   res.json({ ok, chatId });
 });
 app.get('/api/alerta-check', async (req, res) => { await checkUsoEAlertar(); res.json({ ok: true }); });
+
+// Rede de segurança: uma tarefa lateral que falha (gravar histórico, cache,
+// alerta) não pode derrubar o servidor — e, com ele, os laudos em andamento,
+// que agora rodam em segundo plano na memória deste processo.
+process.on('unhandledRejection', (err) => {
+  console.error('[Processo] rejeição não tratada (servidor segue no ar):', (err && err.message) || err);
+});
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, async () => {

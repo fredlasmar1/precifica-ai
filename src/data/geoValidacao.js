@@ -2,7 +2,8 @@ const { Client } = require('@googlemaps/google-maps-services-js');
 const cache = require('./cacheFile');
 const osm = require('./nominatim');
 
-const client = new Client({});
+const google = require('./google');
+const client = google.comTeto(new Client({}));
 const GEO_CACHE_TTL = 604800; // 7 dias
 
 /**
@@ -21,8 +22,8 @@ const GEO_CACHE_TTL = 604800; // 7 dias
 async function validarEndereco(cidade, bairro, endereco) {
   // Google só se pedirem explicitamente (GEO_PROVEDOR=google): desde dez/2026
   // a chave responde 403 e o dono decidiu não pagar. Padrão = OpenStreetMap.
-  if (process.env.GEO_PROVEDOR !== 'google') return validarEnderecoOSM(cidade, bairro, endereco);
-  const apiKey = process.env.GOOGLE_PLACES_API_KEY;
+  if (process.env.GEO_PROVEDOR !== 'google' || !google.chave()) return validarEnderecoOSM(cidade, bairro, endereco);
+  const apiKey = google.chave();
   if (!apiKey) return null;
 
   const enderecoCompleto = endereco

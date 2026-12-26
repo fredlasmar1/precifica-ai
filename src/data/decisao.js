@@ -1,13 +1,10 @@
-const { completar: completarLLM } = require('../agent/llm');
+const { completar: completarLLM, iaDisponivel } = require('../agent/llm');
 // Comparador de decisão do proprietário: MANTER ALUGADO × VENDER E INVESTIR EM TÍTULOS.
 // Puxa as taxas reais (Selic/CDI/IPCA da BrasilAPI) e compara renda mensal,
 // retorno a.a. e PATRIMÔNIO projetado nos dois cenários. Apoio à decisão — NÃO é
 // recomendação de investimento em valor mobiliário.
 
 const axios = require('axios');
-const OpenAI = require('openai');
-let _openai = null;
-function getOpenAI() { if (!_openai && process.env.OPENAI_API_KEY) _openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY }); return _openai; }
 
 async function getTaxas() {
   try {
@@ -83,7 +80,7 @@ async function analisarDecisao(input = {}) {
 }
 
 async function gerarParecerDecisao(r) {
-  const client = getOpenAI();
+  const client = iaDisponivel();
   if (!client) return null;
   try {
     const m = (v) => `R$ ${Number(v).toLocaleString('pt-BR')}`;

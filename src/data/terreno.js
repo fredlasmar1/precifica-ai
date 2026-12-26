@@ -1,4 +1,4 @@
-const { completar: completarLLM } = require('../agent/llm');
+const { completar: completarLLM, iaDisponivel } = require('../agent/llm');
 // Análise de TERRENOS / LOTES com potencial construtivo (estudo de viabilidade
 // de incorporação). Diferencial vs. avaliar terreno só por R$/m²: o valor real
 // de um terreno é o que se pode CONSTRUIR e VENDER nele.
@@ -7,15 +7,9 @@ const { completar: completarLLM } = require('../agent/llm');
 // construtivo (área × coeficiente de aproveitamento) → VGV (área vendável ×
 // R$/m² de venda da região) → custo de obra (CUB-GO) → resultado do incorporador.
 
-const OpenAI = require('openai');
 const { calcularPreco } = require('./precificador');
 const { getBaseVenda, getBaseLote } = require('./baseAnapolis');
 
-let _openai = null;
-function getOpenAI() {
-  if (!_openai && process.env.OPENAI_API_KEY) _openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  return _openai;
-}
 
 // Parâmetros urbanísticos típicos por zona — ESTIMATIVA (conferir Plano Diretor
 // de Anápolis, Lei do Uso e Ocupação do Solo). ca = coef. de aproveitamento;
@@ -209,7 +203,7 @@ async function analisarTerreno(input = {}) {
 }
 
 async function gerarParecerTerreno(r) {
-  const client = getOpenAI();
+  const client = iaDisponivel();
   if (!client) return null;
   try {
     const m = (v) => `R$ ${Number(v).toLocaleString('pt-BR')}`;

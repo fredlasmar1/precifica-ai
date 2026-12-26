@@ -42,12 +42,7 @@ const BLUE = '#013EF8', INK = '#0e1729', MUTED = '#5a6a86', LABEL = '#8a98b3';
 const LINE = '#d6e0f0', BAND = '#eef3ff', WHITE = '#FFFFFF', NAVY = '#0e1729';
 const LOGO = path.join(__dirname, '..', '..', 'public', 'bens-logo-white.png');
 
-const CORRETOR = 'Frederico Ivan Lasmar Alves';
-const CRECI_F = 'CRECI-F 41.009';
-const CRECI_J = 'CRECI-J 43.934';
-const RAZAO = 'Bens Imóveis Corporativos';
-const ENDERECO = 'Av. Mato Grosso, Ville Center Mall, sala 18 · Anápolis-GO';
-const CONTATO = '(62) 9973-9596 · www.benscorporativos.com.br · @benscorporativos';
+const { CORRETOR, CRECI_F, CRECI_J, RAZAO, ENDERECO, CONTATO } = require('./marca');
 
 const PAGE_W = 595.28, PAGE_H = 841.89;
 const TOP = 92, BOTTOM = 64, LX = 44, RX = PAGE_W - 44, W = RX - LX;
@@ -1749,4 +1744,4 @@ function gerarMatriculaPdf(r, opts = {}) {
   });
 }
 
-module.exports = { gerarRelatorioPdf, gerarDossiePdf, gerarEmpresaPdf, gerarRepassePdf, gerarTerrenoPdf, gerarBtsPdf, gerarRadarPdf, gerarFazendaPdf, gerarDecisaoPdf, gerarMatriculaPdf };
+module.exports = { temAssinatura: () => !!assinaturaBuf(), desenharAssinatura, gerarRelatorioPdf, gerarDossiePdf, gerarEmpresaPdf, gerarRepassePdf, gerarTerrenoPdf, gerarBtsPdf, gerarRadarPdf, gerarFazendaPdf, gerarDecisaoPdf, gerarMatriculaPdf };

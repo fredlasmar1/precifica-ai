@@ -21,8 +21,30 @@ const Anthropic = require('@anthropic-ai/sdk');
  * não `choices[0].message.content`. Só os blocos de texto interessam.
  */
 
-const MODELO_FORTE  = 'claude-opus-5';    // onde estava gpt-4o: extração, matrícula, conversa
-const MODELO_RAPIDO = 'claude-haiku-4-5'; // onde estava gpt-4o-mini: pareceres curtos
+// Os modelos saem de variável de ambiente para a troca não exigir deploy de
+// código. Sem variável, nada muda (Opus 5 e Haiku 4.5, como desde set/2026).
+//
+// Tabela da Anthropic em dez/2026, por milhão de tokens (entrada / saída):
+//   claude-opus-5     US$ 5,00 / 25,00   ← MODELO_FORTE hoje
+//   claude-opus-5-5   US$ 4,00 / 20,00
+//   claude-sonnet-5-5 US$ 2,00 / 10,00
+//   claude-haiku-4-5  US$ 1,00 /  5,00   ← MODELO_RAPIDO hoje
+//   claude-haiku-5-5  US$ 0,10 /  0,50
+//
+// ⚠️ NÃO trocar às cegas: os modelos 5.5 pensam antes de responder e esse
+// raciocínio conta no max_tokens. Os tetos curtos daqui (250–400 nos pareceres)
+// podem cortar a resposta. Trocar a variável, rodar 3 a 5 laudos reais e ler o
+// log atrás de "[LLM] resposta CORTADA" antes de deixar em produção.
+const MODELO_FORTE  = process.env.MODELO_FORTE  || 'claude-opus-5';    // extração, matrícula, fotos, conversa
+const MODELO_RAPIDO = process.env.MODELO_RAPIDO || 'claude-haiku-4-5'; // pareceres curtos
+
+/**
+ * Há IA configurada? Até dez/2026 nove módulos perguntavam "tem
+ * OPENAI_API_KEY?" antes de chamar o Claude — sobra da migração: a chave da
+ * OpenAI não era mais usada para nada, mas sem ela a leitura de matrícula e os
+ * pareceres se recusavam a rodar.
+ */
+function iaDisponivel() { return !!process.env.ANTHROPIC_API_KEY; }
 
 let _client = null;
 function getClient() {
@@ -142,4 +164,4 @@ async function parecer({ sistema, pergunta, maxTokens = 400 }) {
   });
 }
 
-module.exports = { completar, parecer, MODELO_FORTE, MODELO_RAPIDO };
+module.exports = { completar, parecer, iaDisponivel, MODELO_FORTE, MODELO_RAPIDO };
