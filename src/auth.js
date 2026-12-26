@@ -15,8 +15,8 @@ const path = require('path');
  *    as sessões.
  *  - Quem chama por API continua entrando com o cabeçalho X-API-Key (a mesma
  *    API_KEY do /api/estimate), em qualquer rota /api.
- *  - Sem APP_SENHA definida o app fica BLOQUEADO, não aberto: esquecer a
- *    variável não pode reabrir a porta.
+ *  - Sem APP_SENHA o app abre sem login. A porta fecha sozinha quando a
+ *    variável é criada: a Railway reinicia o serviço e o muro passa a valer.
  *
  * Ficam de fora do login: /health (Railway), os webhooks do WhatsApp e do
  * Telegram (quem chama é a plataforma, não uma pessoa) e os arquivos que o
@@ -116,31 +116,14 @@ function estadoDoIp(ip) {
   return t;
 }
 
-const MSG_SEM_SENHA = 'Acesso bloqueado: defina a variável APP_SENHA na Railway para liberar o app.';
-
-function paginaSemSenha(res) {
-  res.status(503).type('html').send(
-    '<!doctype html><html lang="pt-BR"><meta charset="utf-8">' +
-    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<title>Precifica Aí — acesso bloqueado</title>' +
-    '<body style="font-family:-apple-system,system-ui,sans-serif;max-width:420px;margin:18vh auto;padding:0 24px;color:#0e1729">' +
-    '<h1 style="font-size:20px">Acesso bloqueado</h1>' +
-    '<p style="color:#5a6a86;line-height:1.5">Este app só abre com senha, e a senha ainda não foi configurada. ' +
-    'Na Railway, abra o serviço <b>precifica-ai</b> → <b>Variables</b> e crie <b>APP_SENHA</b>.</p></body></html>'
-  );
-}
-
-/** O muro: tudo que não é público exige sessão ou chave de API. */
+/** O muro: com senha definida, tudo que não é público exige sessão ou chave de API. */
 function muro(req, res, next) {
+  if (!senhaDoApp()) return next();
   const p = req.path;
   if (PUBLICOS.has(p) || PUBLICOS_PREFIXO.some((x) => p.startsWith(x))) return next();
   if (chaveApiValida(req)) return next();
 
   const ehApi = p.startsWith('/api/');
-  if (!senhaDoApp()) {
-    return ehApi ? res.status(503).json({ error: MSG_SEM_SENHA }) : paginaSemSenha(res);
-  }
-
   const s = sessaoValida(req);
   if (s.ok) {
     // Sessão deslizante: quem usa o app não é deslogado no meio do mês.
@@ -155,14 +138,13 @@ function muro(req, res, next) {
 /** Registra /login, /api/login, /api/logout e o muro. Chamar logo após o express.json(). */
 function instalar(app) {
   app.get('/login', (req, res) => {
-    if (!senhaDoApp()) return paginaSemSenha(res);
-    if (sessaoValida(req).ok) return res.redirect(302, '/');
+    if (!senhaDoApp() || sessaoValida(req).ok) return res.redirect(302, '/');
     res.set('Cache-Control', 'no-store');
     res.sendFile(path.join(__dirname, '../public/login.html'));
   });
 
   app.post('/api/login', (req, res) => {
-    if (!senhaDoApp()) return res.status(503).json({ error: MSG_SEM_SENHA });
+    if (!senhaDoApp()) return res.json({ ok: true });   // sem senha não há o que conferir
     const t = estadoDoIp(req.ip || 'sem-ip');
     if (t.erros >= MAX_ERROS) {
       const min = Math.max(1, Math.ceil((t.ate - Date.now()) / 60000));
@@ -186,7 +168,7 @@ function instalar(app) {
 
   app.use(muro);
 
-  if (!senhaDoApp()) console.warn(`[Login] ⚠️ ${MSG_SEM_SENHA}`);
+  if (!senhaDoApp()) console.warn('[Login] ⚠️ APP_SENHA não definida: o app está ABERTO para quem tiver o link.');
 }
 
 module.exports = { instalar, muro, sessaoValida, chaveApiValida };

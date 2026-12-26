@@ -12,20 +12,20 @@ Avaliação imobiliária para o mercado de Goiás: preço de mercado, parecer po
 
 ## Acesso
 
-A interface e as rotas `/api` exigem login.
+Com `APP_SENHA` definida, a interface e as rotas `/api` exigem login.
 
 | Quem | Como entra |
 |---|---|
 | Pessoa, pelo app ou navegador | Senha definida em `APP_SENHA`. A sessão dura 30 dias e se renova com o uso. |
 | Outro sistema (Bens Gestão, Apê, scripts) | Cabeçalho `X-API-Key` com o valor de `API_KEY`, em qualquer rota `/api`. |
 
-Sem `APP_SENHA` o app fica **bloqueado**, não aberto. Ficam fora do login apenas `/health`, os webhooks (`/webhook`, `/telegram`) e os arquivos de instalação do app (manifesto e ícones).
+Sem `APP_SENHA` o app abre **sem login** para quem tiver o link. O login passa a valer assim que a variável é criada. Ficam fora dele apenas `/health`, os webhooks (`/webhook`, `/telegram`) e os arquivos de instalação do app (manifesto e ícones).
 
 ## Instalar no iPhone
 
 1. Abra o endereço do app no **Safari**.
 2. Toque em **Compartilhar** → **Adicionar à Tela de Início**.
-3. Abra pelo ícone e entre com a senha (o app instalado guarda a própria sessão).
+3. Abra pelo ícone e entre com a senha, se houver (o app instalado guarda a própria sessão).
 
 No Android (Chrome): menu **⋮** → **Instalar app**.
 
