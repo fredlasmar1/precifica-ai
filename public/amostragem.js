@@ -52,7 +52,7 @@
     const d = document.createElement('div');
     d.className = 'row am-frente';
     d.innerHTML = `<div class="field"><label>Rua</label><input data-f="rua" autocomplete="off" placeholder="Nome da rua" value="${h(f.rua || '')}" /></div>
-      <div class="field"><label>Frente (m) <span class="opt">se souber</span></label><input data-f="medida" inputmode="decimal" autocomplete="off" value="${dec(f.medida)}" /></div>`;
+      <div class="field"><label>Frente (m)</label><input data-f="medida" inputmode="decimal" placeholder="Se souber" autocomplete="off" value="${dec(f.medida)}" /></div>`;
     return d;
   }
   function linhaParte(p = {}) {

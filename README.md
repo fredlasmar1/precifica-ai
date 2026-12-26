@@ -41,17 +41,28 @@ No Android (Chrome): menu **⋮** → **Instalar app**.
 | OpenStreetMap | Inteligência | nada |
 | Google | Inteligência, opcional | `GOOGLE_PLACES_API_KEY` e `GOOGLE_ATIVO=1` |
 
-## Amostragem (área grande)
+## Amostragem
 
-`src/data/amostragem.js` ajusta cada amostra ao imóvel, um passo por vez: pedido ou fechado, construção, tamanho e rua. O tamanho usa a fórmula de Abunahman no lugar do antigo corte fixo de 35%. O local compara rua com rua pela planta de 2023 (`pgvRuasCentro.js`, só o Centro de Anápolis) e, sem rua, a mediana do bairro. Com construções, saem três contas lado a lado: custo, aluguel e imóveis já construídos à venda.
+Dá valor por aproximação a loja, prédio, galpão ou terreno. Bastam o bairro, a rua, o tipo e a área; aluguel pago, área medida e terreno são opcionais e só deixam a conta mais firme. É estudo de mercado, não laudo.
 
-O resultado vira PDF em duas versões (`src/data/amostragemPdf.js`): a do cliente e a técnica, com critérios, ajustes e ofertas excluídas. A conta é refeita no servidor. A assinatura digitalizada só entra se for marcada naquele PDF. Telefone, endereço e CRECI ficam em `src/data/marca.js`.
+**Imóvel construído** (`src/data/construido.js`): média de duas contas.
 
-Cada busca fica guardada no banco (`amostragem_buscas`) com todos os anúncios e links, inclusive os que ficaram fora da conta. Aparece em **Buscas guardadas**, na própria tela, para conferir depois de onde veio um preço.
+1. **Prontos:** valor do meio das ofertas de imóveis prontos, por m² de loja. Andar de cima e galpão contam metade, cobertura um quarto.
+2. **Aluguel:** aluguel pago ou estimado por anúncios, menos negociação e tempo vago, a 9% ao ano.
 
-Sem amostra suficiente não sai preço: menos de 3 não dá nada, menos de 5 dá só a faixa. O que é julgamento (desconto do pedido, valor sem rua, frentes, quanto resta da construção, vacância, renda) aparece na tela e pode ser trocado; os padrões estão em `PADRAO`. É estudo de mercado, não laudo.
+Terreno mais construção usada serve só para conferir. Se o terreno vazio valer mais que o conjunto, o valor é o do terreno. Terreno que sobra além do necessário soma à parte.
 
-Testes: `npm test`. Um caso de referência com sete ofertas do Centro está entre eles. `node test/tela/gerar.js > /tmp/tela.html` gera uma página que mostra as telas em tamanho de iPhone, com dados de exemplo.
+**Terreno**, ou imóvel com construção menor que 20% dele (`src/data/amostragem.js`): média das ofertas do bairro com o valor do meio das áreas de porte parecido na cidade. O local compara rua com rua pela planta de 2023 (`pgvRuasCentro.js`, só o Centro de Anápolis) e, sem rua, a mediana do bairro.
+
+Com menos de 3 ofertas, ou com as duas contas mais de 50% distantes, sai só a faixa ou nada. Os pesos ficam em `PADRAO` e podem ser trocados na tela, em Mais detalhes.
+
+**Busca** (`src/data/buscaAmostras.js`): até três grupos, prontos à venda, aluguéis e terrenos, só os que a conta usa. Cada grupo faz duas pesquisas na Perplexity e uma leitura no Claude; com menos de 5 ofertas no bairro, repete nos vizinhos e na cidade. O custo de cada busca aparece na tela e fica guardado.
+
+**Buscas guardadas** (`amostragem_buscas`): todos os anúncios e links, inclusive os que ficaram fora da conta, para conferir depois de onde veio um preço.
+
+**PDF** (`src/data/amostragemPdf.js`): versão do cliente e versão técnica, com critérios, ajustes e ofertas excluídas. A conta é refeita no servidor. A assinatura digitalizada só entra se for marcada naquele PDF. Telefone, endereço e CRECI ficam em `src/data/marca.js`.
+
+Testes: `npm test`. `node test/tela/gerar.js > /tmp/tela.html` gera uma página com as telas em tamanho de iPhone, com dados de exemplo.
 
 ## Análises longas
 

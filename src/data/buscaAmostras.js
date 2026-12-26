@@ -94,7 +94,9 @@ function lerJSON(texto) {
   const t = require('./perplexity').limparJSON(texto);
   const i = t.indexOf('{'), f = t.lastIndexOf('}');
   if (i < 0 || f <= i) throw new Error('a pesquisa voltou sem lista de anúncios');
-  try { return JSON.parse(t.slice(i, f + 1)); } catch { throw new Error('a pesquisa voltou com a lista quebrada'); }
+  try { return JSON.parse(t.slice(i, f + 1)); } catch { /* cortada no meio: aproveita os anúncios completos */ }
+  const fim = t.lastIndexOf('},');
+  try { return JSON.parse(`${t.slice(i, fim + 1)}]}`); } catch { throw new Error('a pesquisa voltou com a lista quebrada'); }
 }
 
 const semBarra = (u) => String(u || '').split(/[?#]/)[0].replace(/\/+$/, '');
