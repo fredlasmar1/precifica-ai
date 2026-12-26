@@ -607,6 +607,12 @@
     .am-fontes { margin-top: 12px; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
     .am .am-mais { margin-top: 16px; }
     .am-frente { margin-bottom: 0; }
+    .am-buscas { margin-top: 20px; }
+    .am-buscas[hidden] { display: none; }
+    .am-busca { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+    .am-busca:last-child { border-bottom: 0; }
+    .am-busca b { display: block; font-size: 14.5px; }
+    .am-busca small { font-size: 12.5px; color: var(--muted); }
     .am-mais-frente { margin: -2px 0 16px; padding: 6px 0; display: block; text-align: left; }
     .am-mais-frente[hidden], #am-frentes[hidden], #am-pred[hidden] { display: none; }
     .am-corrige { margin-top: 10px; }
@@ -1397,6 +1403,10 @@
           <button class="btn-primary" id="btn-am" type="submit">Buscar amostras</button>
           <button class="btn btn-sec am-mao" type="button" onclick="AMOSTRAGEM.aMao()">Incluir amostras à mão</button>
         </form>
+        <details class="mais-det am-buscas" id="am-buscas" hidden>
+          <summary><span class="md-t">Buscas guardadas</span><span class="md-s">os anúncios achados, com os links</span></summary>
+          <div class="mais-det-in" id="am-buscas-lista"></div>
+        </details>
       </div>
 
       <!-- BTS — Build to Suit -->

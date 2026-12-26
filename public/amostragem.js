@@ -117,7 +117,7 @@
         return v ? { ...a, ignorar: v.ignorar, confirmada: v.confirmada, endereco: v.endereco || a.endereco, valorConstrucao: v.valorConstrucao || a.valorConstrucao } : a;
       });
       E.amostras = minhas.concat(novas);
-      E.fontes = d.fontes || [];
+      E.fontes = d.fontes || []; E.guardada = d.guardada === true;
       if (d.desconto && im.descontoOferta === '') { im.descontoOferta = d.desconto.pct; im.descontoMotivo = d.desconto.motivo; preencherForm(im); }
       await recalcular();
     } catch (err) {
@@ -299,7 +299,7 @@
       <div class="px-sec"><h3>Na conta <span class="n">${r.usadas.length}</span></h3>${r.usadas.map((a) => cartao(a, true)).join('') || '<div class="ini-vazio">Nenhuma amostra serviu ainda.</div>'}</div>
       ${r.fora.length ? `<div class="px-sec"><h3>Ficaram de fora <span class="n">${r.fora.length}</span></h3>${r.fora.map((a) => cartao(a, false)).join('')}</div>` : ''}
       ${criterios(r)}
-      ${ok.length ? `<p class="px-note">Busca: ${ok.map((f) => `${h(f.nome).toLowerCase()} (${f.n}${f.nota ? `, ${h(f.nota)}` : ''})`).join(', ')}.</p>` : ''}
+      ${ok.length ? `<p class="px-note">Busca: ${ok.map((f) => `${h(f.nome).toLowerCase()} (${f.n}${f.nota ? `, ${h(f.nota)}` : ''})`).join(', ')}.${E.guardada ? ' Os anúncios ficaram guardados com os links, em Buscas guardadas.' : ''}</p>` : ''}
       <p class="px-note">${h(r.metodo)}</p>
       ${E.amostras.length ? '<button type="button" class="btn btn-sec am-salvar" id="am-salvar" onclick="AMOSTRAGEM.salvar()">Guardar no Histórico</button>' : ''}</div>`;
     for (const [id, v] of Object.entries(digitado)) if ($(id)) $(id).value = v;
@@ -351,6 +351,33 @@
     recalcular().then(() => { if (ehCompacto()) window.scrollTo(0, 0); });
   }
 
+  /** As buscas ficam no servidor: a equipe inteira confere os mesmos anúncios. */
+  async function listarBuscas() {
+    const box = $('am-buscas'), l = $('am-buscas-lista');
+    try {
+      const d = await (await fetch('/api/amostragem/buscas')).json();
+      if (!Array.isArray(d) || !d.length) { box.hidden = true; return; }
+      box.hidden = false;
+      l.innerHTML = d.map((b) => `<button type="button" class="am-busca" data-busca="${Number(b.id)}"><span><b>${n0(b.area)} m², ${h(b.bairro)}</b><small>${h(new Date(b.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))}</small></span><small>${n0(b.anuncios)} ${Number(b.anuncios) === 1 ? 'anúncio' : 'anúncios'}</small></button>`).join('');
+    } catch { box.hidden = true; }
+  }
+  async function abrirBusca(id) {
+    if (busy) return;
+    busy = true;
+    showSpinner('Abrindo a busca guardada…');
+    try {
+      const d = await (await fetch('/api/amostragem/buscas/' + id)).json();
+      if (d.error) throw new Error(d.error);
+      await window.AMOSTRAGEM.abrir({ imovel: d.imovel, amostras: d.amostras });
+      E.fontes = d.fontes || []; guardar(); if (E.r) desenhar();
+    } catch (err) { showError(err.message || 'Erro de conexão. Tente de novo.'); }
+    finally { busy = false; }
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-busca]');
+    if (b) abrirBusca(b.dataset.busca);
+  });
+
   async function salvar() {
     const b = $('am-salvar');
     b.disabled = true;
@@ -366,7 +393,7 @@
     fechar() { formAberto = false; desenhar(); },
     /** Reabre uma conta do Histórico, com as mesmas amostras. */
     abrir(dados) {
-      E = { imovel: dados.imovel, amostras: dados.amostras || [], fontes: [], r: null };
+      E = { imovel: dados.imovel, amostras: dados.amostras || [], fontes: [], guardada: false, r: null };
       abertas = new Set(); formAberto = false;
       preencherForm(E.imovel);
       return recalcular();
@@ -385,6 +412,7 @@
     aoEntrar() {
       if (!$('am-frentes').children.length) porFrentes();
       tipoTela();
+      listarBuscas();
       const g = lerGuarda(), b = $('am-continuar');
       b.hidden = !g;
       if (g) b.textContent = `Continuar: ${n0(g.imovel.area)} m², ${g.imovel.bairro}`;
