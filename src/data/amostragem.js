@@ -107,7 +107,7 @@ function limparAmostra(a, i, imovel) {
     condominio: a.condominio === true,
     temConstrucao: a.temConstrucao === true || num(a.valorConstrucao) > 0,
     valorConstrucao: num(a.valorConstrucao),
-    semProva: a.semProva === true,
+    semProva: a.semProva === true, paginaLida: a.paginaLida === true, paginaLista: a.paginaLista === true,
     confirmada: a.confirmada === true,
     ignorar: a.ignorar === true,
   };
@@ -125,8 +125,8 @@ function motivoFora(a, imovel, vistos, hoje) {
   if ((a.condominio || /(\b(em|no) condom[ií]nio|condom[ií]nio (fechado|residencial|horizontal|mans[õo]es)|mans[õo]es do lago)/i.test(a.titulo))
     && !/condom/i.test(imovel.bairro) && !a.confirmada) return 'Fica em condomínio fechado: é outro mercado.';
   if (/leil[ãa]o|[áa]gio|venda direta online/i.test(a.titulo) && !a.confirmada) return 'É leilão ou ágio: o preço não é o de uma venda comum.';
-  if (a.semProva && !a.confirmada) return 'Achada na pesquisa sem link para conferir. Confirme se ela existe para usar.';
-  const chaves = [a.url && `u|${a.url}`, `v|${Math.round(a.area)}|${Math.round(a.preco)}`].filter(Boolean);
+  if (a.semProva && !a.confirmada) return a.paginaLida ? 'O preço ou a área não aparece escrito na página. Confira no link para usar.' : 'Achada na pesquisa sem link para conferir. Confirme se ela existe para usar.';
+  const chaves = [a.url && !a.paginaLista && `u|${a.url}`, `v|${Math.round(a.area)}|${Math.round(a.preco)}`].filter(Boolean);
   if (chaves.some((k) => vistos.has(k))) return 'Repetida: mesmo anúncio, ou mesma área e mesmo preço de outra amostra.';
   chaves.forEach((k) => vistos.add(k));
   const m = mesesDesde(a.data, hoje);

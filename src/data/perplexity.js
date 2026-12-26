@@ -102,6 +102,28 @@ async function pesquisar({
   return { texto, fontes, resultados, custoUSD };
 }
 
+/**
+ * Busca pura: devolve o TEXTO das páginas, sem resumo de modelo. Serve quando o
+ * dado precisa ser lido e conferido, como área e preço de anúncio. Até cinco
+ * perguntas contam como uma chamada (US$ 0,005, tabela de out/2026).
+ */
+const CUSTO_BUSCA_USD = 0.005;
+async function buscarPaginas({ perguntas, portais = false, porPagina = 2500, total = 50000, tag = 'Perplexity', timeout = 45000 }) {
+  const apiKey = process.env.PERPLEXITY_API_KEY;
+  if (!apiKey) throw new Error('PERPLEXITY_API_KEY não configurada');
+  const { data } = await axios.post('https://api.perplexity.ai/search', {
+    query: perguntas.slice(0, 5), max_results: 20, country: 'BR', max_tokens: total, max_tokens_per_page: porPagina,
+    ...(portais ? { search_domain_filter: PORTAIS_IMOVEIS } : {}),
+  }, { timeout, headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' } });
+  // Com várias perguntas a resposta pode vir numa lista só ou numa lista por pergunta.
+  const paginas = (Array.isArray(data?.results) ? data.results : []).flat()
+    .flatMap((r) => (Array.isArray(r?.results) ? r.results : [r])).filter((r) => r && r.url)
+    .map((r) => ({ url: r.url, titulo: r.title || '', texto: r.snippet || '', data: r.last_updated || r.date || null }));
+  gastoSessaoUSD += CUSTO_BUSCA_USD;
+  console.log(`[${tag}] busca${portais ? ' (portais)' : ''} · ${paginas.length} páginas · US$ ${CUSTO_BUSCA_USD} · acumulado US$ ${gastoSessaoUSD.toFixed(3)}`);
+  return paginas;
+}
+
 /** Tira o code block que a Perplexity insiste em pôr em volta do JSON. */
 function limparJSON(texto) {
   return String(texto || '').replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
@@ -113,4 +135,4 @@ function maisRecente(resultados) {
   return datas.length ? datas[datas.length - 1] : null;
 }
 
-module.exports = { pesquisar, limparJSON, maisRecente, PORTAIS_IMOVEIS, gasto: () => gastoSessaoUSD };
+module.exports = { pesquisar, buscarPaginas, limparJSON, maisRecente, PORTAIS_IMOVEIS, gasto: () => gastoSessaoUSD };
