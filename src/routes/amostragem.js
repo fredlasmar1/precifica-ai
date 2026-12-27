@@ -1,7 +1,20 @@
 const express = require('express');
-const { calcular, lerImovel } = require('../data/amostragem');
+const { calcular, lerImovel, TIPOS } = require('../data/amostragem');
 
 const router = express.Router();
+
+/** Lê a matrícula e devolve os campos do formulário de preço. Não calcula e não guarda nada. */
+router.post('/amostragem/matricula', async (req, res) => {
+  const { lerParaPreco, MAX_PAGINAS } = require('../data/matriculaPreco');
+  const paginas = ((req.body || {}).paginas || []);
+  if (!Array.isArray(paginas) || !paginas.length || !paginas.every((p) => /^data:image\/(jpeg|png|webp);base64,/.test(p))) return res.status(400).json({ error: 'Envie a foto ou o PDF da matrícula.' });
+  if (paginas.length > MAX_PAGINAS) return res.status(400).json({ error: `São no máximo ${MAX_PAGINAS} páginas por vez.` });
+  try { res.json(await lerParaPreco(paginas)); }
+  catch (err) {
+    console.error('[Matrícula] leitura para o preço:', err.message);
+    res.status(500).json({ error: 'Não consegui ler a matrícula. Tente uma foto mais nítida, ou digite os dados.' });
+  }
+});
 
 /** Procura amostras nas fontes. Não calcula nada: quem usa confere a lista antes. */
 router.post('/amostragem/buscar', async (req, res) => {
@@ -41,8 +54,8 @@ router.post('/amostragem', async (req, res) => {
   if (b.salvar !== true) return res.json({ resultado });
   const im = resultado.imovel;
   const salvo = await require('../data/database').salvarLaudo({
-    kind: 'amostragem', titulo: `${resultado.partida === 'construido' ? 'Imóvel construído' : 'Terreno'}, ${Math.round(resultado.partida === 'construido' ? resultado.construido.bruta : im.area).toLocaleString('pt-BR')} m²`,
-    tipo: resultado.partida === 'construido' ? 'comercial' : 'terreno', finalidade: 'venda',
+    kind: 'amostragem', titulo: `${im.residencial ? TIPOS[im.residencial].nome : resultado.partida === 'construido' ? 'Imóvel construído' : 'Terreno'}, ${Math.round(resultado.partida === 'construido' ? resultado.construido.bruta : im.area).toLocaleString('pt-BR')} m²`,
+    tipo: im.residencial || (resultado.partida === 'construido' ? 'comercial' : 'terreno'), finalidade: 'venda',
     cidade: im.cidade, bairro: im.bairro, endereco: im.endereco || null,
     valor: (resultado.valor && resultado.valor.sugerido) || 0,
     dados: { imovel: b.imovel, amostras: b.amostras }, resultado,

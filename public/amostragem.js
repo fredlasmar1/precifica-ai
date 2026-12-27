@@ -1,4 +1,4 @@
-// ── Amostragem: imóvel comercial ou terreno, com cada anúncio à vista ─────
+// ── Preço do imóvel: digitado ou lido da matrícula, com cada anúncio à vista ─────
 // A tela guarda o imóvel e a lista de amostras; o servidor só busca e calcula.
 // Cada mudança (tirar, confirmar, incluir) recalcula na hora. O trabalho fica
 // salvo neste aparelho até começar outro, para não se perder se o app fechar.
@@ -14,6 +14,11 @@
   let E = { imovel: null, amostras: [], fontes: [], r: null };
   let pedido = 0, abertas = new Set(), gruposAbertos = new Set(), formAberto = false;
   let pdf = { estudo: '', cliente: '', arquivo: null };
+  // Páginas da matrícula e o que falta confirmar nela. Só na memória: nada disso é guardado.
+  let doc = { paginas: [], construcao: null };
+  const MAX_PAGINAS = 12, MAX_ENVIO = 22e6;
+  const MORAR = { casa: ['casa', 'casas'], apartamento: ['apartamento', 'apartamentos'] };
+  const conjunto = (tipo) => (tipo === 'galpao' ? 'comercial' : tipo);
 
   // Aceita "4.900,50", "4900.5" e "4900".
   function numero(t) {
@@ -38,13 +43,17 @@
   const USOS = [['loja', 'Loja ou térreo'], ['andar', 'Andar de cima'], ['galpao', 'Galpão ou ginásio'], ['cobertura', 'Cobertura de carros']];
 
   function tipoTela(trocou) {
-    const t = $('am-tipo').value, terreno = t === 'terreno';
-    $('am-pred').hidden = terreno;
+    const t = $('am-tipo').value, terreno = t === 'terreno', modo = terreno ? 'terreno' : MORAR[t] ? 'morar' : 'construido';
+    $('am-pred').hidden = modo !== 'construido';
     $('am-area-opt').hidden = terreno;
-    document.querySelectorAll('#am-det [data-am=construido]').forEach((d) => { d.hidden = terreno; });
+    $('am-area-campo').hidden = t === 'apartamento';
+    $('am-mais-frente').hidden = modo === 'morar';
+    $('am-res-rotulo').textContent = t === 'apartamento' ? 'Área privativa (m²)' : 'Área construída (m²)';
+    document.querySelectorAll('#pane-amostragem [data-am]').forEach((d) => { d.hidden = !d.dataset.am.split(' ').includes(modo); });
+    if (trocou === true && doc.construcao === 'pergunta') { doc.construcao = 'ok'; desenharConferir(); }
     // A primeira parte acompanha o tipo enquanto for a única.
     const us = $('am-partes').querySelectorAll('[data-p=uso]');
-    if (trocou === true && !terreno && us.length === 1) us[0].value = t === 'galpao' ? 'galpao' : 'loja';
+    if (trocou === true && modo === 'construido' && us.length === 1) us[0].value = t === 'galpao' ? 'galpao' : 'loja';
   }
 
   const dec = (v) => (v ? h(String(v).replace('.', ',')) : '');
@@ -81,9 +90,15 @@
     }
     im.cidade = im.cidade || 'Anápolis';
     im.tipo = $('am-tipo').value;
-    im.partes = im.tipo === 'terreno' ? [] : lerPartes();
+    const morar = MORAR[im.tipo], unica = numero($('am-res-area').value);
+    im.partes = im.tipo === 'terreno' ? [] : morar ? (unica ? [{ nome: '', uso: im.tipo, area: unica }] : []) : lerPartes();
+    if (morar) im.acabamento = $('am-acabamento').value;
+    if (im.tipo === 'apartamento') im.area = 0;
+    // O papel fala em construção, e a conta vai ser só do lote: isso aparece no resultado.
+    const e = E.imovel;
+    if (im.tipo === 'terreno' && (doc.construcao === 'falta' || (e && e.construcaoSemArea && e.bairro === im.bairro && e.area === im.area))) im.construcaoSemArea = true;
     im.areaMedida = $('am-medida').value === 'sim';
-    if (im.tipo === 'terreno') im.aluguel = 0;
+    if (im.tipo === 'terreno' || morar) im.aluguel = 0;
     im.frentes = lerFrentes();
     im.endereco = im.frentes.map((f) => f.rua).join(' × ');
     return im;
@@ -105,7 +120,10 @@
     $('am-tipo').value = im.tipo || (im.partes.length ? 'comercial' : 'terreno');
     $('am-medida').value = im.areaMedida ? 'sim' : '';
     porFrentes(im.frentes && im.frentes.length ? im.frentes : im.endereco ? [{ rua: im.endereco }] : []);
-    porPartes(im.partes);
+    const morar = MORAR[$('am-tipo').value], p = (im.partes || [])[0];
+    $('am-res-area').value = morar && p && p.area ? String(p.area).replace('.', ',') : '';
+    $('am-acabamento').value = im.acabamento || 'medio';
+    porPartes(morar ? [] : im.partes);
     tipoTela();
   }
 
@@ -121,13 +139,15 @@
 
   function pronto() {
     const im = lerForm();
-    if (!im.bairro || !(im.tipo === 'terreno' ? im.area : im.partes.length)) { showError(im.tipo === 'terreno' ? 'Preencha o *bairro* e a *área do terreno*.' : 'Preencha o *bairro* e a *área construída*. Pode ser aproximada.'); return null; }
+    if (!im.bairro || !(im.tipo === 'terreno' ? im.area : im.partes.length)) { showError(im.tipo === 'terreno' ? 'Preencha o *bairro* e a *área do terreno*.' : `Preencha o *bairro* e a *área ${im.tipo === 'apartamento' ? 'privativa' : 'construída'}*. Pode ser aproximada.`); return null; }
+    if (doc.construcao === 'pergunta') { showError('A matrícula só descreve o lote. Diga antes se há *construção* nele.'); return null; }
     // Outro imóvel começa do zero: amostra de um bairro não serve para o outro.
-    const outro = E.imovel && (E.imovel.bairro !== im.bairro || E.imovel.cidade !== im.cidade || (E.imovel.tipo === 'terreno') !== (im.tipo === 'terreno'));
+    const outro = E.imovel && (E.imovel.bairro !== im.bairro || E.imovel.cidade !== im.cidade || conjunto(E.imovel.tipo) !== conjunto(im.tipo));
     if (outro) { E.amostras = []; E.fontes = []; abertas = new Set(); }
     if (!outro && E.imovel && E.imovel.descontoMotivo && im.descontoOferta === E.imovel.descontoOferta) im.descontoMotivo = E.imovel.descontoMotivo;
     if (!outro && E.imovel && E.imovel.area === im.area && E.imovel.endereco === im.endereco) im.descricao = E.imovel.descricao;
     E.imovel = im;
+    if (doc.construcao) { doc.construcao = null; desenharConferir(); }   // já está no imóvel; o próximo começa limpo
     return im;
   }
 
@@ -140,7 +160,7 @@
     const im = pronto();
     if (!im) return;
     busy = true; $('btn-am').disabled = true;
-    showSpinner(im.tipo === 'terreno' ? 'Procurando terrenos à venda…' : 'Procurando imóveis à venda e para alugar…');
+    showSpinner(im.tipo === 'terreno' ? 'Procurando terrenos à venda…' : MORAR[im.tipo] ? `Procurando ${MORAR[im.tipo][1]} à venda…` : 'Procurando imóveis à venda e para alugar…');
     try {
       const d = await chamar('/api/amostragem/buscar', { imovel: im });
       const minhas = E.amostras.filter((a) => a.origem === 'manual');
@@ -190,12 +210,12 @@
     const im = r.imovel, v = r.valor, k = r.construido;
     if (!v) {
       return `<div class="am-sem"><b>Ainda não dá para dar um preço</b>${k && k.custo ? `<span>Como referência, o terreno mais o que resta das construções custa ${total(k.custo.valor)}. Isso não é avaliação.</span>`
-        : r.observado ? `<span>As amostras que servem pedem de ${rs(r.observado.minimo)} a ${rs(r.observado.maximo)} por m², antes dos ajustes. Isso não é avaliação.</span>` : ''}</div>`;
+        : r.observado && !(k && k.residencial) ? `<span>As amostras que servem pedem de ${rs(r.observado.minimo)} a ${rs(r.observado.maximo)} por m², antes dos ajustes. Isso não é avaliação.</span>` : ''}</div>`;
     }
     const area = k ? k.bruta : im.area, por = v.sugerido ? rs(v.sugerido / area) : `${rs(v.minimo / area)} a ${rs(v.maximo / area)}`;
-    return `<div class="px-hero"><div class="lbl">${v.sugerido ? 'Preço de referência pela amostra' : 'Faixa de preço pela amostra'}, ${k || r.obra ? 'terreno e construções' : 'só o terreno'}</div>
+    return `<div class="px-hero"><div class="lbl">${v.sugerido ? 'Preço de referência pela amostra' : 'Faixa de preço pela amostra'}, ${k && k.residencial ? (k.residencial === 'casa' ? 'casa com o terreno' : 'apartamento') : k || r.obra ? 'terreno e construções' : 'só o terreno'}</div>
       <div class="val${v.sugerido ? '' : ' am-faixa'}">${v.sugerido ? total(v.sugerido) : `${total(v.minimo)} a ${total(v.maximo)}`}</div>
-      <div class="rng">${por} por m² ${k ? 'construído' : 'de terreno'}</div>
+      <div class="rng">${por} por m² ${k ? (k.residencial === 'apartamento' ? 'privativo' : 'construído') : 'de terreno'}</div>
       ${v.sugerido ? `<div class="am-tres"><div><small>Mínimo</small><b>${total(v.minimo)}</b></div><div><small>Máximo</small><b>${total(v.maximo)}</b></div></div>` : ''}</div>`;
   }
 
@@ -221,7 +241,10 @@
       if (im.pgv.porRua && sem.length) l.push(`Fora da média, por não estar na lista: ${sem.map((x) => h(x.rua)).join(', ')}.`);
     }
     l.push(`Preço pedido: ${sinal(-Math.round(im.descontoOferta * 1000) / 10)} até fechar.`);
-    if (k) {
+    if (k && k.residencial) {
+      l.push(`Acabamento ${{ simples: 'simples ou antigo', medio: 'médio', alto: 'novo ou de alto padrão' }[k.acabamento]}: escolhe o lugar na fila, da oferta mais barata à mais cara por m².`);
+      if (!im.areaMedida) l.push(`Área aproximada, com folga de ${n0(im.folga)}% para mais e para menos.`);
+    } else if (k) {
       if (k.partes.some((p) => p.uso !== 'loja')) l.push(`Perto da loja térrea, o m² vale: andar de cima ${pc(im.pesos.andar)}, galpão ${pc(im.pesos.galpao)}, cobertura ${pc(im.pesos.cobertura)}.`);
       if (!im.areaMedida) l.push(`Área aproximada, com folga de ${n0(im.folga)}% para mais e para menos.`);
       const u = k.aluguel && k.aluguel.usos;
@@ -237,18 +260,18 @@
     const k = r.construido, g = [], de = (id) => r.comparacoes.find((c) => c.id === id);
     const grupo = (id, nome, amostras, resumo) => { if (amostras.length) g.push(`<details class="am-grupo" data-g="${id}"${gruposAbertos.has(id) ? ' open' : ''}><summary><b>${nome}</b><span>${resumo}</span></summary>${amostras.map((a) => cartao(a, id !== 'fora')).join('')}</details>`); };
     if (k) {
-      grupo('prontos', 'Imóveis à venda', k.amostras, `${k.n}${k.prontos ? `, meio ${rs(k.prontos.m2)}/m²` : ''}`);
+      grupo('prontos', k.residencial ? `${MORAR[k.residencial][1].replace(/^./, (x) => x.toUpperCase())} à venda` : 'Imóveis à venda', k.amostras, `${k.n}${k.prontos ? `, ${k.residencial ? 'usei' : 'meio'} ${rs(k.prontos.m2)}/m²` : ''}`);
       const al = r.usadas.filter((a) => a.negocio === 'aluguel');
       grupo('aluguel', 'Aluguéis', al, `${al.length}${k.aluguel && k.aluguel.usos.loja ? `, meio ${m2De(k.aluguel.usos.loja.m2)}/m²` : ''}`);
     }
-    if (!k || r.terreno) for (const id of ['bairro', 'porte']) { const c = de(id); if (c) grupo(id, id === 'porte' ? 'Terrenos de porte parecido' : k ? 'Terrenos, para conferir' : 'Terrenos do bairro', c.amostras, `${c.n}, ${id === 'porte' ? 'meio' : 'média'} ${rs(c.m2)}/m²${c.entra ? '' : ', não entrou'}`); }
+    if (!k || (r.terreno && !k.residencial)) for (const id of ['bairro', 'porte']) { const c = de(id); if (c) grupo(id, id === 'porte' ? 'Terrenos de porte parecido' : k ? 'Terrenos, para conferir' : 'Terrenos do bairro', c.amostras, `${c.n}, ${id === 'porte' ? 'meio' : 'média'} ${rs(c.m2)}/m²${c.entra ? '' : ', não entrou'}`); }
     grupo('fora', 'Ficaram de fora', r.fora, String(r.fora.length));
     return g.length ? `<div class="px-sec"><h3>Anúncios</h3>${g.join('')}</div>` : '';
   }
 
   const quando = (d) => { const p = String(d || '').split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : 'sem data'; };
 
-  const NOME_USO = { loja: 'Loja ou casa comercial', predio: 'Prédio', sala: 'Sala', andar: 'Andar ou sala grande', galpao: 'Galpão', cobertura: 'Estacionamento', terreno: 'Terreno' };
+  const NOME_USO = { casa: 'Casa', apartamento: 'Apartamento', loja: 'Loja ou casa comercial', predio: 'Prédio', sala: 'Sala', andar: 'Andar ou sala grande', galpao: 'Galpão', cobertura: 'Estacionamento', terreno: 'Terreno' };
   function cartao(a, dentro) {
     const onde = [a.endereco, a.bairro].filter(Boolean).join(', ') || 'Local não informado';
     const aluga = a.negocio === 'aluguel', pronto = !aluga && ((a.uso && a.uso !== 'terreno') || (!a.uso && a.construida)), area = a.construida || a.area;
@@ -275,12 +298,13 @@
   }
 
   // [valor, rótulo, negócio, uso]
-  const TIPOS_AMOSTRA = [['v-loja', 'Loja ou casa comercial à venda', 'venda', 'loja'], ['v-predio', 'Prédio à venda', 'venda', 'predio'], ['v-galpao', 'Galpão à venda', 'venda', 'galpao'],
+  const TIPOS_AMOSTRA = [['v-casa', 'Casa à venda', 'venda', 'casa'], ['v-apartamento', 'Apartamento à venda', 'venda', 'apartamento'], ['v-loja', 'Loja ou casa comercial à venda', 'venda', 'loja'], ['v-predio', 'Prédio à venda', 'venda', 'predio'], ['v-galpao', 'Galpão à venda', 'venda', 'galpao'],
     ['v-terreno', 'Terreno à venda', 'venda', 'terreno'], ['a-loja', 'Loja para alugar', 'aluguel', 'loja'], ['a-andar', 'Andar ou sala grande para alugar', 'aluguel', 'andar'], ['a-galpao', 'Galpão para alugar', 'aluguel', 'galpao']];
   function formNovo() {
-    const terreno = E.imovel.tipo === 'terreno', padrao = terreno ? 'v-terreno' : E.imovel.tipo === 'galpao' ? 'v-galpao' : 'v-loja';
+    const im = E.imovel.tipo, terreno = im === 'terreno', padrao = terreno ? 'v-terreno' : MORAR[im] ? `v-${im}` : im === 'galpao' ? 'v-galpao' : 'v-loja';
+    const serve = (uso) => (terreno ? uso === 'terreno' : MORAR[im] ? uso === im || (im === 'casa' && uso === 'terreno') : !MORAR[uso]);
     return `<form id="am-novo" class="am-novo" onsubmit="AMOSTRAGEM.incluir(event)"><h3>Nova amostra</h3>
-      <div class="field"><label>O que é</label><select id="an-tipo">${TIPOS_AMOSTRA.filter((t) => !terreno || t[3] === 'terreno').map(([v, n]) => `<option value="${v}"${v === padrao ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+      <div class="field"><label>O que é</label><select id="an-tipo">${TIPOS_AMOSTRA.filter((t) => serve(t[3])).map(([v, n]) => `<option value="${v}"${v === padrao ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
       <div class="row"><div class="field"><label>Área (m²)</label><input id="an-area" inputmode="decimal" autocomplete="off" /></div>
         <div class="field"><label>Preço ou aluguel (R$)</label><input id="an-preco" inputmode="decimal" autocomplete="off" /></div></div>
       <div class="row"><div class="field"><label>O preço é</label><select id="an-natureza"><option value="pedido">Pedido</option><option value="fechado">Fechado</option></select></div>
@@ -346,11 +370,11 @@
     $('result-tag').textContent = nivel;
     const ok = E.fontes.filter((f) => f.ok), fora = ok.some((f) => f.n) ? [] : E.fontes.filter((f) => !f.ok);
     $('result-body').innerHTML = `<div class="px am">
-      <div class="am-onde"><b>${k ? `${n0(k.bruta)} m²` : `${n0(im.area)} m²`}</b> ${k ? `construídos${im.area ? ` em ${n0(im.area)} m² de terreno` : ''}` : 'de terreno'} · ${h([im.endereco, im.bairro, im.cidade].filter(Boolean).join(', '))}</div>
+      <div class="am-onde"><b>${k ? `${n0(k.bruta)} m²` : `${n0(im.area)} m²`}</b> ${k && k.residencial === 'apartamento' ? 'de apartamento' : k ? `${k.residencial ? 'de casa' : 'construídos'}${im.area ? ` em ${n0(im.area)} m² de terreno` : ''}` : 'de terreno'} · ${h([im.endereco, im.bairro, im.cidade].filter(Boolean).join(', '))}</div>
       ${destaque(r)}
       <div class="lx-verd ${cor} am-nivel">${nivel}</div>
       ${r.cliente && r.valor ? `<div class="am-cliente ${r.cliente.pode ? 'sim' : 'nao'}" role="status"><b>${r.cliente.pode ? 'Pode ir para o cliente' : 'Ainda não mande ao cliente'}</b>${h(r.cliente.motivo)}</div>` : ''}
-      <p class="am-base">${k ? `${k.n} ${k.n === 1 ? 'imóvel' : 'imóveis'} à venda e ${r.contagem.alugueis} ${r.contagem.alugueis === 1 ? 'aluguel' : 'aluguéis'} na conta.` : `${r.contagem.usadas} ${r.contagem.usadas === 1 ? 'terreno na conta' : 'terrenos na conta'}, ${r.contagem.parecidas} de porte parecido.`} É estimativa por aproximação, não laudo.</p>
+      <p class="am-base">${k && k.residencial ? `${k.n} ${MORAR[k.residencial][k.n === 1 ? 0 : 1]} à venda na conta, ${k.noBairro} no bairro.` : k ? `${k.n} ${k.n === 1 ? 'imóvel' : 'imóveis'} à venda e ${r.contagem.alugueis} ${r.contagem.alugueis === 1 ? 'aluguel' : 'aluguéis'} na conta.` : `${r.contagem.usadas} ${r.contagem.usadas === 1 ? 'terreno na conta' : 'terrenos na conta'}, ${r.contagem.parecidas} de porte parecido.`} É estimativa por aproximação, não laudo.</p>
       ${r.falta.length ? `<div class="px-aviso"><b>Para melhorar</b><ul class="px-list">${r.falta.map((f) => `<li>${h(f)}</li>`).join('')}</ul></div>` : ''}
       ${fora.length ? `<div class="am-fontes">${fora.map((f) => `${h(f.nome)}: ${h(f.motivo)}.`).join('<br>')}<br><button class="link" type="button" onclick="switchTab('fontes')">Ver fontes</button></div>` : ''}
       ${contas(r)}
@@ -453,14 +477,81 @@
     } catch (err) { b.disabled = false; avisar(h(err.message)); }
   }
 
+  // ── Matrícula: as páginas viram os mesmos campos que a pessoa digitaria ──
+  function desenharPaginas() {
+    const n = doc.paginas.length;
+    $('am-paginas').hidden = !n;
+    $('am-paginas').innerHTML = doc.paginas.map((p, i) => `<div class="am-pagina"><img src="${p}" alt="Página ${i + 1}" /><button type="button" aria-label="Tirar a página ${i + 1}" data-tirar="${i}">×</button></div>`).join('');
+    $('am-ler').hidden = !n;
+    $('am-enviar').textContent = n ? 'Mais uma página' : 'Enviar a matrícula';
+    if (n) $('am-doc-nota').textContent = `${n} ${n === 1 ? 'página pronta' : 'páginas prontas'}. Inclua todas, até as do verso.`;
+  }
+  function semDoc() {
+    doc = { paginas: [], construcao: null };
+    desenharPaginas(); desenharConferir();
+    $('am-doc-nota').textContent = 'Fotos ou PDF. O app preenche os campos abaixo. Ou digite direto.';
+  }
+  async function arquivos(campo) {
+    const lista = [...campo.files], nota = $('am-doc-nota');
+    campo.value = '';
+    if (!lista.length) return;
+    nota.textContent = 'Preparando as páginas…';
+    let sobrou = false;
+    try {
+      for (const f of lista) {
+        const cabem = MAX_PAGINAS - doc.paginas.length;
+        if (cabem < 1) { sobrou = true; break; }
+        if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) { const r = await mtPdfParaImagens(f, cabem, 0.82); doc.paginas.push(...r.imagens); sobrou = sobrou || r.total > r.imagens.length; }
+        else doc.paginas.push(await mtEncolher(f, 2200, 0.82));
+      }
+      desenharPaginas();
+      if (sobrou) nota.textContent = `Cabem ${MAX_PAGINAS} páginas. As outras ficaram de fora: prefira as que descrevem o imóvel e as averbações.`;
+    } catch (err) { desenharPaginas(); nota.textContent = err.message; }
+  }
+  async function ler() {
+    if (busy || !doc.paginas.length) return;
+    if (doc.paginas.reduce((s, p) => s + p.length, 0) > MAX_ENVIO) { $('am-doc-nota').textContent = 'As fotos juntas ficaram grandes demais. Tire algumas páginas e tente de novo.'; return; }
+    busy = true; $('am-ler').disabled = true; $('am-ler').textContent = 'Lendo…'; $('am-doc-nota').textContent = 'Lendo a matrícula. Leva até um minuto.';
+    try {
+      const d = await chamar('/api/amostragem/matricula', { paginas: doc.paginas });
+      doc = { paginas: [], construcao: d.construcao, conferir: d.conferir };
+      E = { imovel: null, amostras: [], fontes: [], r: null };
+      preencherForm(d.imovel); desenharPaginas(); desenharConferir();
+      $('am-doc-nota').textContent = 'Li a matrícula e preenchi os campos. As fotos não ficaram guardadas.';
+      $('am-conferir').scrollIntoView({ block: 'start' });
+    } catch (err) { $('am-doc-nota').textContent = err.message; }
+    finally { busy = false; $('am-ler').disabled = false; $('am-ler').textContent = 'Ler a matrícula'; }
+  }
+  function desenharConferir() {
+    const box = $('am-conferir'), pergunta = doc.construcao === 'pergunta', l = doc.conferir || [];
+    box.hidden = !pergunta && !l.length;
+    if (box.hidden) { box.innerHTML = ''; return; }
+    const botao = (v, n) => `<button type="button" class="btn btn-sec btn-sm" data-construcao="${v}">${n}</button>`;
+    box.innerHTML = `<b>${pergunta ? 'A matrícula só descreve o lote. Tem construção nele?' : 'Confira antes de calcular'}</b>
+      ${pergunta ? `<div class="am-acoes">${botao('terreno', 'É só o lote')}${botao('casa', 'Tem casa')}${botao('comercial', 'Tem loja ou prédio')}${botao('galpao', 'Tem galpão')}</div>` : ''}
+      ${l.length ? `<ul>${l.map((x) => `<li>${h(x.texto)}</li>`).join('')}</ul>` : ''}
+      ${doc.construcao === 'falta' && $('am-tipo').value !== 'apartamento' ? `<div class="am-acoes">${botao('terreno', 'Quero só o lote')}</div>` : ''}`;
+  }
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest && e.target.closest('#pane-amostragem [data-tirar], #pane-amostragem [data-construcao]');
+    if (!t) return;
+    if (t.dataset.tirar) { doc.paginas.splice(Number(t.dataset.tirar), 1); desenharPaginas(); if (!doc.paginas.length) semDoc(); return; }
+    $('am-tipo').value = t.dataset.construcao;
+    tipoTela(true);
+    // Disse que há construção: falta a área dela, que a matrícula não traz.
+    if (t.dataset.construcao !== 'terreno') { const c = MORAR[t.dataset.construcao] ? $('am-res-area') : $('am-partes').querySelector('[data-p=area]'); if (c) c.focus(); }
+  });
+
   window.AMOSTRAGEM = {
+    arquivos, ler, escolher() { $('am-arquivos').click(); },
+    comMatricula() { switchTab('amostragem'); $('am-arquivos').click(); },
     buscar, aMao, incluir, salvar, pdf: gerarPdf, enviarPdf,
     novo() { formAberto = true; desenhar(); $('am-novo').scrollIntoView({ block: 'start' }); $('an-area').focus(); },
     fechar() { formAberto = false; desenhar(); },
     /** Reabre uma conta do Histórico, com as mesmas amostras. */
     abrir(dados) {
       E = { ...atualizar({ imovel: dados.imovel, amostras: dados.amostras || [] }), fontes: [], guardada: false, gasto: null, r: null };
-      abertas = new Set(); formAberto = false;
+      abertas = new Set(); formAberto = false; semDoc();
       preencherForm(E.imovel);
       return recalcular();
     },
@@ -474,7 +565,7 @@
       tipoTela();
       if (endereco) porFrentes([{ rua: endereco }]);
     },
-    continuar() { const g = lerGuarda(); if (g) { E = { ...g, ...atualizar(g), r: null }; preencherForm(g.imovel); recalcular(); } },
+    continuar() { const g = lerGuarda(); if (g) { semDoc(); E = { ...g, ...atualizar(g), r: null }; preencherForm(g.imovel); recalcular(); } },
     tipoTela,
     maisFrente() { $('am-frentes').append(linhaFrente()); $('am-frentes').lastChild.querySelector('input').focus(); },
     maisParte() { $('am-partes').append(linhaParte({ uso: 'andar' })); $('am-partes').lastChild.querySelector('input').focus(); },

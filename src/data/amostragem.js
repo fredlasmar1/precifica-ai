@@ -33,6 +33,7 @@ const { valorDaRua } = require('./pgvRuasCentro');
 const { getBairrosVizinhos } = require('./bairros');
 const { soma, media, mediana, num, limitar, porcento, margem80, fatorArea, n0, milhoes, pct, arredondar, semAcento } = require('./estatistica');
 const { passosDe, valorarConstruido, custoNovo, areaDe, PESO, CUSTO, NOME } = require('./construido');
+const { TIPOS, POSICAO, valorarResidencial, passosResidencial, porQueNao } = require('./residencial');
 
 const MIN_AMOSTRAS = 3;
 const UM_SO = 0.10;                           // um anúncio que muda o preço do bairro mais que isso derruba a confiança
@@ -69,7 +70,7 @@ const PADRAO = {
 function normBairro(b) {
   const s = String(b || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^a-z0-9 ]/g, ' ').replace(/\b(bairro|setor|st)\b/g, '').replace(/ i e ii( e iii)?\s*$/, '').replace(/\s+/g, ' ').trim();
-  return s === 'central' ? 'centro' : s.replace(/\bjayara\b/, 'jaiara');
+  return s === 'central' ? 'centro' : s.replace(/\bjayara\b/, 'jaiara').replace(/^jaiara$/, 'vila jaiara');
 }
 // Nome do bairro como a planta da Prefeitura escreve. Sem isso, "Vila Jaiara" caía em Nova Jaiara e "DAIA" em Jandaia.
 const OFICIAL = [[/^centro$/, 'Centro'], [/^(vila )?jaiara\b/, 'Vila Jayara'], [/^(daia|distrito agroindustrial)\b/, 'D.A.I.A'],
@@ -86,7 +87,7 @@ function mesesDesde(data, hoje) {
 }
 
 /** Valores do formulário/JSON viram um objeto de tipos conhecidos. */
-const USOS = ['terreno', 'loja', 'predio', 'sala', 'andar', 'galpao', 'cobertura'];
+const USOS = ['terreno', 'casa', 'apartamento', 'loja', 'predio', 'sala', 'andar', 'galpao', 'cobertura'];
 function limparAmostra(a, i, imovel) {
   a = a && typeof a === 'object' ? a : {};
   const url = String(a.url || '').trim();
@@ -126,7 +127,8 @@ const areaDoAnuncio = (a) => (grupo(a) === 'terreno' ? a.area : a.construida || 
 const semTipo = (rua) => semAcento(rua).split(/[,\d]/)[0].replace(/^(rua|r\.?|avenida|av\.?|pra[cç]a)\s+/, '').trim();
 
 /** Prédio na mesma rua, com a mesma área construída e outro preço: baixou ou subiu. Fica o mais novo. */
-const mudouDePreco = (a, b) => grupo(b) === 'pronto' && a.construida > 0 && Math.abs(a.construida / b.construida - 1) < 0.005 && normBairro(a.bairro) === normBairro(b.bairro)
+const mudouDePreco = (a, b) => grupo(b) === 'pronto' && a.uso !== 'apartamento' &&   // no mesmo prédio há vários iguais
+  a.construida > 0 && Math.abs(a.construida / b.construida - 1) < 0.005 && normBairro(a.bairro) === normBairro(b.bairro)
   && semTipo(a.endereco) !== '' && semTipo(a.endereco) === semTipo(b.endereco) && Math.abs(a.preco / b.preco - 1) < 0.4;
 
 const comNumero = (e) => { const m = semAcento(e).match(/^(.*?)[,\s]+(?:n[º°.]?\s*)?(\d+)/); return m && semTipo(m[1]) ? `${semTipo(m[1])} ${m[2]}` : ''; };
@@ -198,7 +200,7 @@ function motivoFora(a, imovel, vistos, hoje, comObra = []) {
     && new RegExp(`(?:\\bem |^)${semAcento(c)}\\b|\\b${semAcento(c)} ?[-/,] ?go\\b`).test(semAcento(a.titulo)));
   if (vizinha && !a.confirmada) return `O anúncio fala em ${vizinha}, não em ${imovel.cidade}.`;
   if ((a.condominio || /(\b(em|no) condom[ií]nio|condom[ií]nio (fechado|residencial|horizontal|mans[õo]es)|mans[õo]es do lago)/i.test(a.titulo))
-    && !/condom/i.test(imovel.bairro) && !a.confirmada) return 'Fica em condomínio fechado: é outro mercado.';
+    && imovel.residencial !== 'apartamento' && !/condom/i.test(imovel.bairro) && !a.confirmada) return 'Fica em condomínio fechado: é outro mercado.';
   if (/leil[ãa]o|[áa]gio|venda direta online/i.test(a.titulo) && !a.confirmada) return 'É leilão ou ágio: o preço não é o de uma venda comum. Confirme para usar mesmo assim.';
   if (a.semProva && !a.confirmada) return a.paginaLida ? 'O preço ou a área não aparece escrito na página. Confira no link para usar.' : 'Achada na pesquisa sem link para conferir. Confirme se ela existe para usar.';
   // A velha sai antes: não pode tirar da conta o anúncio novo do mesmo imóvel.
@@ -363,7 +365,7 @@ function lerFrentes(b, im) {
 function lerPartes(b, folga) {
   return (Array.isArray(b.partes) ? b.partes : []).slice(0, 40).map((p) => {
     p = p && typeof p === 'object' ? p : {};
-    const uso = PESO[p.uso] ? p.uso : 'loja', area = num(p.area);
+    const uso = PESO[p.uso] || TIPOS[p.uso] ? p.uso : 'loja', area = num(p.area);
     return {
       uso, area, nome: String(p.nome || '').trim().slice(0, 60) || NOME[uso],
       min: num(p.min) || area * (1 - folga), max: num(p.max) || area * (1 + folga),
@@ -391,6 +393,13 @@ function lerImovel(b = {}) {
     folga: areaMedida ? 0 : porcento(b.folga, PADRAO.folga, 0, 50),
   };
   im.partes = lerPartes(b, im.folga / 100);
+  // Casa e apartamento têm a conta deles; o resto é imóvel comercial.
+  im.residencial = (im.partes.find((p) => TIPOS[p.uso]) || {}).uso || null;
+  if (im.residencial) im.partes = im.partes.filter((p) => p.uso === im.residencial);
+  if (im.residencial === 'apartamento') im.area = 0;
+  im.acabamento = POSICAO[b.acabamento] ? b.acabamento : 'medio';
+  // A matrícula ou quem usa disse que há construção, e a área dela não foi informada.
+  im.construcaoSemArea = b.construcaoSemArea === true && !im.partes.length;
   Object.assign(im, lerFrentes(b, im));
   im.partes.forEach((p) => { const r = p.rua ? pgvDaRua(p.rua, im.bairro, p.pgv, im) : null; p.pgv = p.pgv || (r ? r.valor : 0); });
   // Desnível, formato: o que só quem conhece o terreno sabe. O que você digita vence.
@@ -526,7 +535,12 @@ function valorarTerreno(imovel, lista) {
  */
 function paraCliente(r, imovel, terrenos) {
   const nao = (motivo) => ({ pode: false, motivo });
-  if (r.partida !== 'terreno') return nao('Por enquanto só preço de terreno é firme. O de imóvel construído ainda muda muito de uma busca para outra.');
+  if (imovel.construcaoSemArea) return nao('Há construção no lote, e a área dela não entrou na conta.');
+  if (r.construido && r.construido.residencial) {
+    if (!r.valor || !r.valor.sugerido) return nao(r.valor ? 'A conta só chegou a uma faixa, sem um preço.' : 'Os anúncios não bastam para um preço.');
+    return nao(porQueNao(r.construido));
+  }
+  if (r.partida !== 'terreno') return nao('O preço de imóvel comercial ainda muda muito de uma busca para outra.');
   if (!r.valor || !r.valor.sugerido) return nao(r.valor ? 'A conta só chegou a uma faixa, sem um preço.' : 'Os anúncios não bastam para um preço.');
   const n = r.terreno.comparacoes[0].n;
   if (n < NO_BAIRRO_PARA_CLIENTE) return nao(`${n === 1 ? 'Só 1 oferta do bairro entrou' : `Só ${n} ofertas do bairro entraram`} na conta. São precisas ${NO_BAIRRO_PARA_CLIENTE}.`);
@@ -539,6 +553,7 @@ function paraCliente(r, imovel, terrenos) {
 /** Parte do construído, e não do terreno: há construção que cubra ao menos 20% dele. */
 function emConstruido(im) {
   const bruta = areaDe(im.partes);
+  if (im.residencial) return true;
   return bruta > 0 && !(im.area && bruta < im.area * POUCA_CONSTRUCAO);
 }
 
@@ -585,7 +600,7 @@ function calcular(imovelBruto, amostrasBrutas, hoje = new Date()) {
     const m2Bruto = (a) => (a.m2Bruto != null ? a.m2Bruto : areaDoAnuncio(a) ? Math.round((a.preco / areaDoAnuncio(a)) * (grupo(a) === 'aluguel' ? 100 : 1)) / (grupo(a) === 'aluguel' ? 100 : 1) : 0);
     const dentro = new Set(r.usadas.map((a) => a.id)), vista = new Set();
     r.fora = [...r.fora, ...fora].filter((a) => !dentro.has(a.id) && !vista.has(a.id) && vista.add(a.id)).map((a) => ({ ...a, m2Bruto: m2Bruto(a) }));
-    r.falta = [...r.falta, ...avisos];
+    r.falta = [...(imovel.construcaoSemArea ? ['O valor é só do lote. Há construção nele, e falta a área construída: digite para ela entrar na conta.'] : []), ...r.falta, ...avisos];
     r.contagem = { recebidas: lista.length, usadas: r.usadas.length, fora: r.fora.length, parecidas: r.usadas.filter((a) => a.parecida).length,
       fechadas: r.usadas.filter((a) => a.natureza === 'fechado').length, semRua: t ? t.semRua : 0, prontos: r.construido ? r.construido.n : 0, alugueis: r.usadas.filter((a) => a.negocio === 'aluguel').length };
     const v = r.usadas.filter((a) => a.negocio !== 'aluguel').map((a) => a.m2Bruto);
@@ -614,17 +629,20 @@ function calcular(imovelBruto, amostrasBrutas, hoje = new Date()) {
     });
   }
 
-  const c = valorarConstruido(imovel, g.pronto, g.aluguel, t && t.situacao !== 'insuficiente' ? { situacao: t.situacao, m2: t.exato, valor: t.exato * imovel.area } : null);
+  const chao = t && t.situacao !== 'insuficiente' ? { situacao: t.situacao, m2: t.exato, valor: t.exato * imovel.area } : null, morar = imovel.residencial;
+  if (morar) semUso(g.aluguel, 'É aluguel, e esta conta usa só vendas.');
+  const c = morar ? valorarResidencial(imovel, g.pronto, chao) : valorarConstruido(imovel, g.pronto, g.aluguel, chao);
   const doAluguel = c.aluguel && !c.aluguel.informado ? Object.values(c.aluguel.usos).flatMap((u) => u.amostras) : [];
   if (c.alugueisLidos) semUso(c.alugueisLidos.filter((a) => !doAluguel.some((x) => x.id === a.id)), c.aluguel && c.aluguel.informado ? 'Não precisou: a conta usa o aluguel que você informou.' : c.aluguelSolto ? 'Fora da conta: os aluguéis pedem preços muito diferentes entre si.' : (a) => (doAluguel.some((x) => x.uso === a.uso) ? 'Fica em outro bairro, e os aluguéis mais perto já bastam.' : 'Serve, mas são precisos 5 anúncios do mesmo uso para fechar a conta do aluguel.'));
   return saida({
-    partida: 'construido', passos: passosDe(c, imovel), imovel, situacao: c.situacao, confianca: c.confianca, valor: c.valor, construido: c, comparacoes: t ? t.comparacoes : [],
+    partida: 'construido', passos: morar ? passosResidencial(c, imovel) : passosDe(c, imovel), imovel, situacao: c.situacao, confianca: c.confianca, valor: c.valor, construido: c, comparacoes: t ? t.comparacoes : [],
     terreno: t && t.situacao !== 'insuficiente' ? t : null, obra: null, falta: c.avisos,
     m2: c.valor ? { minimo: Math.round(c.valor.minimo / c.bruta), sugerido: c.valor.sugerido && Math.round(c.valor.sugerido / c.bruta), maximo: Math.round(c.valor.maximo / c.bruta) } : null,
     usadas: [...c.amostras, ...doAluguel, ...(t && t.situacao !== 'insuficiente' ? t.usadas.filter((a) => !c.amostras.some((x) => x.id === a.id)) : [])],
     fora: [...c.fora.filter((a) => !(a.area && a.valorConstrucao)), ...(t ? t.fora : terrenos.map((a) => ({ ...a, motivo: 'Terreno: serve só para conferir, quando você informa a área do seu.' }))), ...c.fora],
-    metodo: (c.prontos && !c.aluguel ? 'O valor é o do meio dos imóveis prontos à venda.' : 'O valor é a média de duas contas: o valor do meio dos imóveis prontos à venda e o que o aluguel sustenta.') + ' O terreno com o custo da construção usada é só conferência. É estimativa por aproximação, não laudo.',
+    metodo: morar ? `O valor sai das ofertas de ${TIPOS[morar].um} de tamanho parecido, na posição que o acabamento indica entre a mais barata e a mais cara por m². É estimativa por aproximação, não laudo.`
+      : (c.prontos && !c.aluguel ? 'O valor é o do meio dos imóveis prontos à venda.' : 'O valor é a média de duas contas: o valor do meio dos imóveis prontos à venda e o que o aluguel sustenta.') + ' O terreno com o custo da construção usada é só conferência. É estimativa por aproximação, não laudo.',
   });
 }
 
-module.exports = { PADRAO, CUSTO, NOME, calcular, lerImovel, emConstruido, fatorArea, normBairro, milhoes, MIN_AMOSTRAS, MIN_PARA_PRECO };
+module.exports = { PADRAO, CUSTO, NOME, calcular, lerImovel, emConstruido, TIPOS, fatorArea, normBairro, milhoes, MIN_AMOSTRAS, MIN_PARA_PRECO };

@@ -1172,7 +1172,7 @@ router.post('/matricula/avaliar', async (req, res) => {
         cidade: resultado.cidade, bairro: resultado.bairro,
         endereco: (m.imovel || {}).endereco || null, valor: resultado.valor,
         dados: { numero: m.numero, areaTerreno: resultado.areaTerreno, areaConstruida: resultado.areaConstruida },
-        resultado,
+        resultado: require('../data/matriculaPreco').semPessoais(resultado),   // CPF e CNPJ não ficam no Histórico
       });
     } catch (e) { console.warn('[Matrícula] salvar:', e.message); }
 
@@ -1535,6 +1535,8 @@ router.get('/laudos/:id', async (req, res) => {
   try {
     const l = await require('../data/database').buscarLaudo(req.params.id);
     if (!l) return res.status(404).json({ error: 'Avaliação não encontrada.' });
+    // Pareceres antigos de matrícula foram guardados com CPF: ele não sai daqui.
+    if (l.kind === 'matricula') l.resultado = require('../data/matriculaPreco').semPessoais(l.resultado);
     // Re-gera o relatório com o motor ATUAL (normas/fontes mais recentes), por tipo
     let response;
     if (l.kind === 'comercial') response = require('../data/pontoComercial').formatarRelatorioComercial(l.resultado);
