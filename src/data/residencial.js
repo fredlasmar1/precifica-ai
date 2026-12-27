@@ -27,6 +27,8 @@ const MIN_PRECO = 5, MIN_FAIXA = 3;
 const RUA = [0.5, 2], PESO_LOCAL = 0.5;
 const LOTE = 1 / 4, LOTE_LIMITES = [0.8, 1.25];   // terreno maior vale mais, mas pouco: raiz quarta da diferença
 const FOLGA_MIN = 0.10, FIRME = 0.15;             // faixa de até 15% para cada lado é preço firme
+const CASAS_PARA_CLIENTE = 12, TROCA = 0.08;      // para o preço de casa ir ao cliente
+const AREA_TESTADA = [120, 200];                  // m² de construção com anúncios de tamanho próximo nos testes
 
 /** Valor na posição q da fila (0 a 1), já ordenada. */
 function naFila(v, q) {
@@ -60,7 +62,10 @@ function conta(amostras, acabamento) {
   const v = amostras.map((a) => a.exato).sort((x, y) => x - y), q = POSICAO[acabamento];
   if (!v.length) return null;
   const m2 = naFila(v, q), baixo = naFila(v, q - VIZINHOS), alto = naFila(v, q + VIZINHOS);
-  return { m2, baixo, alto, folga: Math.max(1 - baixo / m2, alto / m2 - 1) };
+  // Outra busca traz outros anúncios, e a posição na fila anda cerca de raiz de n·q·(1-q) lugares.
+  const anda = v.length > 1 ? Math.sqrt(v.length * q * (1 - q)) / (v.length - 1) : 1;
+  const troca = Math.max(1 - naFila(v, q - anda) / m2, naFila(v, q + anda) / m2 - 1);
+  return { m2, baixo, alto, troca, folga: Math.max(1 - baixo / m2, alto / m2 - 1) };
 }
 
 /**
@@ -115,7 +120,7 @@ function valorarResidencial(im, vendas, terreno) {
   const abaixo = Math.max(FOLGA_MIN, 1 - c.baixo / c.m2, folgaArea), acima = Math.max(FOLGA_MIN, c.alto / c.m2 - 1, folgaArea);
   return { ...saida, situacao, valor: { minimo: arredondar(valor * (manda ? 0.85 : 1 - abaixo)), sugerido: situacao === 'preco' ? arredondar(valor) : null, maximo: arredondar(valor * (manda ? 1.15 : 1 + acima)) },
     confianca: situacao === 'preco' && !manda && noBairro >= BASTAM && c.folga <= 0.20 ? 'media' : 'baixa',
-    exato: valor, comoEsta: c.m2 * bruta, margem: Math.max(abaixo, acima), espalha: { folga: c.folga, baixo: c.baixo, alto: c.alto }, terrenoManda: manda, avisos };
+    exato: valor, comoEsta: c.m2 * bruta, margem: Math.max(abaixo, acima), espalha: { folga: c.folga, baixo: c.baixo, alto: c.alto }, troca: c.troca, terrenoManda: manda, avisos };
 }
 
 function passosResidencial(c, im) {
@@ -127,14 +132,28 @@ function passosResidencial(c, im) {
 }
 
 /**
- * Por que o preço ainda não vai ao cliente. Medido em dez/2026 com anúncios de verdade: o mesmo
- * apartamento de 75 m² no Jundiaí deu R$ 420, 490 e 631 mil em três portais. Enquanto a busca do
- * app não repetir o preço, casa e apartamento servem para conversar, e não para mandar.
+ * O preço de casa ou apartamento pode ir ao cliente? Medido no app em 27/12/2026, casa de 150 m²,
+ * acabamento médio, duas buscas por bairro: o preço se repetiu onde a fila é cheia perto da posição
+ * escolhida, e mudou 13% onde há um vão no meio dela. Por isso conta o quanto o preço andaria se a
+ * busca trouxesse outros anúncios (`troca`), além do número de casas e da confiança.
+ *
+ * A área fica de 120 a 200 m²: a busca foi feita com 150, e, com os mesmos anúncios, a conta segue
+ * firme nas duas pontas. Fora disso há poucos anúncios de tamanho próximo.
+ *
+ * Simples e alto padrão usam as pontas da fila e não foram medidos. Apartamento depende do prédio:
+ * no mesmo bairro, a mesma área pede de R$ 290 a 650 mil.
  */
-function porQueNao(c) {
-  const t = TIPOS[c.residencial];
-  if (c.espalha.folga > FIRME) return `${t.artigo === 'as' ? 'As' : 'Os'} ${t.varios} parecid${t.artigo} do bairro pedem preços muito diferentes: de R$ ${n0(c.espalha.baixo)} a R$ ${n0(c.espalha.alto)} por m².`;
-  return `O preço de ${t.um} ainda muda muito de uma busca para outra. Use para ter uma ideia.`;
+function paraCliente(c, imovel) {
+  const nao = (motivo) => ({ pode: false, motivo }), t = TIPOS[c.residencial];
+  const espalhado = `${t.artigo === 'as' ? 'As' : 'Os'} ${t.varios} parecid${t.artigo} do bairro pedem preços muito diferentes: de R$ ${n0(c.espalha.baixo)} a R$ ${n0(c.espalha.alto)} por m².`;
+  if (c.residencial !== 'casa') return nao(c.espalha.folga > FIRME ? espalhado : 'O preço de apartamento depende muito do prédio. Use para ter uma ideia.');
+  if (c.noBairro < CASAS_PARA_CLIENTE) return nao(`${c.noBairro === 1 ? 'Só 1 casa do bairro entrou' : c.noBairro ? `Só ${c.noBairro} casas do bairro entraram` : 'Nenhuma casa do bairro entrou'} na conta. São precisas ${CASAS_PARA_CLIENTE}.`);
+  if (c.bruta < AREA_TESTADA[0] || c.bruta > AREA_TESTADA[1]) return nao(`Só casas de ${AREA_TESTADA[0]} a ${AREA_TESTADA[1]} m² foram testadas, e a sua tem ${n0(c.bruta)}. Use para ter uma ideia.`);
+  if (c.terrenoManda) return nao('O terreno vazio vale mais que a casa como está. Confira antes de mandar.');
+  if (c.confianca === 'baixa') return nao(espalhado);
+  if (imovel.acabamento !== 'medio') return nao(`Só o acabamento médio foi testado. Para ${imovel.acabamento === 'alto' ? 'alto padrão' : 'casa simples'}, use para ter uma ideia.`);
+  if (c.troca > TROCA) return nao(`Com outros anúncios, o preço pode mudar ${n0(c.troca * 100)}%.`);
+  return { pode: true, motivo: `São ${c.noBairro} casas do bairro, e com outros anúncios o preço quase não muda. Confira pelas fotos se o acabamento é médio.` };
 }
 
-module.exports = { TIPOS, POSICAO, valorarResidencial, passosResidencial, porQueNao };
+module.exports = { TIPOS, POSICAO, valorarResidencial, passosResidencial, paraCliente };

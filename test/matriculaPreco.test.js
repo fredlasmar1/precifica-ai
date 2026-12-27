@@ -54,16 +54,37 @@ test('Nome e CPF: a leitura não devolve, e o Histórico não guarda documento',
   assert.doesNotMatch(JSON.stringify(g), /\d{3}\.\d{3}\.\d{3}|\/1111|"documento"/); assert.equal(g.valor, 10); assert.ok(g.quando instanceof Date);
 });
 
-test('Casa e apartamento: acabamento muda o lugar na fila, e o app não libera para o cliente', () => {
-  const casas = [2300, 2600, 2900, 3200, 3500, 3800, 4100, 4400, 4700, 5000].map((m2, i) => ad('casa', 'Vila Jaiara')(i, 140 + i, (140 + i) * m2));
-  const im = (acabamento) => calcular({ bairro: 'Vila Jaiara', area: 300, acabamento, partes: [{ uso: 'casa', area: 150 }] }, casas, HOJE);
-  const [s, m, a] = ['simples', 'medio', 'alto'].map(im);
+const casaDe = (m2s, x) => calcular({ bairro: 'Vila Jaiara', area: 300, partes: [{ uso: 'casa', area: 150 }], ...x }, m2s.map((m2, i) => ad('casa', 'Vila Jaiara')(i, 150, Math.round(150 * m2 / 0.9 / 10) * 10, { area: 300, endereco: `Rua ${i + 1}, ${i}` })), HOJE);
+const cheia = [2600, 2900, 3200, 3500, 3650, 3750, 3850, 3950, 4000, 4050, 4150, 4250, 4400, 4600, 4900, 5300];
+const comVao = [2000, 2100, 2200, 2300, 2400, 2450, 2500, 2550, 3300, 3350, 3400, 3500, 3600, 3700, 3800, 3900];
+
+test('Casa: acabamento muda o lugar na fila, e a faixa cerca o preço', () => {
+  const [s, m, a] = ['simples', 'medio', 'alto'].map((acabamento) => casaDe(cheia, { acabamento }));
   assert.ok(s.valor.sugerido < m.valor.sugerido && m.valor.sugerido < a.valor.sugerido);
   assert.ok(m.valor.minimo < m.valor.sugerido && m.valor.sugerido < m.valor.maximo);
-  assert.equal(m.cliente.pode, false); assert.match(m.cliente.motivo, /preços muito diferentes/);
-  // Preços próximos ainda não bastam: entre buscas o preço muda.
-  const iguais = calcular({ bairro: 'Vila Jaiara', partes: [{ uso: 'casa', area: 150 }] }, doze(ad('casa', 'Vila Jaiara'), 130, 3500), HOJE);
-  assert.equal(iguais.cliente.pode, false); assert.match(iguais.cliente.motivo, /de uma busca para outra/);
+});
+
+test('Casa pode ir ao cliente só com fila cheia, 12 do bairro e acabamento médio', () => {
+  const sim = casaDe(cheia).cliente;
+  assert.equal(sim.pode, true); assert.match(sim.motivo, /São 16 casas do bairro.*acabamento é médio/);
+  const nao = (r, re) => { assert.equal(r.cliente.pode, false); assert.match(r.cliente.motivo, re); };
+  nao(casaDe(cheia.slice(2, 13)), /Só 11 casas do bairro.*precisas 12/);
+  nao(casaDe(cheia, { acabamento: 'alto' }), /Só o acabamento médio foi testado/);
+  // Vão no meio da fila: a confiança é média, mas o preço anda se a busca trouxer outros anúncios.
+  nao(casaDe(comVao), /Com outros anúncios, o preço pode mudar \d+%/);
+  assert.equal(casaDe(comVao).confianca, 'media');
+  // Tamanho: só de 120 a 200 m², inclusive. Os anúncios são os mesmos.
+  const de = (area) => casaDe(cheia, { partes: [{ uso: 'casa', area }] });
+  for (const area of [120, 200]) assert.equal(de(area).cliente.pode, true, `${area} m²`);
+  for (const area of [80, 119, 201, 280]) { nao(de(area), /Só casas de 120 a 200 m² foram testadas/); assert.ok(de(area).valor.sugerido, `${area} m²: o preço continua saindo`); }
+  // Matrícula com a mesma casa recebe o mesmo aviso.
+  const daMatricula = paraImovel(leitura({ tipo: 'casa', bairro: 'Vila Jaiara', rua: null, numero: null, areaTerreno: 300, construcao: 'averbada', areaConstruida: 150 })).imovel;
+  assert.equal(casaDe(cheia, daMatricula).cliente.pode, true);
+});
+
+test('Apartamento não vai ao cliente nem com preços próximos: depende do prédio', () => {
+  const iguais = calcular({ bairro: 'Jundiaí', partes: [{ uso: 'apartamento', area: 75 }] }, doze(ad('apartamento', 'Jundiaí'), 60, 6000), HOJE);
+  assert.equal(iguais.cliente.pode, false); assert.match(iguais.cliente.motivo, /depende muito do prédio/);
 });
 
 test('Casa não se mistura com loja nem com lote, e apartamentos iguais do mesmo prédio contam', () => {
