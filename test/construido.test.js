@@ -113,3 +113,16 @@ test('menos de oito aluguéis no bairro chamam os vizinhos; com oito, os de fora
   assert.deepEqual([poucos, bastam].map((r) => r.construido.aluguel.usos.loja.n), [7, 8]);
   assert.match(bastam.fora.find((a) => a.id === 'j1').motivo, /outro bairro/);
 });
+
+test('bairro com outro nome na planta da Prefeitura pega o valor certo', () => {
+  const { lerImovel } = require('../src/data/amostragem');
+  const valor = (bairro) => lerImovel({ bairro, partes: [{ uso: 'galpao', area: 500 }] }).pgv.valor;
+  assert.deepEqual(['Vila Jaiara', 'Vila Jayara', 'Nova Vila Jaiara', 'DAIA', 'Jardim das Américas 1', 'Setor Central'].map(valor), [600, 600, 280, 123, 189, 800]);
+});
+
+test('ofertas do bairro que variam demais chamam as dos outros bairros até oito', () => {
+  const v = (id, preco, bairro) => ({ ...base, id, bairro, uso: 'loja', construida: 200, preco, pgv: 700 });
+  const soltas = [200000, 300000, 420000, 800000, 1100000].map((p, i) => v(`s${i}`, p, 'Centro')), juntas = [400000, 410000, 420000, 430000, 440000].map((p, i) => v(`s${i}`, p, 'Centro'));
+  const fora = [405000, 425000, 435000].map((p, i) => ({ ...v(`j${i}`, p, 'Jundiaí'), construida: 210 + i }));
+  assert.deepEqual([soltas, juntas].map((l) => calcular(LOJA, [...l, ...fora], HOJE).construido.n), [8, 5]);
+});

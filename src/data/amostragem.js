@@ -67,10 +67,11 @@ const PADRAO = {
 function normBairro(b) {
   const s = String(b || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^a-z0-9 ]/g, ' ').replace(/\b(bairro|setor)\b/g, '').replace(/ i e ii( e iii)?\s*$/, '').replace(/\s+/g, ' ').trim();
-  return s === 'central' ? 'centro' : s;
+  return s === 'central' ? 'centro' : s.replace(/\bjayara\b/, 'jaiara');
 }
-// "Setor Central" é o nome do Centro nos anúncios; a planta da Prefeitura diz "Centro".
-const centro = (b) => (normBairro(b) === 'centro' ? 'Centro' : b);
+// Nome do bairro como a planta da Prefeitura escreve. Sem isso, "Vila Jaiara" caía em Nova Jaiara e "DAIA" em Jandaia.
+const OFICIAL = [[/^centro$/, 'Centro'], [/^(vila )?jaiara\b/, 'Vila Jayara'], [/^(daia|distrito agroindustrial)\b/, 'D.A.I.A'], [/^jardim das americas\b/, 'Jardim das Americas III Etapa']];
+const centro = (b) => { const n = normBairro(b), o = OFICIAL.find(([re]) => re.test(n)); return o ? o[1] : b; };
 const normCidade = (c) => normBairro(c || 'Anápolis');
 
 function mesesDesde(data, hoje) {
