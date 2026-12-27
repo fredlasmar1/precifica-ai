@@ -213,3 +213,32 @@ test('anúncio repetido em outro portal, preço de enfeite e obra não dita fica
   assert.match(motivo(1000, 6999), /não é de venda/);
   assert.match(motivo(1010, 2500000), /mesma área diz que há construção/);
 });
+
+// ── Defeitos vistos na primeira busca de verdade ──
+const lote = (id, area, preco, x) => ({ id, fonte: 'x', origem: 'busca', url: `https://exemplo.com/${id}`, bairro: 'Jardim Europa', area, preco, data: '2026-12-01', ...x });
+const LOTE = { bairro: 'Jardim Europa', area: 360 };
+const motivo = (r, id) => (r.fora.find((a) => a.id === id) || {}).motivo || '';
+
+test('anúncio velho não derruba o novo do mesmo preço, e lote igual em outro bairro não é repetido', () => {
+  const r = calcular(LOTE, [lote('velho', 360, 280000, { data: '2025-04-01', endereco: 'Avenida L-01' }), lote('novo', 360, 280000), lote('longe', 360, 280000, { bairro: 'Anápolis City', endereco: 'Avenida Marginal' })], HOJE);
+  assert.match(motivo(r, 'velho'), /Antiga/);
+  assert.ok(!r.fora.some((a) => a.id === 'novo' || (a.id === 'longe' && /Repetida/.test(a.motivo))));
+});
+
+test('"Jardim Europa I e II" é o Jardim Europa, e "Jundiaí II" não vira Jundiaí', () => {
+  const { normBairro } = require('../src/data/amostragem');
+  assert.equal(normBairro('Jardim Europa I e II'), normBairro('Jardim Europa'));
+  assert.notEqual(normBairro('Jundiaí II'), normBairro('Jundiaí'));
+});
+
+test('com cinco ofertas parecidas, a área dez vezes maior sai; sem elas, fica', () => {
+  const lotes = [240, 260, 280, 300, 310].map((p, i) => lote(`l${i}`, 360, p * 1000)), gleba = lote('gleba', 4900, 4000000);
+  assert.match(motivo(calcular(LOTE, [...lotes, gleba], HOJE), 'gleba'), /Tamanho muito diferente/);
+  assert.equal(motivo(calcular(LOTE, [...lotes.slice(0, 3), gleba], HOJE), 'gleba'), '');
+});
+
+test('endereço da imobiliária não vira endereço do imóvel', () => {
+  const x = { endereco: 'Avenida Santos Dumont, 100' };
+  const r = calcular(LOTE, [lote('a', 360, 280000, x), lote('b', 444, 320000, x), lote('c', 360, 300000, { endereco: 'Rua L-009' })], HOJE);
+  assert.deepEqual(r.usadas.map((a) => [a.id, a.endereco]).sort(), [['a', ''], ['b', ''], ['c', 'Rua L-009']]);
+});

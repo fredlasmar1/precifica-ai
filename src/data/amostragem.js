@@ -43,6 +43,7 @@ const AMPLITUDE = { alta: 0.30, media: 0.40, faixa: 0.50 };
 const DESCONTO_OFERTA = 0.10;      // anúncio é preço pedido; fator de oferta usual 0,90
 const PORTE = 1 / 2;               // porte parecido: de metade a duas vezes a área
 const TAMANHO_MINIMO = 1 / 30;     // abaixo disso (ou acima de 30x) é outro mercado
+const LONGE = 10;                  // no bairro, área mais de dez vezes maior só entra quando falta oferta
 const MESES_MAX = { pedido: 13, fechado: 24 };   // preço pedido envelhece mais rápido
 const ARBITRIO = 0.15;
 const CORTE_MEDIA = 0.30;
@@ -65,7 +66,7 @@ const PADRAO = {
 };
 function normBairro(b) {
   const s = String(b || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    .replace(/[^a-z0-9 ]/g, ' ').replace(/\b(bairro|setor)\b/g, '').replace(/\s+/g, ' ').trim();
+    .replace(/[^a-z0-9 ]/g, ' ').replace(/\b(bairro|setor)\b/g, '').replace(/ i e ii( e iii)?\s*$/, '').replace(/\s+/g, ' ').trim();
   return s === 'central' ? 'centro' : s;
 }
 // "Setor Central" é o nome do Centro nos anúncios; a planta da Prefeitura diz "Centro".
@@ -118,6 +119,28 @@ const areaDoAnuncio = (a) => (grupo(a) === 'terreno' ? a.area : a.construida || 
 
 const semTipo = (rua) => semAcento(rua).split(/[,\d]/)[0].replace(/^(rua|r\.?|avenida|av\.?|pra[cç]a)\s+/, '').trim();
 
+/** Prédio na mesma rua, com a mesma área construída e outro preço: baixou ou subiu. Fica o mais novo. */
+const mudouDePreco = (a, b) => grupo(b) === 'pronto' && a.construida > 0 && Math.abs(a.construida / b.construida - 1) < 0.005 && normBairro(a.bairro) === normBairro(b.bairro)
+  && semTipo(a.endereco) !== '' && semTipo(a.endereco) === semTipo(b.endereco) && Math.abs(a.preco / b.preco - 1) < 0.4;
+
+const comNumero = (e) => { const m = semAcento(e).match(/^(.*?)[,\s]+(?:n[º°.]?\s*)?(\d+)/); return m && semTipo(m[1]) ? `${semTipo(m[1])} ${m[2]}` : ''; };
+
+/**
+ * Conserta o que só se vê olhando os anúncios juntos: endereço da imobiliária no
+ * lugar do endereço do imóvel (o mesmo número em anúncios de áreas diferentes) e
+ * o mesmo imóvel com duas áreas construídas.
+ */
+function conferirEnderecos(lista) {
+  const por = new Map();
+  for (const a of lista) { const k = !a.confirmada && a.origem !== 'manual' && comNumero(a.endereco); if (k) por.set(k, [...(por.get(k) || []), a]); }
+  for (const l of por.values()) for (const a of l) {
+    const outros = l.filter((b) => b !== a), mesmo = outros.find((b) => Math.round(b.preco) === Math.round(a.preco) && grupo(a) === 'pronto' && grupo(b) === 'pronto' && a.construida > b.construida * 1.1 && b.construida > 0);
+    if (mesmo) a.duvida = `Outro anúncio do mesmo endereço e preço diz ${n0(mesmo.construida)} m² construídos. Confira no link para usar.`;
+    if (outros.some((b) => Math.round(b.preco) !== Math.round(a.preco) && Math.abs(areaDoAnuncio(b) / areaDoAnuncio(a) - 1) > 0.02)) a.daImobiliaria = true;
+  }
+  for (const a of lista) if (a.daImobiliaria) a.endereco = '';
+}
+
 /**
  * O mesmo imóvel em dois portais raramente sai com a área idêntica (4.300 e
  * 4.316 m²). Mesmo preço e área a menos de 2%: é o mesmo, se a rua não contradiz.
@@ -126,6 +149,7 @@ const semTipo = (rua) => semAcento(rua).split(/[,\d]/)[0].replace(/^(rua|r\.?|av
  */
 function mesmoImovel(a, b) {
   const [s, t] = [areaDoAnuncio(a), areaDoAnuncio(b)];
+  if (grupo(a) === 'pronto' && mudouDePreco(a, b)) return true;
   if (grupo(a) !== grupo(b) || Math.round(a.preco) !== Math.round(b.preco) || Math.abs(s / t - 1) > 0.02 || normBairro(a.bairro) !== normBairro(b.bairro)) return false;
   const x = semTipo(a.endereco), y = semTipo(b.endereco);
   return !x || !y || x === y || (grupo(a) === 'terreno' && Math.min(s, t) >= AREA_GRANDE);
@@ -171,16 +195,20 @@ function motivoFora(a, imovel, vistos, hoje, comObra = []) {
     && !/condom/i.test(imovel.bairro) && !a.confirmada) return 'Fica em condomínio fechado: é outro mercado.';
   if (/leil[ãa]o|[áa]gio|venda direta online/i.test(a.titulo) && !a.confirmada) return 'É leilão ou ágio: o preço não é o de uma venda comum. Confirme para usar mesmo assim.';
   if (a.semProva && !a.confirmada) return a.paginaLida ? 'O preço ou a área não aparece escrito na página. Confira no link para usar.' : 'Achada na pesquisa sem link para conferir. Confirme se ela existe para usar.';
-  const chaves = [a.url && !a.paginaLista && `u|${a.url}`, `v|${g}|${Math.round(area)}|${Math.round(a.preco)}`].filter(Boolean);
+  // A velha sai antes: não pode tirar da conta o anúncio novo do mesmo imóvel.
+  const m = mesesDesde(a.data, hoje);
+  if (m !== null && m > MESES_MAX[a.natureza]) return `Antiga demais: tem ${Math.round(m)} meses.`;
+  if (a.duvida && !a.confirmada) return a.duvida;
+  // Lote pequeno de mesmo tamanho e preço em outro bairro é outro lote.
+  const chaves = [a.url && !a.paginaLista && `u|${a.url}`, `v|${g}|${Math.round(area)}|${Math.round(a.preco)}|${area < AREA_GRANDE ? normBairro(a.bairro) : ''}`].filter(Boolean);
   if (chaves.some((k) => vistos.has(k))) return 'Repetida: mesmo anúncio, ou mesma área e mesmo preço de outra amostra.';
-  if (!a.confirmada && [...vistos].some((k) => typeof k === 'object' && mesmoImovel(k, a))) return 'Repetida: mesmo preço e quase a mesma área de outra amostra.';
+  const igual = !a.confirmada && [...vistos].find((k) => typeof k === 'object' && mesmoImovel(k, a));
+  if (igual) return Math.round(igual.preco) === Math.round(a.preco) ? 'Repetida: mesmo preço e quase a mesma área de outra amostra.' : 'Repetida: mesma rua e mesma área de outra amostra mais nova, com outro preço.';
   if (g === 'terreno' && !a.temConstrucao && !a.confirmada && comObra.some((b) => b.area === a.area && normBairro(b.bairro) === normBairro(a.bairro) && Math.abs(b.preco / a.preco - 1) < 0.15)) {
     return 'Outro anúncio com a mesma área diz que há construção. Confira se é o mesmo imóvel.';
   }
   chaves.forEach((k) => vistos.add(k));
   vistos.add(a);
-  const m = mesesDesde(a.data, hoje);
-  if (m !== null && m > MESES_MAX[a.natureza]) return `Antiga demais: tem ${Math.round(m)} meses.`;
   return null;
 }
 
@@ -423,6 +451,12 @@ function valorarTerreno(imovel, lista) {
     if (!p.fora) noPorte.push({ ...a, ...p });
     if (b.fora && p.fora) fora.push({ ...a, motivo: daqui ? b.fora : p.fora });
   }
+  // Com oferta que baste, área mais de dez vezes maior não fala deste terreno.
+  const perto10 = noBairro.filter((a) => a.area <= imovel.area * LONGE);
+  if (perto10.length >= MIN_PARA_PRECO && perto10.length < noBairro.length) {
+    for (const a of noBairro.filter((x) => !perto10.includes(x))) fora.push({ ...a, motivo: `Tamanho muito diferente: ${n0(a.area)} m² contra ${n0(imovel.area)} m², e há ofertas mais parecidas no bairro.` });
+    noBairro.splice(0, noBairro.length, ...perto10);
+  }
   // Quem foge da curva do próprio bairro não serve em lugar nenhum.
   const s = sanear(noBairro), tirados = new Set(s.fora.map((a) => a.id));
   fora.unshift(...s.fora);
@@ -486,10 +520,11 @@ function calcular(imovelBruto, amostrasBrutas, hoje = new Date()) {
   if (!imovel.bairro || !(imovel.area || imovel.partes.length)) return { erro: 'Informe o bairro e a área.' };
   const construida = emConstruido(imovel);
 
-  // Fechado, digitado à mão e com rua vêm antes: na repetição, fica o dado melhor.
+  // Fechado, digitado à mão, com rua e mais novo vêm antes: na repetição, fica o dado melhor.
   const peso = (a) => (a.natureza === 'fechado' ? 0 : a.origem === 'manual' ? 1 : a.endereco ? 2 : 3);
-  const lista = (Array.isArray(amostrasBrutas) ? amostrasBrutas : []).slice(0, 200)
-    .map((a, i) => limparAmostra(a, i, imovel)).sort((a, b) => peso(a) - peso(b));
+  const lista = (Array.isArray(amostrasBrutas) ? amostrasBrutas : []).slice(0, 200).map((a, i) => limparAmostra(a, i, imovel));
+  conferirEnderecos(lista);
+  lista.sort((a, b) => peso(a) - peso(b) || String(b.data || '').localeCompare(String(a.data || '')));
   const avisos = imovel.area ? juntarEnderecos(lista, imovel) : [];
 
   // Onde fica cada uma: 0 no bairro, 1 em bairro vizinho, 2 no resto da cidade com base oficial.
@@ -545,6 +580,7 @@ function calcular(imovelBruto, amostrasBrutas, hoje = new Date()) {
 
   const c = valorarConstruido(imovel, g.pronto, g.aluguel, t && t.situacao !== 'insuficiente' ? { situacao: t.situacao, m2: t.exato, valor: t.exato * imovel.area } : null);
   const doAluguel = c.aluguel && !c.aluguel.informado ? Object.values(c.aluguel.usos).flatMap((u) => u.amostras) : [];
+  if (c.alugueisLidos) semUso(c.alugueisLidos.filter((a) => !doAluguel.some((x) => x.id === a.id)), c.aluguel && c.aluguel.informado ? 'Não precisou: a conta usa o aluguel que você informou.' : 'Serve, mas são precisos 5 anúncios do mesmo uso para fechar a conta do aluguel.');
   return saida({
     partida: 'construido', passos: passosDe(c, imovel), imovel, situacao: c.situacao, confianca: c.confianca, valor: c.valor, construido: c, comparacoes: t ? t.comparacoes : [],
     terreno: t && t.situacao !== 'insuficiente' ? t : null, obra: null, falta: c.avisos,

@@ -79,3 +79,18 @@ test('pesos e critérios trocados mudam a conta', () => {
   const v = (x) => calcular({ ...PREDIO, ...x }, TODAS, HOJE).construido.exato, meio = v({});
   assert.ok(v({ pesoAndar: 80 }) > meio && v({ taxa: 12 }) < meio && v({ descontoOferta: 20 }) < meio);
 });
+
+test('prédio que mudou de preço conta uma vez, e o que tem duas áreas construídas pede conferência', () => {
+  const v = (id, construida, preco, endereco, x) => ({ ...base, id, origem: 'busca', uso: 'loja', construida, preco, endereco, data: '2026-10-01', ...x });
+  const r = calcular(LOJA, [v('antes', 250, 740000, 'Rua Desembargador Jaime'), v('depois', 250, 600000, 'Rua Desembargador Jaime', { data: '2026-12-01' }),
+    v('total', 484, 1600000, 'Rua Coronel Batista, 90'), v('util', 174, 1600000, 'Rua Coronel Batista, 90')], HOJE);
+  const m = Object.fromEntries(r.fora.map((a) => [a.id, a.motivo]));
+  assert.match(m.antes, /mais nova, com outro preço/);
+  assert.match(m.total, /174 m² construídos/);
+  assert.ok(!m.depois);
+});
+
+test('aluguel que serve mas não basta aparece na lista com o motivo', () => {
+  const r = calcular(LOJA, [...VENDAS, ...ALUGUEIS.slice(0, 2)], HOJE);
+  assert.equal(r.fora.filter((a) => /são precisos 5 anúncios/.test(a.motivo)).length, 2);
+});

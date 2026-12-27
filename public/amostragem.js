@@ -344,7 +344,7 @@
     if ($('am-novo')) $('am-novo').querySelectorAll('input,select').forEach((c) => { digitado[c.id] = c.value; });
     abrirTelaResultado();
     $('result-tag').textContent = nivel;
-    const ok = E.fontes.filter((f) => f.ok), fora = E.fontes.filter((f) => !f.ok);
+    const ok = E.fontes.filter((f) => f.ok), fora = ok.some((f) => f.n) ? [] : E.fontes.filter((f) => !f.ok);
     $('result-body').innerHTML = `<div class="px am">
       <div class="am-onde"><b>${k ? `${n0(k.bruta)} m²` : `${n0(im.area)} m²`}</b> ${k ? `construídos${im.area ? ` em ${n0(im.area)} m² de terreno` : ''}` : 'de terreno'} · ${h([im.endereco, im.bairro, im.cidade].filter(Boolean).join(', '))}</div>
       ${destaque(r)}

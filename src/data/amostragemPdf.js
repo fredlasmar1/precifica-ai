@@ -284,11 +284,15 @@ function gerarAmostragemPdf(r, opts = {}) {
       const tipo = g.id === 'prontos' ? `, ${{ galpao: 'galpão', predio: 'prédio' }[x.uso] || 'comercial'}` : '';
       return `${(fora || g.id === 'porte' ? [limpo(x.bairro), rua].filter(Boolean).join(', ') : rua) || 'Rua não informada'}${tipo}${(g.id !== 'prontos' && x.temConstrucao) || /leil/i.test(x.titulo) ? '*' : ''}`;
     };
+    // Lista comprida: na versão do cliente, o que já saiu na primeira não se repete na segunda.
+    const cheia = !tecnica && tabelas.reduce((t, g) => t + g.amostras.length, 0) > 20;
     const quadro = (g) => {
+      const jaSaiu = cheia && g === tabelas[1] ? g.amostras.filter((x) => tabelas[0].amostras.some((z) => z.id === x.id)).length : 0;
+      const linhas = jaSaiu ? g.amostras.filter((x) => !tabelas[0].amostras.some((z) => z.id === x.id)) : g.amostras;
       tabela([[0, 'l', g.titulo, 0.4], [0.5, 'r', 'Área'], [0.68, 'r', 'Preço'], [0.83, 'r', 'Por m²'], [1, 'r', 'Comparável']],
-        [...g.amostras].sort((p, q) => g.area(q) - g.area(p)).map((x) => [lugar(x, g), `${n0(g.area(x))} m²`, `${curto(x.preco)}${x.natureza === 'fechado' ? ' (F)' : ''}`, rs(x.m2Bruto), rs(x.m2Ajustado)]), 9.7);
+        [...linhas].sort((p, q) => g.area(q) - g.area(p)).map((x) => [lugar(x, g), `${n0(g.area(x))} m²`, `${curto(x.preco)}${x.natureza === 'fechado' ? ' (F)' : ''}`, rs(x.m2Bruto), rs(x.m2Ajustado)]), 9.7);
       cabe(26);
-      caixa(LX, y, W, 19, BLUE); linha(LX + 6, y + 5, g.rodape, { tam: 10, negrito: true, cor: WHITE }); linha(RX - 6, y + 4.5, g.m2, { tam: 10.6, negrito: true, cor: WHITE, lado: 'r' });
+      caixa(LX, y, W, 19, BLUE); linha(LX + 6, y + 5, jaSaiu ? `${g.rodape}, com ${jaSaiu} da lista de cima` : g.rodape, { tam: 10, negrito: true, cor: WHITE }); linha(RX - 6, y + 4.5, g.m2, { tam: 10.6, negrito: true, cor: WHITE, lado: 'r' });
       y += 27;
     };
     tabelas.forEach(quadro);
@@ -331,11 +335,13 @@ function gerarAmostragemPdf(r, opts = {}) {
       }
     }
 
-    faixa('O QUE MUDA O VALOR'); topicos(muda, 11.3, 4); y += 8;
     const limites = `**Validade e limites:** estudo válido até ${validade}. É uma estimativa por amostragem, sem vistoria nem análise de matrícula. ${tecnica && !k ? 'Os mínimos de amostras e os limites de ajuste seguem a NBR 14653-2, sem classificação de grau. ' : ''}Não é laudo de avaliação nem parecer técnico (PTAM) e não serve para fins judiciais, fiscais ou de financiamento.`;
-    // A assinatura fica na mesma página que os limites a que ela se refere.
-    cabe(alturaDe(limites, W, 10.2) + 100);
-    y = para(LX, y, W, limites, { tam: 10.2 }) + 66;
+    // Os dois blocos finais andam juntos: a assinatura não sai sozinha numa página.
+    const fim = alturaDe(limites, W, 10.2) + 78;
+    faixa('O QUE MUDA O VALOR', muda.reduce((t, x) => t + alturaDe(x, W - 14, 11.3) + 4, 0) + 8 + fim); topicos(muda, 11.3, 4); y += 8;
+    cabe(fim);
+    y = para(LX, y, W, limites, { tam: 10.2 });
+    y += Math.max(46, Math.min(66, FIM - y - 30));
     if (opts.assinar === true) require('./relatorioPdf').desenharAssinatura(doc, LX + 115, y);
     doc.moveTo(LX, y).lineTo(LX + 230, y).lineWidth(0.7).strokeColor(INK).stroke();
     linha(LX, y + 5, CORRETOR, { tam: 10.5, negrito: true }); linha(LX, y + 19, `Corretor responsável · ${CRECI_F}`, { tam: 9.3, cor: MUTED });
