@@ -33,7 +33,7 @@ const { valorDaRua } = require('./pgvRuasCentro');
 const { getBairrosVizinhos } = require('./bairros');
 const { soma, media, mediana, num, limitar, porcento, margem80, fatorArea, n0, milhoes, pct, arredondar, semAcento } = require('./estatistica');
 const { passosDe, valorarConstruido, custoNovo, areaDe, PESO, CUSTO, NOME } = require('./construido');
-const { TIPOS, POSICAO, valorarResidencial, passosResidencial, porQueNao } = require('./residencial');
+const { TIPOS, POSICAO, valorarResidencial, passosResidencial, paraCliente: residencialParaCliente } = require('./residencial');
 
 const MIN_AMOSTRAS = 3;
 const UM_SO = 0.10;                           // um anúncio que muda o preço do bairro mais que isso derruba a confiança
@@ -531,14 +531,14 @@ function valorarTerreno(imovel, lista) {
 
 /**
  * O preço pode ir para o cliente? A regra fica no app para ninguém precisar lembrar em que bairro dá.
- * Só terreno: nos testes, loja e galpão mudaram demais de uma busca para outra.
+ * Terreno e casa: nos testes, loja e galpão mudaram demais de uma busca para outra. A regra da casa fica em residencial.js.
  */
 function paraCliente(r, imovel, terrenos) {
   const nao = (motivo) => ({ pode: false, motivo });
   if (imovel.construcaoSemArea) return nao('Há construção no lote, e a área dela não entrou na conta.');
   if (r.construido && r.construido.residencial) {
     if (!r.valor || !r.valor.sugerido) return nao(r.valor ? 'A conta só chegou a uma faixa, sem um preço.' : 'Os anúncios não bastam para um preço.');
-    return nao(porQueNao(r.construido));
+    return residencialParaCliente(r.construido, imovel);
   }
   if (r.partida !== 'terreno') return nao('O preço de imóvel comercial ainda muda muito de uma busca para outra.');
   if (!r.valor || !r.valor.sugerido) return nao(r.valor ? 'A conta só chegou a uma faixa, sem um preço.' : 'Os anúncios não bastam para um preço.');
