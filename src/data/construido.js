@@ -31,7 +31,7 @@ const MIN_BUSCA = 5;                          // com menos que isso a comparaç�
 const BASTAM_ALUGUEIS = 8;                    // aluguel varia muito: com menos de oito no bairro, os vizinhos também entram
 const PORTE_GRANDE = 1000;                    // acima disso, prédio grande de qualquer bairro ajuda
 const ALUGUEL_M2 = [2, 200];                  // R$/m² por mês fora disso é erro de leitura
-const ALUGUEL_ESPALHADO = 0.30;               // acima disso, o valor do meio dos aluguéis depende de poucos anúncios
+const ALUGUEL_ESPALHADO = 0.20;               // acima disso o valor do meio muda com um anúncio só, e a conta fica nas ofertas
 const ESPERA = { meses: 24, taxa: 0.12 };     // vender em partes demora: em média um ano, a 12%
 // CUB de Goiás, setembro de 2026 (Sinduscon-GO): CSL-8 normal e galpão industrial; cobertura leve é meio galpão.
 const CUSTO = { loja: 2219.73, andar: 2219.73, galpao: 1259.12, cobertura: 629.56 };
@@ -130,10 +130,15 @@ function valorarConstruido(im, vendas, alugueis, terreno) {
     return { bruto, valor: (liquido(bruto, im.renda.aluguel && !im.renda.estimado) * 12) / (im.renda.taxa / 100) };
   };
 
+  // Aluguéis de R$ 7 a R$ 80 por m² não dizem quanto vale a loja: com cinco ofertas ou mais, eles ficam fora da conta.
+  const doUso = im.renda.aluguel ? null : rendas.usos[usoBase] || rendas.usos.loja, porM2 = doUso ? doUso.amostras.map((a) => a.exato) : [];
+  const margemAluguel = doUso ? margem80(porM2) : 0;
+  const solto = margemAluguel > ALUGUEL_ESPALHADO && n >= 5 ? { minimo: Math.min(...porM2), maximo: Math.max(...porM2), n: porM2.length } : null;
+
   const conta = (ps) => {
     const E = eq(ps), v = n >= 3 ? dentro.map((a) => comparavel(a, E, im.pgv.valor)) : null;
     const prontos = v && { m2: mediana(v), valor: mediana(v) * E, equivalente: E, margem: margem80(v) };
-    const aluguel = contaAluguel(ps);
+    const aluguel = solto ? null : contaAluguel(ps);
     // Três ou quatro ofertas valem um terço; cinco ou mais, metade.
     const k = !aluguel ? 1 : !prontos ? 0 : n >= 5 ? 1 / 2 : 1 / 3;
     return { prontos, aluguel, k, valor: prontos || aluguel ? k * (prontos ? prontos.valor : 0) + (1 - k) * (aluguel ? aluguel.valor : 0) : null };
@@ -168,7 +173,7 @@ function valorarConstruido(im, vendas, alugueis, terreno) {
     bruta, usoBase, partes: partesLidas, n, k: base.k, amostras, alargou: alarga.nivel,
     prontos: prontos && { ...prontos, m2: prontos.m2 },
     aluguel: aluguel && { ...aluguel, pago: !!(im.renda.aluguel && !im.renda.estimado), informado: !!im.renda.aluguel, usos: rendas.usos },
-    alugueisLidos: rendas.serve, sobraM2, sobra, custo, terrenoManda: false,
+    alugueisLidos: rendas.serve, aluguelSolto: solto, sobraM2, sobra, custo, terrenoManda: false,
   };
   fora.push(...rendas.fora);
   if (base.valor == null) {
@@ -181,16 +186,13 @@ function valorarConstruido(im, vendas, alugueis, terreno) {
     if (terreno.situacao === 'preco') { manda = true; valor = terreno.valor; avisos.push('O terreno vazio vale mais que o imóvel como está: o valor é o do terreno.'); }
     else avisos.push('O terreno vazio pode valer mais que o imóvel como está. Faltam ofertas de terreno para confirmar.');
   }
-  // Cinco aluguéis de R$ 7 a R$ 51 por m² dão um valor do meio que muda com um anúncio só: o espalhamento abre a faixa.
-  const doUso = rendas.usos[usoBase] || rendas.usos.loja;
-  const margemAluguel = aluguel && !im.renda.aluguel && doUso ? margem80(doUso.amostras.map((a) => a.exato)) : 0;
   const dif = prontos && aluguel ? Math.abs(prontos.valor / aluguel.valor - 1) : null;
   if (!prontos) { situacao = 'faixa'; avisos.push(`Só ${n === 1 ? '1 oferta pronta serve' : n ? `${n} ofertas prontas servem` : 'o aluguel serviu, sem oferta pronta'}. Com 3 dá para sugerir um preço.`); }
   else if (!aluguel && n < 5) { situacao = 'faixa'; avisos.push(`Sem a conta do aluguel, são precisas 5 ofertas prontas para um preço, e há ${n}.`); }
   // Quando o terreno decide, o desencontro das duas contas não muda o valor.
   if (dif > 0.5 && !manda) { situacao = 'faixa'; avisos.push(`As duas contas não combinam: ${milhoes(prontos.valor)} pelas ofertas e ${milhoes(aluguel.valor)} pelo aluguel. Por isso só a faixa.`); }
-  if (margemAluguel > ALUGUEL_ESPALHADO) avisos.push(`Os aluguéis pedem preços muito diferentes, de R$ ${n0(Math.min(...doUso.amostras.map((a) => a.exato)))} a R$ ${n0(Math.max(...doUso.amostras.map((a) => a.exato)))} por m². Mais anúncios de loja parecida, ou o aluguel pago, firmam o valor.`);
-  if (prontos && !aluguel) avisos.push('Faltam aluguéis para a segunda conta: são precisos 5 anúncios de loja.');
+  if (solto) avisos.push(`Os aluguéis pedem preços muito diferentes, de R$ ${n0(solto.minimo)} a R$ ${n0(solto.maximo)} por m², e ficaram fora da conta. O aluguel pago hoje, se houver, firma o valor.`);
+  else if (prontos && !aluguel) avisos.push('Faltam aluguéis para a segunda conta: são precisos 5 anúncios de loja.');
   if (custo && !manda && valor > 1.25 * custo.valor) avisos.push(`O valor passa do custo de fazer outro igual, ${milhoes(custo.valor)}. Confira as amostras.`);
 
   // Faixa: a menor e a maior entre a área mínima e a máxima, as duas contas e a margem das ofertas.
@@ -203,7 +205,7 @@ function valorarConstruido(im, vendas, alugueis, terreno) {
 
   // Confiança média sem documento nenhum. Alta só com área medida, aluguel pago e três vendas fechadas.
   const folga = Math.max(0, ...['min', 'max'].map((k) => Math.abs(soma(partes.map((p) => p[k] || p.area)) / bruta - 1)));
-  const boa = !manda && situacao === 'preco' && n >= 8 && dif != null && dif <= 0.20 && prontos.margem <= 0.20 && margemAluguel <= ALUGUEL_ESPALHADO && folga <= 0.30;
+  const boa = !manda && situacao === 'preco' && n >= 8 && dif != null && dif <= 0.20 && prontos.margem <= 0.20 && folga <= 0.30;
   const fechadas = dentro.filter((a) => a.natureza === 'fechado').length;
   const confianca = !boa ? 'baixa' : im.areaMedida && saida.aluguel.pago && fechadas >= 3 ? 'alta' : 'media';
 
@@ -237,7 +239,7 @@ function passosDe(c, im) {
   if (c.sobra) l.push({ nome: 'Terreno que sobra', valor: c.sobra, como: `${n0(c.sobraM2)} m² além do dobro da área térrea, pelo preço do terreno.` });
   if (c.valor && c.valor.sugerido) {
     const juntas = c.terrenoManda ? `O terreno vazio vale mais que o imóvel como está, de ${milhoes(c.comoEsta)}. Então o valor é o do terreno.`
-      : c.prontos && c.aluguel ? (c.k === 1 / 2 ? 'Média das duas contas' : 'Um terço das ofertas, que são poucas, e dois terços do aluguel') + (c.sobra ? ', mais o terreno que sobra.' : '.') : 'Só as ofertas prontas, por falta de aluguéis para comparar.';
+      : c.prontos && c.aluguel ? (c.k === 1 / 2 ? 'Média das duas contas' : 'Um terço das ofertas, que são poucas, e dois terços do aluguel') + (c.sobra ? ', mais o terreno que sobra.' : '.') : c.aluguelSolto ? 'Só as ofertas prontas: os aluguéis variam demais para entrar na conta.' : 'Só as ofertas prontas, por falta de aluguéis para comparar.';
     const custo = c.custo && !c.terrenoManda ? ` O custo do terreno mais as construções usadas, de ${milhoes(c.custo.valor)}, fica ${c.custo.valor < c.valor.minimo ? 'abaixo da' : c.custo.valor > c.valor.maximo ? 'acima da' : 'dentro da'} faixa.` : '';
     l.push({ nome: 'Valor estimado', valor: c.valor.sugerido, como: juntas + custo, fim: true });
   }

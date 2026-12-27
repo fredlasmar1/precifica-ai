@@ -95,7 +95,7 @@ function conteudo(r) {
     if (k.aluguel && !k.aluguel.informado) criterios.push(`**Aluguel por m²:** ${lista(Object.entries(k.aluguel.usos).map(([u, x]) => `${NOME[u].toLowerCase()} R$ ${dec(x.m2, 2)}, valor do meio de ${x.n} anúncios`))}. Uso sem cinco anúncios leva uma parte do valor da loja.`);
     if (k.aluguel) criterios.push(`**Do aluguel ao valor:** ${k.aluguel.pago ? '' : `${n0(im.renda.negociacao)}% de negociação, `}${n0(im.renda.vacancia)}% do tempo vago e renda de ${String(im.renda.taxa).replace('.', ',')}% ao ano.`);
     if (k.custo) criterios.push(`**Conferência pelo custo:** terreno de ${milhoes(k.custo.terreno)} mais ${n0(im.construcoes.resta)}% dos ${milhoes(k.custo.novo)} que custaria construir (CUB de Goiás, setembro de 2026, ${rs(CUSTO.loja)} por m² de loja) dão ${milhoes(k.custo.valor)}. Não entra na média.`);
-    criterios.push(`**Faixa:** ${k.terrenoManda ? '15% para cada lado.' : `a menor e a maior entre a área mínima e a máxima, as duas contas e uma margem de ${n0(k.margem * 100)}%.`}`);
+    criterios.push(`**Faixa:** ${k.terrenoManda ? '15% para cada lado.' : `a menor e a maior entre a área mínima e a máxima${k.prontos && k.aluguel ? ', as duas contas' : ''} e uma margem de ${n0(k.margem * 100)}%.`}`);
   }
   if (!k || k.terrenoManda) {
     criterios.push('**Terreno:** média de duas comparações. No bairro, a média das ofertas, ajustadas pela rua. Na cidade, o valor do meio das áreas de metade a duas vezes o tamanho, sem ajuste de local, em bairros de 40% a 250% do valor da planta.');
