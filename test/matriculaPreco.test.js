@@ -73,6 +73,10 @@ test('Casa pode ir ao cliente só com fila cheia, 12 do bairro e acabamento méd
   // Vão no meio da fila: a confiança é média, mas o preço anda se a busca trouxer outros anúncios.
   nao(casaDe(comVao), /Com outros anúncios, o preço pode mudar \d+%/);
   assert.equal(casaDe(comVao).confianca, 'media');
+  // Tamanho: só de 120 a 200 m², inclusive. Os anúncios são os mesmos.
+  const de = (area) => casaDe(cheia, { partes: [{ uso: 'casa', area }] });
+  for (const area of [120, 200]) assert.equal(de(area).cliente.pode, true, `${area} m²`);
+  for (const area of [80, 119, 201, 280]) { nao(de(area), /Só casas de 120 a 200 m² foram testadas/); assert.ok(de(area).valor.sugerido, `${area} m²: o preço continua saindo`); }
   // Matrícula com a mesma casa recebe o mesmo aviso.
   const daMatricula = paraImovel(leitura({ tipo: 'casa', bairro: 'Vila Jaiara', rua: null, numero: null, areaTerreno: 300, construcao: 'averbada', areaConstruida: 150 })).imovel;
   assert.equal(casaDe(cheia, daMatricula).cliente.pode, true);

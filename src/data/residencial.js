@@ -28,6 +28,7 @@ const RUA = [0.5, 2], PESO_LOCAL = 0.5;
 const LOTE = 1 / 4, LOTE_LIMITES = [0.8, 1.25];   // terreno maior vale mais, mas pouco: raiz quarta da diferença
 const FOLGA_MIN = 0.10, FIRME = 0.15;             // faixa de até 15% para cada lado é preço firme
 const CASAS_PARA_CLIENTE = 12, TROCA = 0.08;      // para o preço de casa ir ao cliente
+const AREA_TESTADA = [120, 200];                  // m² de construção com anúncios de tamanho próximo nos testes
 
 /** Valor na posição q da fila (0 a 1), já ordenada. */
 function naFila(v, q) {
@@ -136,6 +137,9 @@ function passosResidencial(c, im) {
  * escolhida, e mudou 13% onde há um vão no meio dela. Por isso conta o quanto o preço andaria se a
  * busca trouxesse outros anúncios (`troca`), além do número de casas e da confiança.
  *
+ * A área fica de 120 a 200 m²: a busca foi feita com 150, e, com os mesmos anúncios, a conta segue
+ * firme nas duas pontas. Fora disso há poucos anúncios de tamanho próximo.
+ *
  * Simples e alto padrão usam as pontas da fila e não foram medidos. Apartamento depende do prédio:
  * no mesmo bairro, a mesma área pede de R$ 290 a 650 mil.
  */
@@ -144,6 +148,7 @@ function paraCliente(c, imovel) {
   const espalhado = `${t.artigo === 'as' ? 'As' : 'Os'} ${t.varios} parecid${t.artigo} do bairro pedem preços muito diferentes: de R$ ${n0(c.espalha.baixo)} a R$ ${n0(c.espalha.alto)} por m².`;
   if (c.residencial !== 'casa') return nao(c.espalha.folga > FIRME ? espalhado : 'O preço de apartamento depende muito do prédio. Use para ter uma ideia.');
   if (c.noBairro < CASAS_PARA_CLIENTE) return nao(`${c.noBairro === 1 ? 'Só 1 casa do bairro entrou' : c.noBairro ? `Só ${c.noBairro} casas do bairro entraram` : 'Nenhuma casa do bairro entrou'} na conta. São precisas ${CASAS_PARA_CLIENTE}.`);
+  if (c.bruta < AREA_TESTADA[0] || c.bruta > AREA_TESTADA[1]) return nao(`Só casas de ${AREA_TESTADA[0]} a ${AREA_TESTADA[1]} m² foram testadas, e a sua tem ${n0(c.bruta)}. Use para ter uma ideia.`);
   if (c.terrenoManda) return nao('O terreno vazio vale mais que a casa como está. Confira antes de mandar.');
   if (c.confianca === 'baixa') return nao(espalhado);
   if (imovel.acabamento !== 'medio') return nao(`Só o acabamento médio foi testado. Para ${imovel.acabamento === 'alto' ? 'alto padrão' : 'casa simples'}, use para ter uma ideia.`);
