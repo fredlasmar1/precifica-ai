@@ -36,7 +36,7 @@ const ALUGUEL_ESPALHADO = 0.20;               // acima disso o valor do meio mud
 const ESPERA = { meses: 24, taxa: 0.12 };     // vender em partes demora: em média um ano, a 12%
 // CUB de Goiás, setembro de 2026 (Sinduscon-GO): CSL-8 normal e galpão industrial; cobertura leve é meio galpão.
 const CUSTO = { loja: 2219.73, andar: 2219.73, galpao: 1259.12, cobertura: 629.56 };
-const NOME = { loja: 'Loja térrea', andar: 'Andar de cima', galpao: 'Galpão', cobertura: 'Cobertura de carros' };
+const NOME = { casa: 'Casa', apartamento: 'Apartamento', loja: 'Loja térrea', andar: 'Andar de cima', galpao: 'Galpão', cobertura: 'Cobertura de carros' };
 
 const passoDe = (v) => (v >= 5e6 ? 5e5 : v >= 1e6 ? 1e5 : 1e4);
 const redondo = (v) => Math.round(v / passoDe(v)) * passoDe(v);
@@ -54,6 +54,7 @@ function alargar(lista, bastam = MIN_BUSCA) {
 /** Motivo para uma oferta pronta não servir, ou null. */
 function motivoPronto(a, im, usoBase) {
   if (!a.construida) return a.area ? 'Não diz a área construída.' : 'Falta a área construída.';
+  if (a.uso === 'casa' || a.uso === 'apartamento') return 'É imóvel de morar, e esta conta é de imóvel comercial.';
   if (a.uso === 'sala' || a.uso === 'andar') return 'Sala em prédio não se compara com loja nem com prédio inteiro.';
   if (a.construida < AREA_MIN) return `Pequena demais: ${n0(a.construida)} m². Abaixo de ${AREA_MIN} m² o preço por m² é outro.`;
   if (usoBase === 'galpao' && a.uso !== 'galpao') return 'O seu imóvel é galpão, e este não é.';

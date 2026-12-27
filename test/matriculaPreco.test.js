@@ -1,0 +1,78 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { calcular } = require('../src/data/amostragem');
+const { paraImovel, semPessoais, numero } = require('../src/data/matriculaPreco');
+
+// Tudo aqui é inventado: nomes, números e anúncios.
+const HOJE = new Date('2026-12-27T12:00:00Z');
+const ad = (uso, bairro) => (i, m, preco, x) => ({ id: `${uso}${i}`, origem: 'busca', fonte: 'x', url: `https://exemplo.com/${uso}${i}`, negocio: 'venda', uso, bairro, cidade: 'Anápolis', data: '2026-11-01', preco, [uso === 'terreno' ? 'area' : 'construida']: m, ...x });
+const doze = (f, base, m2) => Array.from({ length: 12 }, (_, i) => f(i, base + i * 4, Math.round((base + i * 4) * m2 * (0.94 + i * 0.01))));
+const leitura = (x) => ({ ehMatricula: true, bairro: 'Jardim Europa', cidade: 'Anápolis-GO', rua: 'Rua Um', numero: '10', areaTerreno: 360, construcao: 'nenhuma', onus: [], ...x });
+const digitado = (x) => ({ cidade: 'Anápolis', bairro: 'Jardim Europa', frentes: [{ rua: 'Rua Um, 10', medida: 0 }], ...x });
+
+test('Matrícula ou digitado: o mesmo imóvel dá a mesma resposta, em todos os tipos', () => {
+  const casos = [
+    ['lote', leitura({ tipo: 'terreno' }), digitado({ tipo: 'terreno', area: 360, partes: [] }), doze(ad('terreno', 'Jardim Europa'), 340, 750)],
+    ['casa', leitura({ tipo: 'casa', construcao: 'averbada', areaConstruida: '150,50' }), digitado({ tipo: 'casa', area: 360, partes: [{ uso: 'casa', area: 150.5 }] }), doze(ad('casa', 'Jardim Europa'), 120, 3800)],
+    ['apartamento', leitura({ tipo: 'apartamento', areaPrivativa: '74,8500', areaTerreno: 2450, bairro: 'Bairro Jundiaí' }), digitado({ tipo: 'apartamento', bairro: 'Jundiaí', area: 0, partes: [{ uso: 'apartamento', area: 74.85 }] }), doze(ad('apartamento', 'Jundiaí'), 60, 6000)],
+    ['galpão', leitura({ tipo: 'galpao', construcao: 'averbada', areaConstruida: 500, areaTerreno: 900 }), digitado({ tipo: 'galpao', area: 900, partes: [{ uso: 'galpao', area: 500 }] }), doze(ad('galpao', 'Jardim Europa'), 400, 1800)],
+    ['prédio', leitura({ tipo: 'predio', construcao: 'averbada', areaConstruida: 503, areaTerreno: 412.5, partes: [{ uso: 'terreo', area: 298 }, { uso: 'andar', area: 205 }] }),
+      digitado({ tipo: 'comercial', area: 412.5, partes: [{ uso: 'loja', area: 298 }, { uso: 'andar', area: 205 }] }), doze(ad('loja', 'Jardim Europa'), 200, 3000)],
+  ];
+  for (const [nome, l, d, anuncios] of casos) {
+    const daMatricula = calcular(paraImovel(l).imovel, anuncios, HOJE), aMao = calcular(d, anuncios, HOJE);
+    assert.ok(aMao.valor && aMao.valor.sugerido, `${nome}: saiu preço`);
+    assert.deepStrictEqual(daMatricula, aMao, nome);
+  }
+});
+
+test('Construção que o papel não mede nunca some sem aviso', () => {
+  const citada = paraImovel(leitura({ tipo: 'casa', construcao: 'citada' }));
+  assert.equal(citada.construcao, 'falta'); assert.equal(citada.imovel.tipo, 'casa'); assert.deepEqual(citada.imovel.partes, []);
+  assert.match(citada.conferir.map((x) => x.texto).join(' '), /não diz a área dela/);
+  // Averbada sem a área é o mesmo caso.
+  assert.equal(paraImovel(leitura({ tipo: 'casa', construcao: 'averbada', areaConstruida: null })).construcao, 'falta');
+  // Só o lote no papel: o app pergunta, porque a casa pode não estar averbada.
+  assert.equal(paraImovel(leitura({ tipo: 'terreno' })).construcao, 'pergunta');
+  // Quem quer só o lote recebe o preço, com o aviso de que falta a construção.
+  const r = calcular({ bairro: 'Jardim Europa', area: 360, partes: [], construcaoSemArea: true }, doze(ad('terreno', 'Jardim Europa'), 340, 750), HOJE);
+  assert.equal(r.cliente.pode, false); assert.match(r.cliente.motivo, /área dela não entrou/); assert.match(r.falta[0], /só do lote/);
+});
+
+test('Lê o que matrícula antiga traz: medidas no lugar da área, nome do loteamento, dúvida', () => {
+  const l = paraImovel(leitura({ areaTerreno: null, bairro: 'Loteamento denominado Vila Jayara', medidas: { frente: '11,00 metros', fundos: '11,00 metros', ladoDireito: '29,50 m', ladoEsquerdo: '30,50 m' }, parteDoLote: true, anoUltimoAto: 1979, duvidas: ['rua'], onus: ['hipoteca'] }));
+  assert.equal(l.imovel.area, 330); assert.equal(l.imovel.bairro, 'Vila Jaiara'); assert.equal(l.imovel.frentes[0].medida, 11);
+  const t = l.conferir.map((x) => x.texto).join('\n');
+  for (const re of [/pelas medidas/, /parte de um lote/, /1979/, /Difícil de ler: rua/, /hipoteca/]) assert.match(t, re);
+  assert.equal(numero('1.234,56'), 1234.56); assert.equal(numero('2.450'), 2450); assert.equal(numero('74,8500'), 74.85);
+});
+
+test('Nome e CPF: a leitura não devolve, e o Histórico não guarda documento', () => {
+  const l = paraImovel(leitura({ rua: 'Rua Um, CPF 000.000.000-00', onus: ['penhora em favor de 11.111.111/1111-11'], proprietarios: [{ nome: 'FULANO INVENTADO', documento: '000.000.000-00' }] }));
+  assert.doesNotMatch(JSON.stringify(l), /000\.000|11\.111|FULANO/);
+  const g = semPessoais({ valor: 10, quando: new Date(0), matricula: { proprietarios: [{ nome: 'Fulano', documento: '000.000.000-00' }], atos: [{ resumo: 'vendeu a Beltrana, CPF 111.111.111-11, e à firma 11.111.111/1111-11' }] } });
+  assert.doesNotMatch(JSON.stringify(g), /\d{3}\.\d{3}\.\d{3}|\/1111|"documento"/); assert.equal(g.valor, 10); assert.ok(g.quando instanceof Date);
+});
+
+test('Casa e apartamento: acabamento muda o lugar na fila, e o app não libera para o cliente', () => {
+  const casas = [2300, 2600, 2900, 3200, 3500, 3800, 4100, 4400, 4700, 5000].map((m2, i) => ad('casa', 'Vila Jaiara')(i, 140 + i, (140 + i) * m2));
+  const im = (acabamento) => calcular({ bairro: 'Vila Jaiara', area: 300, acabamento, partes: [{ uso: 'casa', area: 150 }] }, casas, HOJE);
+  const [s, m, a] = ['simples', 'medio', 'alto'].map(im);
+  assert.ok(s.valor.sugerido < m.valor.sugerido && m.valor.sugerido < a.valor.sugerido);
+  assert.ok(m.valor.minimo < m.valor.sugerido && m.valor.sugerido < m.valor.maximo);
+  assert.equal(m.cliente.pode, false); assert.match(m.cliente.motivo, /preços muito diferentes/);
+  // Preços próximos ainda não bastam: entre buscas o preço muda.
+  const iguais = calcular({ bairro: 'Vila Jaiara', partes: [{ uso: 'casa', area: 150 }] }, doze(ad('casa', 'Vila Jaiara'), 130, 3500), HOJE);
+  assert.equal(iguais.cliente.pode, false); assert.match(iguais.cliente.motivo, /de uma busca para outra/);
+});
+
+test('Casa não se mistura com loja nem com lote, e apartamentos iguais do mesmo prédio contam', () => {
+  const casas = doze(ad('casa', 'Vila Jaiara'), 130, 3500), loja = ad('loja', 'Vila Jaiara')(99, 150, 900000), lote = ad('casa', 'Jaiara')(98, 300, 330000);
+  const r = calcular({ bairro: 'Vila Jaiara', partes: [{ uso: 'casa', area: 150 }] }, [...casas, loja, lote], HOJE);
+  assert.match(r.fora.find((a) => a.id === 'loja99').motivo, /Não é casa/);
+  assert.match(r.fora.find((a) => a.id === 'casa98').motivo, /pode ser a do terreno/);
+  const comercial = calcular({ bairro: 'Vila Jaiara', partes: [{ uso: 'loja', area: 150 }] }, casas, HOJE);
+  assert.match(comercial.fora[0].motivo, /imóvel de morar/);
+  const predio = [520, 545, 570, 595, 620].map((p, i) => ad('apartamento', 'Jundiaí')(i, 75, p * 1000, { endereco: 'Avenida Inventada, 500', condominio: true }));
+  assert.equal(calcular({ bairro: 'Jundiaí', partes: [{ uso: 'apartamento', area: 75 }] }, predio, HOJE).construido.n, 5);
+});

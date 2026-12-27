@@ -273,5 +273,5 @@ test('O app diz se o preço pode ir para o cliente, e por quê', () => {
   const poucos = calcular(im, firmes.slice(0, 6), HOJE);
   assert.equal(poucos.cliente.pode, false); assert.match(poucos.cliente.motivo, /Só 6 ofertas/);
   const loja = calcular({ bairro: 'Centro', partes: [{ uso: 'loja', area: 200 }] }, [], HOJE);
-  assert.equal(loja.cliente.pode, false); assert.match(loja.cliente.motivo, /só preço de terreno/);
+  assert.equal(loja.cliente.pode, false); assert.match(loja.cliente.motivo, /imóvel comercial ainda muda/);
 });
