@@ -54,7 +54,7 @@ Terreno mais construção usada serve só para conferir. Se o terreno vazio vale
 
 **Terreno**, ou imóvel com construção menor que 20% dele (`src/data/amostragem.js`): média das ofertas do bairro com o valor do meio das áreas de porte parecido na cidade. O local compara rua com rua pela planta de 2023 (`pgvRuasCentro.js`, só o Centro de Anápolis) e, sem rua, a mediana do bairro.
 
-Com menos de 3 ofertas, ou com as duas contas mais de 50% distantes, sai só a faixa ou nada. Os pesos ficam em `PADRAO` e podem ser trocados na tela, em Mais detalhes.
+Aluguéis que variam demais (margem acima de 20%) ficam fora da conta quando há 5 ofertas ou mais. Com menos de 3 ofertas, ou com as duas contas mais de 50% distantes, sai só a faixa ou nada. Os pesos ficam em `PADRAO` e podem ser trocados na tela, em Mais detalhes.
 
 **Busca** (`src/data/buscaAmostras.js`): até três grupos, prontos à venda, aluguéis e terrenos, só os que a conta usa. Cada grupo faz duas pesquisas na Perplexity e uma leitura no Claude; com menos de 5 ofertas ou 8 aluguéis que sirvam no bairro, repete nos vizinhos e na cidade. O custo de cada busca aparece na tela e fica guardado.
 

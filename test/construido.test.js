@@ -95,12 +95,15 @@ test('aluguel que serve mas não basta aparece na lista com o motivo', () => {
   assert.equal(r.fora.filter((a) => /são precisos 5 anúncios/.test(a.motivo)).length, 2);
 });
 
-test('aluguéis espalhados demais: a confiança cai, a faixa abre e o aviso diz por quê', () => {
+test('aluguéis espalhados demais ficam fora: o preço sai das ofertas e não muda com um anúncio', () => {
   const soltos = [8, 18, 20, 40, 51].map((m, i) => ({ ...ALUGUEIS[i], preco: m * ALUGUEIS[i].construida }));
-  const junto = calcular(LOJA, TODAS, HOJE), solto = calcular(LOJA, [...VENDAS, ...soltos], HOJE);
-  assert.deepEqual([junto.confianca, solto.confianca], ['media', 'baixa']);
-  assert.ok(solto.valor.maximo - solto.valor.minimo > junto.valor.maximo - junto.valor.minimo);
-  assert.match(solto.falta.join(' '), /preços muito diferentes, de R\$ 8 a R\$ 51 por m²/);
+  const caro = { ...ALUGUEIS[5], preco: 83 * ALUGUEIS[5].construida };
+  const so = calcular(LOJA, VENDAS, HOJE), r = calcular(LOJA, [...VENDAS, ...soltos], HOJE), mais = calcular(LOJA, [...VENDAS, ...soltos, caro], HOJE);
+  assert.deepEqual([r.valor, mais.valor, r.confianca], [so.valor, so.valor, 'baixa']);
+  assert.match(r.falta.join(' '), /de R\$ 8 a R\$ 51 por m², e ficaram fora da conta/);
+  assert.equal(r.fora.filter((a) => /pedem preços muito diferentes/.test(a.motivo)).length, 5);
+  // Com o aluguel pago hoje, as duas contas voltam.
+  assert.ok(calcular({ ...LOJA, aluguel: 4500 }, [...VENDAS, ...soltos], HOJE).construido.aluguel.pago);
 });
 
 test('menos de oito aluguéis no bairro chamam os vizinhos; com oito, os de fora ficam na lista com o motivo', () => {

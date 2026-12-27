@@ -580,14 +580,14 @@ function calcular(imovelBruto, amostrasBrutas, hoje = new Date()) {
 
   const c = valorarConstruido(imovel, g.pronto, g.aluguel, t && t.situacao !== 'insuficiente' ? { situacao: t.situacao, m2: t.exato, valor: t.exato * imovel.area } : null);
   const doAluguel = c.aluguel && !c.aluguel.informado ? Object.values(c.aluguel.usos).flatMap((u) => u.amostras) : [];
-  if (c.alugueisLidos) semUso(c.alugueisLidos.filter((a) => !doAluguel.some((x) => x.id === a.id)), c.aluguel && c.aluguel.informado ? 'Não precisou: a conta usa o aluguel que você informou.' : (a) => (doAluguel.some((x) => x.uso === a.uso) ? 'Fica em outro bairro, e os aluguéis mais perto já bastam.' : 'Serve, mas são precisos 5 anúncios do mesmo uso para fechar a conta do aluguel.'));
+  if (c.alugueisLidos) semUso(c.alugueisLidos.filter((a) => !doAluguel.some((x) => x.id === a.id)), c.aluguel && c.aluguel.informado ? 'Não precisou: a conta usa o aluguel que você informou.' : c.aluguelSolto ? 'Fora da conta: os aluguéis pedem preços muito diferentes entre si.' : (a) => (doAluguel.some((x) => x.uso === a.uso) ? 'Fica em outro bairro, e os aluguéis mais perto já bastam.' : 'Serve, mas são precisos 5 anúncios do mesmo uso para fechar a conta do aluguel.'));
   return saida({
     partida: 'construido', passos: passosDe(c, imovel), imovel, situacao: c.situacao, confianca: c.confianca, valor: c.valor, construido: c, comparacoes: t ? t.comparacoes : [],
     terreno: t && t.situacao !== 'insuficiente' ? t : null, obra: null, falta: c.avisos,
     m2: c.valor ? { minimo: Math.round(c.valor.minimo / c.bruta), sugerido: c.valor.sugerido && Math.round(c.valor.sugerido / c.bruta), maximo: Math.round(c.valor.maximo / c.bruta) } : null,
     usadas: [...c.amostras, ...doAluguel, ...(t && t.situacao !== 'insuficiente' ? t.usadas.filter((a) => !c.amostras.some((x) => x.id === a.id)) : [])],
     fora: [...c.fora.filter((a) => !(a.area && a.valorConstrucao)), ...(t ? t.fora : terrenos.map((a) => ({ ...a, motivo: 'Terreno: serve só para conferir, quando você informa a área do seu.' }))), ...c.fora],
-    metodo: 'O valor é a média de duas contas: o valor do meio dos imóveis prontos à venda e o que o aluguel sustenta. O terreno com o custo da construção usada é só conferência. É estimativa por aproximação, não laudo.',
+    metodo: (c.prontos && !c.aluguel ? 'O valor é o do meio dos imóveis prontos à venda.' : 'O valor é a média de duas contas: o valor do meio dos imóveis prontos à venda e o que o aluguel sustenta.') + ' O terreno com o custo da construção usada é só conferência. É estimativa por aproximação, não laudo.',
   });
 }
 
