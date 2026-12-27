@@ -210,7 +210,7 @@
     const im = r.imovel, v = r.valor, k = r.construido;
     if (!v) {
       return `<div class="am-sem"><b>Ainda não dá para dar um preço</b>${k && k.custo ? `<span>Como referência, o terreno mais o que resta das construções custa ${total(k.custo.valor)}. Isso não é avaliação.</span>`
-        : r.observado ? `<span>As amostras que servem pedem de ${rs(r.observado.minimo)} a ${rs(r.observado.maximo)} por m², antes dos ajustes. Isso não é avaliação.</span>` : ''}</div>`;
+        : r.observado && !(k && k.residencial) ? `<span>As amostras que servem pedem de ${rs(r.observado.minimo)} a ${rs(r.observado.maximo)} por m², antes dos ajustes. Isso não é avaliação.</span>` : ''}</div>`;
     }
     const area = k ? k.bruta : im.area, por = v.sugerido ? rs(v.sugerido / area) : `${rs(v.minimo / area)} a ${rs(v.maximo / area)}`;
     return `<div class="px-hero"><div class="lbl">${v.sugerido ? 'Preço de referência pela amostra' : 'Faixa de preço pela amostra'}, ${k && k.residencial ? (k.residencial === 'casa' ? 'casa com o terreno' : 'apartamento') : k || r.obra ? 'terreno e construções' : 'só o terreno'}</div>
@@ -264,7 +264,7 @@
       const al = r.usadas.filter((a) => a.negocio === 'aluguel');
       grupo('aluguel', 'Aluguéis', al, `${al.length}${k.aluguel && k.aluguel.usos.loja ? `, meio ${m2De(k.aluguel.usos.loja.m2)}/m²` : ''}`);
     }
-    if (!k || r.terreno) for (const id of ['bairro', 'porte']) { const c = de(id); if (c) grupo(id, id === 'porte' ? 'Terrenos de porte parecido' : k ? 'Terrenos, para conferir' : 'Terrenos do bairro', c.amostras, `${c.n}, ${id === 'porte' ? 'meio' : 'média'} ${rs(c.m2)}/m²${c.entra ? '' : ', não entrou'}`); }
+    if (!k || (r.terreno && !k.residencial)) for (const id of ['bairro', 'porte']) { const c = de(id); if (c) grupo(id, id === 'porte' ? 'Terrenos de porte parecido' : k ? 'Terrenos, para conferir' : 'Terrenos do bairro', c.amostras, `${c.n}, ${id === 'porte' ? 'meio' : 'média'} ${rs(c.m2)}/m²${c.entra ? '' : ', não entrou'}`); }
     grupo('fora', 'Ficaram de fora', r.fora, String(r.fora.length));
     return g.length ? `<div class="px-sec"><h3>Anúncios</h3>${g.join('')}</div>` : '';
   }
