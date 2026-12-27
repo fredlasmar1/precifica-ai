@@ -36,7 +36,7 @@ test('PDF do cliente: valor, validade de 90 dias, limites, sem os detalhes técn
   const r = calcular(IMOVEL, AMOSTRAS, hoje);
   await gerarAmostragemPdf(r, { hoje, cliente: 'Cliente de teste' });
   const t = texto();
-  assert.match(t, /VALOR DE MERCADO ESTIMADO, TERRENO E CONSTRUÇÕES/);
+  assert.match(t, /PREÇO ESTIMADO POR AMOSTRAGEM, TERRENO E CONSTRUÇÕES/);
   assert.match(t, /Cliente de teste/);
   assert.match(t, /25\/03\/2027/);
   assert.match(t, /(não é|Não é) laudo/i);
@@ -70,7 +70,7 @@ test('Um valor só: o mesmo na capa, na tabela das partes e no último passo da 
   const [p1, p2] = Caderno.ultimo.paginas.map((p) => p.map((i) => i.t));
   const num = (t) => Math.round(parseFloat(t.replace(/[^\d,]/g, '').replace(',', '.')) * (/mil$/.test(t) ? 0.01 : 10));
   const valor = Math.round(r.valor.sugerido / 1e5);
-  assert.equal(num(p1[p1.findIndex((t) => t.startsWith('VALOR DE MERCADO')) + 1]), valor);
+  assert.equal(num(p1[p1.findIndex((t) => t.startsWith('PREÇO ESTIMADO POR AMOSTRAGEM')) + 1]), valor);
   assert.equal(num(p2[p2.indexOf('Total') + 2]), valor);
   assert.equal(num(p2.filter((t) => /^R\$ [\d,]+ mi$/.test(t)).at(-1)), valor);
 });
@@ -83,5 +83,16 @@ test('Nenhuma página sai em branco, com preço, com faixa ou só com área cons
     // O cabeçalho e o rodapé somam seis textos.
     for (const p of Caderno.ultimo.paginas) assert.ok(p.length > 12, JSON.stringify(p.map((i) => i.t)));
     assert.doesNotMatch(texto(), /undefined|NaN|null/);
+  }
+});
+
+test('Os dois PDFs saem como pesquisa de preços, com o endereço de hoje, e negam ser laudo', async () => {
+  for (const im of [IMOVEL, { bairro: 'Centro', area: 4900 }]) for (const versao of ['cliente', 'tecnica']) {
+    await gerarAmostragemPdf(calcular(im, AMOSTRAS, hoje), { hoje, versao });
+    const t = texto(), paginas = Caderno.ultimo.paginas.map((p) => p.map((i) => i.t).join('\n'));
+    for (const p of paginas) { assert.match(p, /Pesquisa de Preços por Amostragem/); assert.match(p, /Av\. Mato Grosso, 564, sala 02, Jundiaí/); }
+    assert.doesNotMatch(t, /estudo/i); assert.doesNotMatch(t, /Ville Center|sala 1[68]|valor de mercado/i);
+    assert.match(t.replace(/\s+/g, ' '), /Não é laudo de avaliação nem parecer técnico/);
+    assert.equal((t.match(/laudo|PTAM|parecer/gi) || []).length, 3);
   }
 });

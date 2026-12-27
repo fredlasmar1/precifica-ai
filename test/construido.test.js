@@ -117,7 +117,7 @@ test('menos de oito aluguéis no bairro chamam os vizinhos; com oito, os de fora
 test('bairro com outro nome na planta da Prefeitura pega o valor certo', () => {
   const { lerImovel } = require('../src/data/amostragem');
   const valor = (bairro) => lerImovel({ bairro, partes: [{ uso: 'galpao', area: 500 }] }).pgv.valor;
-  assert.deepEqual(['Vila Jaiara', 'Vila Jayara', 'Nova Vila Jaiara', 'DAIA', 'Jardim das Américas 1', 'Setor Central'].map(valor), [600, 600, 280, 123, 189, 800]);
+  assert.deepEqual(['Vila Jaiara', 'Vila Jayara', 'Nova Vila Jaiara', 'DAIA', 'Jardim das Américas 1ª etapa', 'Jardim das Américas II', 'Jardim das Américas 3', 'Jardim das Américas', 'Setor Central'].map(valor), [600, 600, 280, 123, 416, 310, 189, 189, 800]);
 });
 
 test('ofertas do bairro que variam demais chamam as dos outros bairros até oito', () => {

@@ -292,7 +292,7 @@
       <button class="btn btn-ghost am-cancela" type="button" onclick="AMOSTRAGEM.fechar()">Cancelar</button></form>`;
   }
 
-  /** Dois papéis do mesmo estudo. A assinatura nunca fica lembrada: é marcada em cada PDF. */
+  /** Dois papéis da mesma pesquisa. A assinatura nunca fica lembrada: é marcada em cada PDF. */
   function papel(r) {
     if (!r.valor) return '';
     const estudo = [E.imovel.bairro, E.imovel.area, (E.imovel.partes || []).map((p) => p.area), r.imovel.endereco].join('|');
@@ -315,7 +315,7 @@
       const res = await fetch('/api/relatorio-amostragem', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ imovel: E.imovel, amostras: E.amostras, versao, cliente: pdf.cliente, assinar }) });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Não consegui gerar o PDF.');
-      const nome = `estudo-de-valor-${versao}-${E.imovel.bairro}.pdf`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9.]+/g, '-');
+      const nome = `pesquisa-de-precos-${versao}-${E.imovel.bairro}.pdf`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9.]+/g, '-');
       pdf.arquivo = new File([await res.blob()], nome, { type: 'application/pdf' });
       $('am-pdf-assina').checked = false;
       // O iPhone só abre o menu de envio num toque novo, por isso há um segundo botão.

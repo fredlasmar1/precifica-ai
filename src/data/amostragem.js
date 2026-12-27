@@ -70,7 +70,8 @@ function normBairro(b) {
   return s === 'central' ? 'centro' : s.replace(/\bjayara\b/, 'jaiara');
 }
 // Nome do bairro como a planta da Prefeitura escreve. Sem isso, "Vila Jaiara" caía em Nova Jaiara e "DAIA" em Jandaia.
-const OFICIAL = [[/^centro$/, 'Centro'], [/^(vila )?jaiara\b/, 'Vila Jayara'], [/^(daia|distrito agroindustrial)\b/, 'D.A.I.A'], [/^jardim das americas\b/, 'Jardim das Americas III Etapa']];
+const OFICIAL = [[/^centro$/, 'Centro'], [/^(vila )?jaiara\b/, 'Vila Jayara'], [/^(daia|distrito agroindustrial)\b/, 'D.A.I.A'],
+  [/^jardim das americas (1|i)\b/, 'Jardim das Americas I Etapa.'], [/^jardim das americas (2|ii)\b/, 'Jardim das Americas II Etapa'], [/^jardim das americas\b/, 'Jardim das Americas III Etapa']];
 const centro = (b) => { const n = normBairro(b), o = OFICIAL.find(([re]) => re.test(n)); return o ? o[1] : b; };
 const normCidade = (c) => normBairro(c || 'Anápolis');
 
@@ -372,7 +373,7 @@ function lerImovel(b = {}) {
     area: num(b.area),      // terreno; pode faltar em imóvel construído
     descontoOferta,
     descontoMotivo: String(b.descontoMotivo || '').slice(0, 160)
-      || (informado ? 'Desconto que você definiu.' : 'Usa 10%, o desconto de praxe em avaliação.'),
+      || (informado ? 'Desconto que você definiu.' : 'Usa 10%, o desconto de praxe no mercado.'),
     pgvSemRua: num(b.pgvSemRua), areaMedida,
     folga: areaMedida ? 0 : porcento(b.folga, PADRAO.folga, 0, 50),
   };
