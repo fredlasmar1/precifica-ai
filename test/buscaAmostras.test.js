@@ -47,10 +47,10 @@ test('perguntas: no máximo cinco por busca, e só do que a conta usa', () => {
 
 test('busca: soma o gasto de cada grupo, pula aluguel quando ele já é pago, e um grupo que falha não derruba os outros', async () => {
   const original = Module._load, lidos = [];
-  let falhar = '', soSala = false;
+  let falhar = '', soSala = false, quantos = 8;
   Module._load = function (nome, ...r) {
     if (nome === './perplexity') return { CUSTO_BUSCA_USD: 0.005, limparJSON: (t) => t, buscarPaginas: async ({ perguntas }) => { if (falhar && perguntas[0].includes(falhar)) throw new Error('fora do ar'); return [{ url: 'https://exemplo.com/' + perguntas[0], titulo: '', texto: 'Loja 200 m² Centro R$ 500.000' }]; } };
-    if (nome === '../agent/llm') return { iaDisponivel: () => true, completar: async ({ aoGastar, messages }) => { lidos.push(messages[1].content); aoGastar({ entrada: 1000, saida: 100, usd: 0.0015 }); return JSON.stringify({ amostras: Array.from({ length: 6 }, () => ({ p: 1, uso: soSala ? 'sala' : 'loja', construida: 200, area: 200, preco: 500000, bairro: 'Centro' })) }); } };
+    if (nome === '../agent/llm') return { iaDisponivel: () => true, completar: async ({ aoGastar, messages }) => { lidos.push(messages[1].content); aoGastar({ entrada: 1000, saida: 100, usd: 0.0015 }); return JSON.stringify({ amostras: Array.from({ length: quantos }, () => ({ p: 1, uso: soSala ? 'sala' : 'loja', construida: 200, area: 200, preco: 500000, bairro: 'Centro' })) }); } };
     if (nome === './database') return { buscarFechamentos: async () => [] };
     if (nome === './portais') return { scrapingLigado: () => false };
     return original.call(this, nome, ...r);
@@ -67,6 +67,10 @@ test('busca: soma o gasto de cada grupo, pula aluguel quando ele já é pago, e 
     soSala = true;
     assert.equal((await buscarAmostras(lerImovel({ bairro: 'Centro', partes: [{ uso: 'loja', area: 250 }] }))).gasto.leituras, 4);
     soSala = false;
+    // Seis lojas à venda bastam; seis para alugar ainda não.
+    quantos = 6;
+    assert.equal((await buscarAmostras(lerImovel({ bairro: 'Centro', partes: [{ uso: 'loja', area: 250 }] }))).gasto.leituras, 3);
+    quantos = 8;
     falhar = 'para alugar';
     const f = (await buscarAmostras(lerImovel(predio))).fontes.find((x) => x.nome === 'Pesquisa na internet');
     assert.deepEqual([f.ok, f.nota], [true, 'sem aluguéis desta vez']);

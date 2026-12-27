@@ -28,8 +28,10 @@ const RUA = [0.5, 2], FOLGA_RUA = 0.005;      // fora da metade ao dobro é outr
 const AREA_MIN = 80;
 const SOBRA = 2;                              // terreno além do dobro do térreo entra à parte
 const MIN_BUSCA = 5;                          // com menos que isso a comparação sai do bairro
+const BASTAM_ALUGUEIS = 8;                    // aluguel varia muito: com menos de oito no bairro, os vizinhos também entram
 const PORTE_GRANDE = 1000;                    // acima disso, prédio grande de qualquer bairro ajuda
 const ALUGUEL_M2 = [2, 200];                  // R$/m² por mês fora disso é erro de leitura
+const ALUGUEL_ESPALHADO = 0.30;               // acima disso, o valor do meio dos aluguéis depende de poucos anúncios
 const ESPERA = { meses: 24, taxa: 0.12 };     // vender em partes demora: em média um ano, a 12%
 // CUB de Goiás, setembro de 2026 (Sinduscon-GO): CSL-8 normal e galpão industrial; cobertura leve é meio galpão.
 const CUSTO = { loja: 2219.73, andar: 2219.73, galpao: 1259.12, cobertura: 629.56 };
@@ -41,10 +43,10 @@ const areaDe = (ps) => soma(ps.map((p) => p.area));
 const custoNovo = (ps) => soma(ps.map((p) => p.area * CUSTO[p.uso]));
 
 /** Bairro, vizinhos e cidade, nesta ordem: só alarga enquanto faltar amostra. */
-function alargar(lista) {
+function alargar(lista, bastam = MIN_BUSCA) {
   for (const nivel of [0, 1, 2]) {
     const l = lista.filter((a) => a.nivel <= nivel);
-    if (l.length >= MIN_BUSCA || nivel === 2) return { lista: l, nivel: l.length ? Math.max(...l.map((a) => a.nivel)) : 0 };
+    if (l.length >= bastam || nivel === 2) return { lista: l, nivel: l.length ? Math.max(...l.map((a) => a.nivel)) : 0 };
   }
 }
 
@@ -78,7 +80,7 @@ function lerAlugueis(lista, im) {
   }
   const usos = {};
   for (const uso of ['loja', 'andar', 'galpao', 'cobertura']) {
-    const g = alargar(serve.filter((a) => a.uso === uso));
+    const g = alargar(serve.filter((a) => a.uso === uso), BASTAM_ALUGUEIS);
     if (g.lista.length >= MIN_BUSCA) usos[uso] = { m2: mediana(g.lista.map((a) => a.exato)), n: g.lista.length, nivel: g.nivel, amostras: g.lista };
   }
   return { usos, fora, serve };
@@ -179,24 +181,29 @@ function valorarConstruido(im, vendas, alugueis, terreno) {
     if (terreno.situacao === 'preco') { manda = true; valor = terreno.valor; avisos.push('O terreno vazio vale mais que o imóvel como está: o valor é o do terreno.'); }
     else avisos.push('O terreno vazio pode valer mais que o imóvel como está. Faltam ofertas de terreno para confirmar.');
   }
+  // Cinco aluguéis de R$ 7 a R$ 51 por m² dão um valor do meio que muda com um anúncio só: o espalhamento abre a faixa.
+  const doUso = rendas.usos[usoBase] || rendas.usos.loja;
+  const margemAluguel = aluguel && !im.renda.aluguel && doUso ? margem80(doUso.amostras.map((a) => a.exato)) : 0;
   const dif = prontos && aluguel ? Math.abs(prontos.valor / aluguel.valor - 1) : null;
   if (!prontos) { situacao = 'faixa'; avisos.push(`Só ${n === 1 ? '1 oferta pronta serve' : n ? `${n} ofertas prontas servem` : 'o aluguel serviu, sem oferta pronta'}. Com 3 dá para sugerir um preço.`); }
   else if (!aluguel && n < 5) { situacao = 'faixa'; avisos.push(`Sem a conta do aluguel, são precisas 5 ofertas prontas para um preço, e há ${n}.`); }
   // Quando o terreno decide, o desencontro das duas contas não muda o valor.
   if (dif > 0.5 && !manda) { situacao = 'faixa'; avisos.push(`As duas contas não combinam: ${milhoes(prontos.valor)} pelas ofertas e ${milhoes(aluguel.valor)} pelo aluguel. Por isso só a faixa.`); }
+  if (margemAluguel > ALUGUEL_ESPALHADO) avisos.push(`Os aluguéis pedem preços muito diferentes, de R$ ${n0(Math.min(...doUso.amostras.map((a) => a.exato)))} a R$ ${n0(Math.max(...doUso.amostras.map((a) => a.exato)))} por m². Mais anúncios de loja parecida, ou o aluguel pago, firmam o valor.`);
   if (prontos && !aluguel) avisos.push('Faltam aluguéis para a segunda conta: são precisos 5 anúncios de loja.');
   if (custo && !manda && valor > 1.25 * custo.valor) avisos.push(`O valor passa do custo de fazer outro igual, ${milhoes(custo.valor)}. Confira as amostras.`);
 
   // Faixa: a menor e a maior entre a área mínima e a máxima, as duas contas e a margem das ofertas.
   const ext = (k) => conta(partes.map((p) => { const f = p[k] ? p[k] / p.area : 1; return { ...p, area: p.area * f, areaAluguel: p.areaAluguel && !p.areaAluguelFixa ? p.areaAluguel * f : p.areaAluguel }; })).valor + sobra;
-  const margem = Math.max(0.10, prontos ? prontos.margem : 0, situacao === 'faixa' || !prontos || !aluguel ? 0.25 : 0);
+  const juntas = prontos && aluguel ? Math.hypot(base.k * prontos.margem, (1 - base.k) * margemAluguel) : 0;
+  const margem = Math.max(0.10, prontos ? prontos.margem : 0, juntas, situacao === 'faixa' || !prontos || !aluguel ? 0.25 : 0);
   const pontas = manda ? [valor * 0.85, valor * 1.15]
     : [ext('min'), ext('max'), valor * (1 - margem), valor * (1 + margem), prontos && prontos.valor + sobra, aluguel && aluguel.valor + sobra].filter(Boolean);
   const [minimo, maximo] = [redondo(Math.min(...pontas)), redondo(Math.max(...pontas))];
 
   // Confiança média sem documento nenhum. Alta só com área medida, aluguel pago e três vendas fechadas.
   const folga = Math.max(0, ...['min', 'max'].map((k) => Math.abs(soma(partes.map((p) => p[k] || p.area)) / bruta - 1)));
-  const boa = !manda && situacao === 'preco' && n >= 8 && dif != null && dif <= 0.20 && prontos.margem <= 0.20 && folga <= 0.30;
+  const boa = !manda && situacao === 'preco' && n >= 8 && dif != null && dif <= 0.20 && prontos.margem <= 0.20 && margemAluguel <= ALUGUEL_ESPALHADO && folga <= 0.30;
   const fechadas = dentro.filter((a) => a.natureza === 'fechado').length;
   const confianca = !boa ? 'baixa' : im.areaMedida && saida.aluguel.pago && fechadas >= 3 ? 'alta' : 'media';
 
@@ -217,7 +224,7 @@ function valorarConstruido(im, vendas, alugueis, terreno) {
   const usoMaior = ['andar', 'galpao', 'loja', 'cobertura'].find((u) => partes.some((p) => p.uso === u)), extra = bruta >= 2000 ? 1000 : bruta >= 300 ? 100 : 10;
   const maisArea = im.renda.aluguel ? null : { uso: usoMaior, m2: extra, valor: conta(partes.map((p, i) => (i === partes.findIndex((x) => x.uso === usoMaior) ? { ...p, area: p.area + extra } : p))).valor - base.valor };
   const sozinhas = porParte ? soma(porParte.map((x) => x.sozinha)) : null;
-  return { ...saida, situacao, confianca, dif, margem, terrenoManda: manda, porParte, avisos, fora, fechadas,
+  return { ...saida, situacao, confianca, dif, margem, margemAluguel, terrenoManda: manda, porParte, avisos, fora, fechadas,
     sozinhas, sozinhasHoje: sozinhas && sozinhas / (1 + ESPERA.taxa) ** (ESPERA.meses / 24),
     exato: valor, maisArea, comoEsta: base.valor + sobra, valor: { minimo, sugerido: situacao === 'preco' ? arredondar(valor) : null, maximo } };
 }
@@ -237,4 +244,4 @@ function passosDe(c, im) {
   return l;
 }
 
-module.exports = { AREA_MIN, LOJA_GRANDE, passosDe, valorarConstruido, custoNovo, areaDe, PESO, CUSTO, NOME };
+module.exports = { MIN_BUSCA, BASTAM_ALUGUEIS, AREA_MIN, LOJA_GRANDE, passosDe, valorarConstruido, custoNovo, areaDe, PESO, CUSTO, NOME };
