@@ -211,14 +211,14 @@ function gerarAmostragemPdf(r, opts = {}) {
     }
 
     // ── Página 1: o valor ───────────────────────────────────────────
-    linha(LX, y, !k ? 'Quanto vale o terreno' : nomes.length > 2 ? 'Quanto vale o conjunto' : 'Quanto vale o imóvel', { tam: 23, negrito: true }); y += 30;
+    linha(LX, y, !k ? 'Preço de referência do terreno' : nomes.length > 2 ? 'Preço de referência do conjunto' : 'Preço de referência do imóvel', { tam: 23, negrito: true }); y += 30;
     linha(LX, y, onde, { tam: 12.5, cor: BLUE, max: W }); y += 26;
     celula(LX, y, W * 0.54, 'Cliente', opts.cliente);
     celula(LX + W * 0.54, y, W * 0.23, im.area ? 'Terreno' : 'Área construída', `${Number(im.area || k.bruta).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m²`);
     celula(LX + W * 0.77, y, W * 0.23, 'Data da pesquisa', emissao); y += 52;
 
     caixa(LX, y, W, 160, BLUE, null, 10);
-    linha(LX + 20, y + 18, `${v.sugerido ? 'PREÇO ESTIMADO POR AMOSTRAGEM' : 'FAIXA DE PREÇO POR AMOSTRAGEM'}, ${k || r.obra ? 'TERRENO E CONSTRUÇÕES' : 'SÓ O TERRENO'}`, { tam: 10, negrito: true, cor: SOFT });
+    linha(LX + 20, y + 18, `${v.sugerido ? 'PREÇO DE REFERÊNCIA PELA AMOSTRA' : 'FAIXA DE PREÇO PELA AMOSTRA'}, ${k || r.obra ? 'TERRENO E CONSTRUÇÕES' : 'SÓ O TERRENO'}`, { tam: 10, negrito: true, cor: SOFT });
     linha(LX + 20, y + (v.sugerido ? 38 : 44), v.sugerido ? milhoes(v.sugerido) : `${mi(v.minimo)} a ${mi(v.maximo)}`, { tam: v.sugerido ? 42 : 30, negrito: true, cor: WHITE });
     const bx = LX + 20, bw = W - 40, by = y + 98;
     doc.roundedRect(bx, by, bw, 8, 4).fill('#4b76fb');
@@ -240,7 +240,7 @@ function gerarAmostragemPdf(r, opts = {}) {
       });
       y += 94;
     }
-    faixa('POR QUE ESSE VALOR');
+    faixa('POR QUE ESSE PREÇO');
     topicos(resumo.slice(0, 4), 12.3, 10);
     y += 6;
     const aviso = `**É uma estimativa por aproximação.** ${ressalvas.join(' ')}`, ha = alturaDe(aviso, W - 28, 11.6) + 18;
@@ -272,12 +272,12 @@ function gerarAmostragemPdf(r, opts = {}) {
       y += 18;
     }
     if (passos.length) {
-      faixa('COMO CHEGAMOS AO VALOR', 90);
+      faixa('COMO CHEGAMOS AO PREÇO', 90);
       passos.forEach((p, i) => cartao(i + 1, p));
     }
 
     // ── As ofertas: página nova, a não ser que a atual ainda esteja quase vazia ──
-    if (y > PH * 0.34 || doc.bufferedPageRange().count === 1) { doc.addPage(); y = TOPO + 6; } else y += 10;
+    if (y > PH * 0.46 || doc.bufferedPageRange().count === 1) { doc.addPage(); y = TOPO + 6; } else y += 10;
     faixa('OFERTAS COMPARADAS', 90);
     const lugar = (x, g) => {
       const rua = x.outroEndereco ? `${x.endereco} e ${x.outroEndereco}` : limpo(x.endereco), fora = normBairro(x.bairro) !== normBairro(im.bairro);
@@ -338,7 +338,7 @@ function gerarAmostragemPdf(r, opts = {}) {
     const limites = `**Validade e limites:** pesquisa válida até ${validade}. É uma estimativa por amostragem, sem vistoria nem análise de matrícula. ${tecnica && !k ? 'Os mínimos de amostras e os limites de ajuste seguem a NBR 14653-2, sem classificação de grau. ' : ''}Não é laudo de avaliação nem parecer técnico (PTAM) e não serve para fins judiciais, fiscais ou de financiamento.`;
     // Os dois blocos finais andam juntos: a assinatura não sai sozinha numa página.
     const fim = alturaDe(limites, W, 10.2) + 78;
-    faixa('O QUE MUDA O VALOR', muda.reduce((t, x) => t + alturaDe(x, W - 14, 11.3) + 4, 0) + 8 + fim); topicos(muda, 11.3, 4); y += 8;
+    faixa('O QUE MUDA O PREÇO', muda.reduce((t, x) => t + alturaDe(x, W - 14, 11.3) + 4, 0) + 8 + fim); topicos(muda, 11.3, 4); y += 8;
     cabe(fim);
     y = para(LX, y, W, limites, { tam: 10.2 });
     y += Math.max(46, Math.min(66, FIM - y - 30));

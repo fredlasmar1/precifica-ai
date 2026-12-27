@@ -242,3 +242,17 @@ test('endereço da imobiliária não vira endereço do imóvel', () => {
   const r = calcular(LOTE, [lote('a', 360, 280000, x), lote('b', 444, 320000, x), lote('c', 360, 300000, { endereco: 'Rua L-009' })], HOJE);
   assert.deepEqual(r.usadas.map((a) => [a.id, a.endereco]).sort(), [['a', ''], ['b', ''], ['c', 'Rua L-009']]);
 });
+
+test('Dois ou mais anúncios caros não escondem um ao outro, e um anúncio só não decide a confiança', () => {
+  const x = (i, area, preco) => ({ fonte: 'x', url: `https://exemplo.com/j${i}`, bairro: 'Jardim Europa', area, preco, data: '2026-10-01' });
+  const bons = [[400, 300000], [420, 310000], [800, 600000], [540, 350000], [300, 220000], [900, 640000], [450, 330000]].map(([a, p], i) => x(i, a, p));
+  const caros = [[850, 1700000], [320, 850000], [590, 1550000]].map(([a, p], i) => x(20 + i, a, p));
+  const im = { bairro: 'Jardim Europa', area: 360 }, r = calcular(im, [...bons, ...caros], HOJE);
+  assert.equal(r.fora.filter((a) => /dobro/.test(a.motivo)).length, 3);
+  for (const a of bons) {
+    const s = calcular(im, [...bons, ...caros].filter((z) => z !== a), HOJE);
+    assert.ok(Math.abs(s.m2.sugerido / r.m2.sugerido - 1) < 0.1, `sem ${a.area}: ${s.m2.sugerido} contra ${r.m2.sugerido}`);
+  }
+  const meio = calcular(im, [[360, 200000], [360, 210000], [370, 205000], [365, 215000], [380, 400000]].map(([a, p], i) => x(40 + i, a, p)), HOJE);
+  assert.equal(meio.confianca, 'baixa'); assert.match(meio.falta.join(' '), /Tirar um anúncio só/);
+});
