@@ -35,6 +35,7 @@ const { soma, media, mediana, num, limitar, porcento, margem80, fatorArea, n0, m
 const { passosDe, valorarConstruido, custoNovo, areaDe, PESO, CUSTO, NOME } = require('./construido');
 
 const MIN_AMOSTRAS = 3;
+const UM_SO = 0.10;                           // um anúncio que muda o preço do bairro mais que isso derruba a confiança
 const MIN_PARA_PRECO = 5;
 const MIN_PARA_ALTA = 12;
 const AJUSTE_TOTAL = [0.50, 2.00];
@@ -71,7 +72,8 @@ function normBairro(b) {
 }
 // Nome do bairro como a planta da Prefeitura escreve. Sem isso, "Vila Jaiara" caía em Nova Jaiara e "DAIA" em Jandaia.
 const OFICIAL = [[/^centro$/, 'Centro'], [/^(vila )?jaiara\b/, 'Vila Jayara'], [/^(daia|distrito agroindustrial)\b/, 'D.A.I.A'],
-  [/^jardim das americas (1|i)\b/, 'Jardim das Americas I Etapa.'], [/^jardim das americas (2|ii)\b/, 'Jardim das Americas II Etapa'], [/^jardim das americas\b/, 'Jardim das Americas III Etapa']];
+  [/^jardim das americas (1|i)\b/, 'Jardim das Americas I Etapa.'], [/^jardim das americas (2|ii)\b/, 'Jardim das Americas II Etapa'], [/^jardim das americas\b/, 'Jardim das Americas III Etapa'],
+  [/^maracana(n)?zinho\b/, 'Maracananzinho'], [/^(vila )?santa maria de nazare(th)?\b/, 'Santa Maria Nazare']];
 const centro = (b) => { const n = normBairro(b), o = OFICIAL.find(([re]) => re.test(n)); return o ? o[1] : b; };
 const normCidade = (c) => normBairro(c || 'Anápolis');
 
@@ -307,7 +309,16 @@ const CHAUVENET = [0, 0, 0, 1.38, 1.54, 1.65, 1.73, 1.80, 1.86, 1.92, 1.96, 2.00
  * mais de 30% da média. Só o primeiro tiraria amostra boa de um conjunto muito parecido.
  */
 function sanear(lista) {
-  const dentro = [...lista], fora = [];
+  let dentro = [...lista];
+  const fora = [];
+  // Dois ou mais anúncios caros juntos esticam o desvio, e um esconde o outro. O valor do meio não se deixa puxar.
+  const meio = dentro.length ? mediana(dentro.map((a) => a.exato)) : 0;
+  for (const [longe, motivo] of [[(x) => x > meio * 2, 'mais que o dobro'], [(x) => x < meio / 2, 'menos da metade']]) {
+    const saem = dentro.filter((a) => longe(a.exato));
+    if (saem.length < 2 || dentro.length - saem.length < MIN_AMOSTRAS) continue;
+    fora.push(...saem.map((a) => ({ ...a, motivo: `Fora da curva: ${motivo} do valor do meio dos terrenos do bairro.` })));
+    dentro = dentro.filter((a) => !saem.includes(a));
+  }
   while (dentro.length > MIN_AMOSTRAS) {
     const v = dentro.map((a) => a.exato), m = media(v);
     const s = Math.sqrt(v.reduce((x, y) => x + (y - m) ** 2, 0) / (v.length - 1));
@@ -470,6 +481,9 @@ function valorarTerreno(imovel, lista) {
   const comparacoes = [cb, cp], entram = comparacoes.filter((c) => c.entra);
   const usadas = [...cb.amostras, ...cp.amostras.filter((a) => !cb.amostras.some((x) => x.id === a.id))];
   const n = usadas.length, parecidas = usadas.filter((a) => a.parecida).length, fechadas = usadas.filter((a) => a.natureza === 'fechado').length;
+  // Preço que depende de um anúncio só não é firme: refaz a conta do bairro sem cada um deles.
+  const doBairro = (l) => media(sanear(l).dentro.map((x) => x.exato));
+  const instavel = cb.entra && noBairro.length > MIN_AMOSTRAS && noBairro.some((a) => Math.abs(doBairro(noBairro.filter((x) => x !== a)) / doBairro(noBairro) - 1) > UM_SO);
   const semRua = cb.amostras.filter((a) => a.ruaIncerta).length, muitasSemRua = semRua > cb.n / 2;
 
   // Cada trava que segurou o resultado vira uma frase do que falta.
@@ -485,11 +499,12 @@ function valorarTerreno(imovel, lista) {
     if (s.fora.length > noBairro.length / 3) { soFaixa(); falta.push(`${s.fora.length} de ${noBairro.length} terrenos ficaram fora da curva: o mercado está pedindo preços muito diferentes.`); }
   }
   if (!parecidas) { soFaixa(); if (cp.n >= MIN_AMOSTRAS || !cp.falta.length) falta.push('Nenhuma amostra tem porte parecido.'); }
+  if (instavel) falta.push('Tirar um anúncio só já muda o preço do bairro em mais de 10%. Busque mais ofertas antes de fechar o preço.');
   if (muitasSemRua) falta.push(`${semRua} de ${cb.n} terrenos do bairro não dizem a rua. Descubra a rua e corrija na amostra: é o que mais muda a conta.`);
 
   // Só preço pedido nunca chega a "alta": pretensão não é negócio.
   const confianca = situacao === 'insuficiente' ? 'insuficiente'
-    : situacao === 'faixa' || parecidas < 2 || muitasSemRua || distancia > DISTANCIA[0] || (entram.length < 2 && !iguais) ? 'baixa'
+    : situacao === 'faixa' || parecidas < 2 || muitasSemRua || instavel || distancia > DISTANCIA[0] || (entram.length < 2 && !iguais) ? 'baixa'
       : n >= MIN_PARA_ALTA && entram.every((c) => c.metade * 2 <= AMPLITUDE.alta) && fechadas >= 3 ? 'alta' : 'media';
 
   const fImovel = 1 + imovel.ajusteImovel / 100, meio = entram.length ? media(entram.map((c) => c.exato)) : 0;
@@ -569,7 +584,7 @@ function calcular(imovelBruto, amostrasBrutas, hoje = new Date()) {
       como: x.id === 'porte' ? `${x.n} áreas de metade a duas vezes este tamanho. É o valor do meio, para um anúncio fora da curva não puxar a conta.` : `Média de ${x.n} ofertas, ajustadas para negociação${imovel.pgv.porRua ? ', tamanho e rua' : ' e tamanho'}.` })) : [];
     if (passos.length && t.situacao === 'preco') {
       if (obra) passos.push({ nome: 'Construções usadas', valor: obra, como: `${n0(imovel.construcoes.resta)}% do que custaria fazer de novo. Cobrem pouco do terreno, por isso ele decide o preço.` });
-      passos.push({ nome: 'Valor estimado', valor: mais(t.valor.sugerido), fim: true, como: `${entram.length > 1 ? 'Média das duas comparações' : 'Ofertas de terreno'}${obra ? ', mais as construções' : ''}.${imovel.ajusteImovel ? ` Inclui ${pct(1 + imovel.ajusteImovel / 100)}%${imovel.ajusteMotivo ? ` por ${imovel.ajusteMotivo}` : ''}.` : ''}` });
+      passos.push({ nome: 'Preço de referência', valor: mais(t.valor.sugerido), fim: true, como: `${entram.length > 1 ? 'Média das duas comparações' : 'Ofertas de terreno'}${obra ? ', mais as construções' : ''}.${imovel.ajusteImovel ? ` Inclui ${pct(1 + imovel.ajusteImovel / 100)}%${imovel.ajusteMotivo ? ` por ${imovel.ajusteMotivo}` : ''}.` : ''}` });
     }
     return saida({
       partida: 'terreno', passos, imovel, situacao: t.situacao, confianca: t.confianca, falta: t.falta, terreno: t, construido: null, m2: t.m2,

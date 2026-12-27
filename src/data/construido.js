@@ -245,7 +245,7 @@ function passosDe(c, im) {
     const juntas = c.terrenoManda ? `O terreno vazio vale mais que o imóvel como está, de ${milhoes(c.comoEsta)}. Então o valor é o do terreno.`
       : c.prontos && c.aluguel ? (c.k === 1 / 2 ? 'Média das duas contas' : 'Um terço das ofertas, que são poucas, e dois terços do aluguel') + (c.sobra ? ', mais o terreno que sobra.' : '.') : c.aluguelSolto ? 'Só as ofertas prontas: os aluguéis variam demais para entrar na conta.' : 'Só as ofertas prontas, por falta de aluguéis para comparar.';
     const custo = c.custo && !c.terrenoManda ? ` O custo do terreno mais as construções usadas, de ${milhoes(c.custo.valor)}, fica ${c.custo.valor < c.valor.minimo ? 'abaixo da' : c.custo.valor > c.valor.maximo ? 'acima da' : 'dentro da'} faixa.` : '';
-    l.push({ nome: 'Valor estimado', valor: c.valor.sugerido, como: juntas + custo, fim: true });
+    l.push({ nome: 'Preço de referência', valor: c.valor.sugerido, como: juntas + custo, fim: true });
   }
   return l;
 }

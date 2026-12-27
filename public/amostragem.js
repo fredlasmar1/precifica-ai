@@ -193,7 +193,7 @@
         : r.observado ? `<span>As amostras que servem pedem de ${rs(r.observado.minimo)} a ${rs(r.observado.maximo)} por m², antes dos ajustes. Isso não é avaliação.</span>` : ''}</div>`;
     }
     const area = k ? k.bruta : im.area, por = v.sugerido ? rs(v.sugerido / area) : `${rs(v.minimo / area)} a ${rs(v.maximo / area)}`;
-    return `<div class="px-hero"><div class="lbl">${v.sugerido ? 'Valor estimado' : 'Faixa de valor'}, ${k || r.obra ? 'terreno e construções' : 'só o terreno'}</div>
+    return `<div class="px-hero"><div class="lbl">${v.sugerido ? 'Preço de referência pela amostra' : 'Faixa de preço pela amostra'}, ${k || r.obra ? 'terreno e construções' : 'só o terreno'}</div>
       <div class="val${v.sugerido ? '' : ' am-faixa'}">${v.sugerido ? total(v.sugerido) : `${total(v.minimo)} a ${total(v.maximo)}`}</div>
       <div class="rng">${por} por m² ${k ? 'construído' : 'de terreno'}</div>
       ${v.sugerido ? `<div class="am-tres"><div><small>Mínimo</small><b>${total(v.minimo)}</b></div><div><small>Máximo</small><b>${total(v.maximo)}</b></div></div>` : ''}</div>`;
