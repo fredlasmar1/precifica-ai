@@ -29,6 +29,7 @@ const AREA_MIN = 80;
 const SOBRA = 2;                              // terreno além do dobro do térreo entra à parte
 const MIN_BUSCA = 5;                          // com menos que isso a comparação sai do bairro
 const BASTAM_ALUGUEIS = 8;                    // aluguel varia muito: com menos de oito no bairro, os vizinhos também entram
+const OFERTAS_ESPALHADAS = 0.20, BASTAM_ESPALHADAS = 8;   // ofertas do bairro que variam demais só bastam a partir de oito
 const PORTE_GRANDE = 1000;                    // acima disso, prédio grande de qualquer bairro ajuda
 const ALUGUEL_M2 = [2, 200];                  // R$/m² por mês fora disso é erro de leitura
 const ALUGUEL_ESPALHADO = 0.20;               // acima disso o valor do meio muda com um anúncio só, e a conta fica nas ofertas
@@ -110,14 +111,17 @@ function valorarConstruido(im, vendas, alugueis, terreno) {
   const fora = [], servem = [];
   for (const a of vendas) { const m = motivoPronto(a, im, usoBase); if (m) fora.push({ ...a, motivo: m }); else servem.push(a); }
   const grandes = bruta >= PORTE_GRANDE ? servem.filter((a) => a.nivel > 0 && a.construida >= bruta / 4) : [];
-  const alarga = alargar(servem.filter((a) => !grandes.includes(a)));
-  const dentro = [...alarga.lista, ...grandes];
-  servem.filter((a) => !dentro.includes(a)).forEach((a) => fora.push({ ...a, motivo: `Fica em outro bairro (${a.bairro}), e ${im.bairro} já tem ofertas que bastam.` }));
   const ajustar = (a, E, pgv) => {
     const local = pgv && a.pgvLocal ? 1 + RUA_CONSTRUIDO * (pgv / a.pgvLocal - 1) : 1;
     return { local, tamanho: fatorArea(a.construida, E), oferta: a.natureza === 'fechado' ? 1 : 1 - im.descontoOferta };
   };
   const comparavel = (a, E, pgv) => { const f = ajustar(a, E, pgv); return (a.preco / a.construida) * f.oferta * f.tamanho * f.local; };
+  const resto = servem.filter((a) => !grandes.includes(a));
+  let alarga = alargar(resto);
+  // Poucas ofertas de preços muito diferentes não firmam o valor: os outros bairros entram, ajustados pela planta.
+  if (alarga.lista.length < BASTAM_ESPALHADAS && margem80(alarga.lista.map((a) => comparavel(a, eq(partes), im.pgv.valor))) > OFERTAS_ESPALHADAS) alarga = alargar(resto, BASTAM_ESPALHADAS);
+  const dentro = [...alarga.lista, ...grandes];
+  servem.filter((a) => !dentro.includes(a)).forEach((a) => fora.push({ ...a, motivo: `Fica em outro bairro (${a.bairro}), e ${im.bairro} já tem ofertas que bastam.` }));
   const n = dentro.length;
 
   // ── Aluguel ──

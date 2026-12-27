@@ -838,7 +838,7 @@
         </button>
         <button class="ini-acao" type="button" onclick="switchTab('amostragem')">
           <span class="ini-ic"><svg viewBox="0 0 24 24"><path d="M3 21V8l6-4 6 4 6-4v13l-6 4-6-4z"/><path d="M9 4v13M15 8v13"/></svg></span>
-          <span class="ini-tx"><b>Imóvel comercial ou terreno</b><small>Valor por aproximação, com cada anúncio à vista.</small></span>
+          <span class="ini-tx"><b>Imóvel comercial ou terreno</b><small>Pesquisa de preços por amostragem, com cada anúncio à vista.</small></span>
           <span class="ini-seta">›</span>
         </button>
         <button class="ini-acao" type="button" onclick="switchTab('matricula')">
@@ -2190,7 +2190,7 @@
         comercial: ['Ponto comercial', 'Fluxo, concorrência e perfil do entorno para decidir onde instalar.'],
         predio: ['Prédios', 'Ficha do edifício com as unidades à venda no mesmo prédio.'],
         terreno: ['Terrenos', 'Viabilidade: o que pode ser construído e quanto vale o potencial.'],
-        amostragem: ['Amostragem', 'Imóvel comercial e terreno: valor por aproximação, com cada anúncio à vista.'],
+        amostragem: ['Pesquisa de Preços por Amostragem', 'Imóvel comercial e terreno: valor por aproximação, com cada anúncio à vista.'],
         bts: ['Build to Suit', 'Estudo de BTS: aluguel, retorno e prazo para o investidor.'],
         fazenda: ['Fazendas', 'Avaliação rural por aptidão, benfeitorias e mercado regional.'],
         fipe: ['FIPE Anápolis', 'Índice de venda e aluguel por m², bairro a bairro.'],
@@ -2205,7 +2205,7 @@
       if (ph) ph.textContent = pg[0];
       if (pp) pp.textContent = pg[1];
       // No celular o nome da tela vai na barra do topo, com o nome curto da barra de baixo.
-      const CURTO = { form: 'Preço de um imóvel', matricula: 'Laudo pela matrícula' };
+      const CURTO = { amostragem: 'Amostragem', form: 'Preço de um imóvel', matricula: 'Laudo pela matrícula' };
       const nt = document.getElementById('nav-tela');
       if (nt) nt.textContent = CURTO[which] || pg[0];
       if (which === 'inicio') { carregarRecentes(); listarTelas('ini-inteligencia', GRUPOS.inteligencia.telas, PAGE); }
@@ -2217,7 +2217,7 @@
         : which === 'comercial' ? 'Análise de Ponto Comercial'
         : which === 'predio' ? 'Ficha do Prédio'
         : which === 'terreno' ? 'Terreno — Viabilidade'
-        : which === 'amostragem' ? 'Preço por amostragem'
+        : which === 'amostragem' ? 'Pesquisa de Preços por Amostragem'
         : which === 'bts' ? 'BTS — Build to Suit'
         : which === 'fazenda' ? 'Fazenda — Avaliação Rural'
         : which === 'fipe' ? 'FIPE Anápolis'

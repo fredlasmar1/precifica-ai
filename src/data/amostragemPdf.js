@@ -1,10 +1,10 @@
 const PDFDocument = require('pdfkit');
 const path = require('path');
-const { CORRETOR, CRECI_F, CRECI_J, RAZAO, ENDERECO, CONTATO } = require('./marca');
+const { CORRETOR, CRECI_F, CRECI_J, RAZAO, ENDERECO, CONTATO, PESQUISA } = require('./marca');
 const { CUSTO, NOME, milhoes, normBairro } = require('./amostragem');
 
 /**
- * PDF da Amostragem, no visual da Bens. Duas versões do mesmo estudo:
+ * PDF da Amostragem, no visual da Bens. Duas versões da mesma pesquisa:
  *   cliente  — o valor, por que ele, a conta passo a passo e as ofertas comparadas
  *   tecnica  — o mesmo, mais os critérios, os ajustes de cada amostra e as excluídas
  *
@@ -32,11 +32,11 @@ const dataBR = (d) => d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Pau
 // A Helvetica do PDF não tem emoji nem parte dos símbolos.
 const limpo = (s) => String(s == null ? '' : s).replace(/[−–—]/g, '-').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[^\x20-\x7E\u00A0-\u00FF]/g, '').replace(/\s+/g, ' ').trim();
 
-// Os motivos foram escritos para a tela, falando com o corretor. No papel falam do estudo.
+// Os motivos foram escritos para a tela, falando com o corretor. No papel falam da pesquisa.
 const doEstudo = (s) => limpo(s).replace(/\bUsei\b/g, 'Usamos').replace(/\b(o|do) seu imóvel/g, (_, p) => (p === 'o' ? 'este imóvel' : 'deste imóvel'))
   .split(/(?<=\.) /).filter((f) => !/^(Procure|Descubra|Corrija|Confirme|Confira|Compare|Separe|Inclua|Informe)\b/.test(f)).join(' ');
 
-/** Textos do estudo, tirados só do resultado. Separado do desenho para dar para testar. */
+/** Textos da pesquisa, tirados só do resultado. Separado do desenho para dar para testar. */
 function conteudo(r) {
   const im = r.imovel, k = r.construido, v = r.valor, t = r.terreno, obra = r.obra;
   const entram = r.comparacoes.filter((x) => x.entra);
@@ -119,7 +119,7 @@ function gerarAmostragemPdf(r, opts = {}) {
   const onde = limpo([im.frentes.length > 1 ? `${im.frentes[0].rua} com ${im.frentes[1].rua}` : im.frentes.length ? im.frentes[0].rua : im.endereco, im.bairro, im.cidade].filter(Boolean).join(', '));
 
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', bufferPages: true, margins: { top: 0, bottom: 0, left: LX, right: 44 }, info: { Title: `Estudo de valor de mercado - ${onde}`, Author: RAZAO } });
+    const doc = new PDFDocument({ size: 'A4', bufferPages: true, margins: { top: 0, bottom: 0, left: LX, right: 44 }, info: { Title: `${PESQUISA} - ${onde}`, Author: RAZAO } });
     const partes = [];
     doc.on('data', (d) => partes.push(d));
     doc.on('end', () => resolve(Buffer.concat(partes)));
@@ -215,10 +215,10 @@ function gerarAmostragemPdf(r, opts = {}) {
     linha(LX, y, onde, { tam: 12.5, cor: BLUE, max: W }); y += 26;
     celula(LX, y, W * 0.54, 'Cliente', opts.cliente);
     celula(LX + W * 0.54, y, W * 0.23, im.area ? 'Terreno' : 'Área construída', `${Number(im.area || k.bruta).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m²`);
-    celula(LX + W * 0.77, y, W * 0.23, 'Data do estudo', emissao); y += 52;
+    celula(LX + W * 0.77, y, W * 0.23, 'Data da pesquisa', emissao); y += 52;
 
     caixa(LX, y, W, 160, BLUE, null, 10);
-    linha(LX + 20, y + 18, `${v.sugerido ? 'VALOR DE MERCADO ESTIMADO' : 'FAIXA DE VALOR ESTIMADA'}, ${k || r.obra ? 'TERRENO E CONSTRUÇÕES' : 'SÓ O TERRENO'}`, { tam: 10, negrito: true, cor: SOFT });
+    linha(LX + 20, y + 18, `${v.sugerido ? 'PREÇO ESTIMADO POR AMOSTRAGEM' : 'FAIXA DE PREÇO POR AMOSTRAGEM'}, ${k || r.obra ? 'TERRENO E CONSTRUÇÕES' : 'SÓ O TERRENO'}`, { tam: 10, negrito: true, cor: SOFT });
     linha(LX + 20, y + (v.sugerido ? 38 : 44), v.sugerido ? milhoes(v.sugerido) : `${mi(v.minimo)} a ${mi(v.maximo)}`, { tam: v.sugerido ? 42 : 30, negrito: true, cor: WHITE });
     const bx = LX + 20, bw = W - 40, by = y + 98;
     doc.roundedRect(bx, by, bw, 8, 4).fill('#4b76fb');
@@ -335,7 +335,7 @@ function gerarAmostragemPdf(r, opts = {}) {
       }
     }
 
-    const limites = `**Validade e limites:** estudo válido até ${validade}. É uma estimativa por amostragem, sem vistoria nem análise de matrícula. ${tecnica && !k ? 'Os mínimos de amostras e os limites de ajuste seguem a NBR 14653-2, sem classificação de grau. ' : ''}Não é laudo de avaliação nem parecer técnico (PTAM) e não serve para fins judiciais, fiscais ou de financiamento.`;
+    const limites = `**Validade e limites:** pesquisa válida até ${validade}. É uma estimativa por amostragem, sem vistoria nem análise de matrícula. ${tecnica && !k ? 'Os mínimos de amostras e os limites de ajuste seguem a NBR 14653-2, sem classificação de grau. ' : ''}Não é laudo de avaliação nem parecer técnico (PTAM) e não serve para fins judiciais, fiscais ou de financiamento.`;
     // Os dois blocos finais andam juntos: a assinatura não sai sozinha numa página.
     const fim = alturaDe(limites, W, 10.2) + 78;
     faixa('O QUE MUDA O VALOR', muda.reduce((t, x) => t + alturaDe(x, W - 14, 11.3) + 4, 0) + 8 + fim); topicos(muda, 11.3, 4); y += 8;
@@ -353,7 +353,7 @@ function gerarAmostragemPdf(r, opts = {}) {
       doc.switchToPage(pag.start + i);
       doc.rect(0, 0, PW, 64).fill(BLUE);
       try { doc.image(LOGO, LX, 21, { height: 22 }); } catch {}
-      linha(RX, 20, 'Estudo de Valor de Mercado', { tam: 14, negrito: true, cor: WHITE, lado: 'r' });
+      linha(RX, 20, PESQUISA, { tam: 14, negrito: true, cor: WHITE, lado: 'r' });
       linha(RX, 38, tecnica ? 'Versão técnica' : 'Imóveis Corporativos · Anápolis-GO', { tam: 9, cor: SOFT, lado: 'r' });
       const fy = PH - 46;
       doc.moveTo(LX, fy).lineTo(RX, fy).lineWidth(0.5).strokeColor(LINE).stroke();

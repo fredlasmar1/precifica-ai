@@ -52,7 +52,7 @@ router.post('/amostragem', async (req, res) => {
 });
 
 /**
- * PDF do estudo, com a conta refeita aqui: o que vai para o papel é o que o
+ * PDF da pesquisa, com a conta refeita aqui: o que vai para o papel é o que o
  * servidor calculou, não o que a tela mandou. `assinar: true` põe a assinatura
  * digitalizada; sem isso a linha sai em branco.
  */
@@ -68,7 +68,7 @@ router.post('/relatorio-amostragem', async (req, res) => {
       versao, cliente: String(b.cliente || '').trim().slice(0, 80), assinar: b.assinar === true,
     });
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="estudo-de-valor-${versao}.pdf"`);
+    res.setHeader('Content-Disposition', `attachment; filename="pesquisa-de-precos-${versao}.pdf"`);
     res.send(pdf);
   } catch (err) {
     console.error('[Amostragem] PDF:', err);
