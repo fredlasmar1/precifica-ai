@@ -36,6 +36,7 @@ const { passosDe, valorarConstruido, custoNovo, areaDe, PESO, CUSTO, NOME } = re
 
 const MIN_AMOSTRAS = 3;
 const UM_SO = 0.10;                           // um anúncio que muda o preço do bairro mais que isso derruba a confiança
+const NO_BAIRRO_PARA_CLIENTE = 8, FIRME = 0.05;   // o preço só vai ao cliente com oito ofertas no bairro e mudando até 5% sem uma delas
 const MIN_PARA_PRECO = 5;
 const MIN_PARA_ALTA = 12;
 const AJUSTE_TOTAL = [0.50, 2.00];
@@ -67,7 +68,7 @@ const PADRAO = {
 };
 function normBairro(b) {
   const s = String(b || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    .replace(/[^a-z0-9 ]/g, ' ').replace(/\b(bairro|setor)\b/g, '').replace(/ i e ii( e iii)?\s*$/, '').replace(/\s+/g, ' ').trim();
+    .replace(/[^a-z0-9 ]/g, ' ').replace(/\b(bairro|setor|st)\b/g, '').replace(/ i e ii( e iii)?\s*$/, '').replace(/\s+/g, ' ').trim();
   return s === 'central' ? 'centro' : s.replace(/\bjayara\b/, 'jaiara');
 }
 // Nome do bairro como a planta da Prefeitura escreve. Sem isso, "Vila Jaiara" caía em Nova Jaiara e "DAIA" em Jandaia.
@@ -75,7 +76,8 @@ const OFICIAL = [[/^centro$/, 'Centro'], [/^(vila )?jaiara\b/, 'Vila Jayara'], [
   [/^jardim das americas (1|i)\b/, 'Jardim das Americas I Etapa.'], [/^jardim das americas (2|ii)\b/, 'Jardim das Americas II Etapa'], [/^jardim das americas\b/, 'Jardim das Americas III Etapa'],
   [/^maracana(n)?zinho\b/, 'Maracananzinho'], [/^(vila )?santa maria de nazare(th)?\b/, 'Santa Maria Nazare']];
 const centro = (b) => { const n = normBairro(b), o = OFICIAL.find(([re]) => re.test(n)); return o ? o[1] : b; };
-const normCidade = (c) => normBairro(c || 'Anápolis');
+// O anúncio escreve "Anápolis/GO", "Anápolis - GO" ou "Anápolis, Goiás": é a mesma cidade.
+const normCidade = (c) => normBairro(c || 'Anápolis').replace(/ (go|goias)$/, '') || 'anapolis';
 
 function mesesDesde(data, hoje) {
   const d = data ? new Date(data) : null;
@@ -518,6 +520,22 @@ function valorarTerreno(imovel, lista) {
   };
 }
 
+/**
+ * O preço pode ir para o cliente? A regra fica no app para ninguém precisar lembrar em que bairro dá.
+ * Só terreno: nos testes, loja e galpão mudaram demais de uma busca para outra.
+ */
+function paraCliente(r, imovel, terrenos) {
+  const nao = (motivo) => ({ pode: false, motivo });
+  if (r.partida !== 'terreno') return nao('Por enquanto só preço de terreno é firme. O de imóvel construído ainda muda muito de uma busca para outra.');
+  if (!r.valor || !r.valor.sugerido) return nao(r.valor ? 'A conta só chegou a uma faixa, sem um preço.' : 'Os anúncios não bastam para um preço.');
+  const n = r.terreno.comparacoes[0].n;
+  if (n < NO_BAIRRO_PARA_CLIENTE) return nao(`${n === 1 ? 'Só 1 oferta do bairro entrou' : `Só ${n} ofertas do bairro entraram`} na conta. São precisas ${NO_BAIRRO_PARA_CLIENTE}.`);
+  if (r.confianca === 'baixa') return nao('A confiança está baixa.');
+  const base = r.terreno.exato, muda = Math.max(...r.terreno.usadas.map((a) => { const x = valorarTerreno(imovel, terrenos.filter((z) => z.id !== a.id)); return x.valor && x.valor.sugerido ? Math.abs(x.exato / base - 1) : 1; }));
+  if (muda > FIRME) return nao(muda >= 1 ? 'Sem um dos anúncios, a conta não fecha.' : `Sem um dos anúncios, o preço muda ${n0(muda * 100)}%.`);
+  return { pode: true, motivo: `São ${n} ofertas do bairro, e o preço quase não muda sem uma delas.` };
+}
+
 /** Parte do construído, e não do terreno: há construção que cubra ao menos 20% dele. */
 function emConstruido(im) {
   const bruta = areaDe(im.partes);
@@ -572,6 +590,7 @@ function calcular(imovelBruto, amostrasBrutas, hoje = new Date()) {
       fechadas: r.usadas.filter((a) => a.natureza === 'fechado').length, semRua: t ? t.semRua : 0, prontos: r.construido ? r.construido.n : 0, alugueis: r.usadas.filter((a) => a.negocio === 'aluguel').length };
     const v = r.usadas.filter((a) => a.negocio !== 'aluguel').map((a) => a.m2Bruto);
     r.observado = v.length ? { minimo: Math.min(...v), maximo: Math.max(...v) } : null;
+    r.cliente = paraCliente(r, imovel, terrenos);
     return r;
   };
 

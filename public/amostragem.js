@@ -349,6 +349,7 @@
       <div class="am-onde"><b>${k ? `${n0(k.bruta)} m²` : `${n0(im.area)} m²`}</b> ${k ? `construídos${im.area ? ` em ${n0(im.area)} m² de terreno` : ''}` : 'de terreno'} · ${h([im.endereco, im.bairro, im.cidade].filter(Boolean).join(', '))}</div>
       ${destaque(r)}
       <div class="lx-verd ${cor} am-nivel">${nivel}</div>
+      ${r.cliente && r.valor ? `<div class="am-cliente ${r.cliente.pode ? 'sim' : 'nao'}" role="status"><b>${r.cliente.pode ? 'Pode ir para o cliente' : 'Ainda não mande ao cliente'}</b>${h(r.cliente.motivo)}</div>` : ''}
       <p class="am-base">${k ? `${k.n} ${k.n === 1 ? 'imóvel' : 'imóveis'} à venda e ${r.contagem.alugueis} ${r.contagem.alugueis === 1 ? 'aluguel' : 'aluguéis'} na conta.` : `${r.contagem.usadas} ${r.contagem.usadas === 1 ? 'terreno na conta' : 'terrenos na conta'}, ${r.contagem.parecidas} de porte parecido.`} É estimativa por aproximação, não laudo.</p>
       ${r.falta.length ? `<div class="px-aviso"><b>Para melhorar</b><ul class="px-list">${r.falta.map((f) => `<li>${h(f)}</li>`).join('')}</ul></div>` : ''}
       ${fora.length ? `<div class="am-fontes">${fora.map((f) => `${h(f.nome)}: ${h(f.motivo)}.`).join('<br>')}<br><button class="link" type="button" onclick="switchTab('fontes')">Ver fontes</button></div>` : ''}
