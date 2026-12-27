@@ -256,3 +256,22 @@ test('Dois ou mais anúncios caros não escondem um ao outro, e um anúncio só 
   const meio = calcular(im, [[360, 200000], [360, 210000], [370, 205000], [365, 215000], [380, 400000]].map(([a, p], i) => x(40 + i, a, p)), HOJE);
   assert.equal(meio.confianca, 'baixa'); assert.match(meio.falta.join(' '), /Tirar um anúncio só/);
 });
+
+test('A cidade com a sigla do estado é a mesma cidade', () => {
+  const x = (cidade, i) => ({ fonte: 'x', url: `https://exemplo.com/c${i}`, bairro: 'Jardim Europa', cidade, area: 360 + i, preco: 280000 + i * 1000, data: '2026-10-01' });
+  const nomes = ['Anápolis/GO', 'Anápolis - GO', 'Anápolis-Go', 'Anápolis, GO', 'Anapolis', 'Anápolis, Goiás'];
+  const r = calcular({ bairro: 'Jardim Europa', area: 360 }, [...nomes, 'Goiânia/GO'].map(x), HOJE);
+  assert.equal(r.usadas.length, nomes.length);
+  assert.match(r.fora[0].motivo, /outra cidade \(Goiânia\/GO\)/);
+});
+
+test('O app diz se o preço pode ir para o cliente, e por quê', () => {
+  const x = (i, area, preco) => ({ fonte: 'x', url: `https://exemplo.com/v${i}`, bairro: 'Jardim Europa', area, preco, data: '2026-10-01' });
+  const firmes = [280, 290, 300, 295, 285, 305, 310, 275, 288].map((p, i) => x(i, 360 + i * 3, p * 1000)), im = { bairro: 'Jardim Europa', area: 360 };
+  const bom = calcular(im, firmes, HOJE);
+  assert.equal(bom.cliente.pode, true); assert.match(bom.cliente.motivo, /9 ofertas do bairro/);
+  const poucos = calcular(im, firmes.slice(0, 6), HOJE);
+  assert.equal(poucos.cliente.pode, false); assert.match(poucos.cliente.motivo, /Só 6 ofertas/);
+  const loja = calcular({ bairro: 'Centro', partes: [{ uso: 'loja', area: 200 }] }, [], HOJE);
+  assert.equal(loja.cliente.pode, false); assert.match(loja.cliente.motivo, /só preço de terreno/);
+});
