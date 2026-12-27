@@ -542,7 +542,7 @@ function calcular(imovelBruto, amostrasBrutas, hoje = new Date()) {
     g[grupo(a)].push(a);
   }
 
-  const semUso = (l, motivo) => l.forEach((a) => fora.push({ ...a, motivo }));
+  const semUso = (l, motivo) => l.forEach((a) => fora.push({ ...a, motivo: typeof motivo === 'function' ? motivo(a) : motivo }));
   // Imóvel pronto com o valor da construção separado também fala do terreno.
   const terrenos = [...g.terreno, ...g.pronto.filter((a) => a.area && a.valorConstrucao)];
   const t = imovel.area ? valorarTerreno(imovel, terrenos) : null;
@@ -580,7 +580,7 @@ function calcular(imovelBruto, amostrasBrutas, hoje = new Date()) {
 
   const c = valorarConstruido(imovel, g.pronto, g.aluguel, t && t.situacao !== 'insuficiente' ? { situacao: t.situacao, m2: t.exato, valor: t.exato * imovel.area } : null);
   const doAluguel = c.aluguel && !c.aluguel.informado ? Object.values(c.aluguel.usos).flatMap((u) => u.amostras) : [];
-  if (c.alugueisLidos) semUso(c.alugueisLidos.filter((a) => !doAluguel.some((x) => x.id === a.id)), c.aluguel && c.aluguel.informado ? 'Não precisou: a conta usa o aluguel que você informou.' : 'Serve, mas são precisos 5 anúncios do mesmo uso para fechar a conta do aluguel.');
+  if (c.alugueisLidos) semUso(c.alugueisLidos.filter((a) => !doAluguel.some((x) => x.id === a.id)), c.aluguel && c.aluguel.informado ? 'Não precisou: a conta usa o aluguel que você informou.' : (a) => (doAluguel.some((x) => x.uso === a.uso) ? 'Fica em outro bairro, e os aluguéis mais perto já bastam.' : 'Serve, mas são precisos 5 anúncios do mesmo uso para fechar a conta do aluguel.'));
   return saida({
     partida: 'construido', passos: passosDe(c, imovel), imovel, situacao: c.situacao, confianca: c.confianca, valor: c.valor, construido: c, comparacoes: t ? t.comparacoes : [],
     terreno: t && t.situacao !== 'insuficiente' ? t : null, obra: null, falta: c.avisos,

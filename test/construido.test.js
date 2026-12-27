@@ -94,3 +94,19 @@ test('aluguel que serve mas não basta aparece na lista com o motivo', () => {
   const r = calcular(LOJA, [...VENDAS, ...ALUGUEIS.slice(0, 2)], HOJE);
   assert.equal(r.fora.filter((a) => /são precisos 5 anúncios/.test(a.motivo)).length, 2);
 });
+
+test('aluguéis espalhados demais: a confiança cai, a faixa abre e o aviso diz por quê', () => {
+  const soltos = [8, 18, 20, 40, 51].map((m, i) => ({ ...ALUGUEIS[i], preco: m * ALUGUEIS[i].construida }));
+  const junto = calcular(LOJA, TODAS, HOJE), solto = calcular(LOJA, [...VENDAS, ...soltos], HOJE);
+  assert.deepEqual([junto.confianca, solto.confianca], ['media', 'baixa']);
+  assert.ok(solto.valor.maximo - solto.valor.minimo > junto.valor.maximo - junto.valor.minimo);
+  assert.match(solto.falta.join(' '), /preços muito diferentes, de R\$ 8 a R\$ 51 por m²/);
+});
+
+test('menos de oito aluguéis no bairro chamam os vizinhos; com oito, os de fora ficam na lista com o motivo', () => {
+  const longe = { ...ALUGUEIS[0], id: 'j1', bairro: 'Jundiaí', construida: 210, preco: 4200 };
+  const mais = [23, 15].map((m, i) => ({ ...ALUGUEIS[0], id: `m${i}`, construida: 170 + i * 10, preco: m * (170 + i * 10) }));
+  const poucos = calcular(LOJA, [...VENDAS, ...ALUGUEIS, longe], HOJE), bastam = calcular(LOJA, [...VENDAS, ...ALUGUEIS, ...mais, longe], HOJE);
+  assert.deepEqual([poucos, bastam].map((r) => r.construido.aluguel.usos.loja.n), [7, 8]);
+  assert.match(bastam.fora.find((a) => a.id === 'j1').motivo, /outro bairro/);
+});

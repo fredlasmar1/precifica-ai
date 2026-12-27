@@ -15,7 +15,7 @@
  */
 
 const { normBairro, emConstruido } = require('./amostragem');
-const { AREA_MIN, LOJA_GRANDE } = require('./construido');
+const { AREA_MIN, LOJA_GRANDE, MIN_BUSCA, BASTAM_ALUGUEIS } = require('./construido');
 
 const hojeISO = () => new Date().toISOString().slice(0, 10);
 
@@ -228,9 +228,9 @@ function serveNaConta(grupo, im, a) {
   return grupo === 'aluguel' ? a.uso === (im.soGalpao ? 'galpao' : 'loja') && (im.soGalpao || a.construida <= LOJA_GRANDE) : a.uso !== 'sala' && a.uso !== 'andar';
 }
 
-/** Com menos de cinco no bairro, procura também nos vizinhos e na cidade. */
+/** Com menos de cinco prontos, ou de oito aluguéis, no bairro, procura também nos vizinhos e na cidade. */
 async function ampliar(grupo, im, lidas, gasto) {
-  if (grupo === 'terreno' || lidas.filter((a) => serveNaConta(grupo, im, a) && normBairro(a.bairro) === normBairro(im.bairro)).length >= 5) return lidas;
+  if (grupo === 'terreno' || lidas.filter((a) => serveNaConta(grupo, im, a) && normBairro(a.bairro) === normBairro(im.bairro)).length >= (grupo === 'aluguel' ? BASTAM_ALUGUEIS : MIN_BUSCA)) return lidas;
   const { getBairrosVizinhos } = require('./bairros');
   const oQue = im.soGalpao ? 'galpão' : grupo === 'venda' ? 'loja ou prédio comercial' : 'loja ou ponto comercial', acao = grupo === 'venda' ? 'à venda' : 'para alugar';
   const perto = getBairrosVizinhos(im.cidade, im.bairro, 4).map((b) => `${oQue} ${acao} ${b}, ${im.cidade} GO`);
