@@ -10,12 +10,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Precifica Aí" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Inter+Tight:wght@700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
       --blue: #013EF8;
@@ -315,6 +315,9 @@
       background: #fbfcff; transition: border .15s, box-shadow .15s;
     }
     .hist-row:hover { border-color: var(--blue); box-shadow: 0 4px 14px -8px rgba(1,62,248,.4); }
+    .hist-row .h-ic { flex: 0 0 36px; height: 36px; border-radius: 11px; background: var(--blue-tint); color: var(--blue); display: flex; align-items: center; justify-content: center; }
+    .hist-row .h-ic svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+    .hist-row .h-tx { flex: 1; min-width: 0; }
     .hist-row .h-main { font-size: 13px; font-weight: 700; color: var(--ink); }
     .hist-row .h-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
     .hist-row .h-val { font-size: 13px; font-weight: 800; color: var(--blue); white-space: nowrap; }
@@ -467,7 +470,7 @@
     .btn, .btn-primary, .btn-pdf, .btn-search, .bts-sub-btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
       height: var(--h-ctl); padding: 0 16px; border-radius: var(--r-sm);
-      font: 700 13.5px/1 'Inter', inherit; letter-spacing: -.1px; cursor: pointer; white-space: nowrap;
+      font: 700 13.5px/1 'Inter', sans-serif; letter-spacing: -.1px; cursor: pointer; white-space: nowrap;
       border: 1px solid transparent; transition: background .15s, border-color .15s, box-shadow .15s, transform .05s;
       box-shadow: none; text-decoration: none; margin: 0;
     }
@@ -543,7 +546,7 @@
        barra do topo (sticky) sumia depois da primeira rolagem. */
     body { height: auto; }
     .nav-sair { margin-left: 10px; height: 34px; padding: 0 12px; border-radius: 100px; border: 1px solid var(--line);
-      background: #fff; color: var(--muted); font: 600 12px/1 'Inter', inherit; cursor: pointer; }
+      background: #fff; color: var(--muted); font: 600 12px/1 'Inter', sans-serif; cursor: pointer; }
     .nav-sair:hover { color: var(--ink); border-color: var(--line2); }
     /* A setinha dos campos de escolha tinha sumido: o "background: #fff" do
        design system v2 apagava a imagem, e o select ficava com cara de campo de
@@ -551,7 +554,7 @@
     select { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235a6a86' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>");
       background-repeat: no-repeat; background-position: right 13px center; padding-right: 36px; }
     /* peças que só existem na tela estreita */
-    .bnav, .res-voltar, .t-tela { display: none; }
+    .bnav, .res-voltar, .t-tela, .nav-logo { display: none; }
 
     /* "Mais detalhes": o formulário de preço pede 4 campos; o resto é opcional
        e fica recolhido aqui, no computador e no celular. */
@@ -588,23 +591,44 @@
     .am-continuar { margin: 0 0 16px; overflow: hidden; text-overflow: ellipsis; }
     .am-continuar[hidden] { display: none; }
     .wrap:not(.has-result) form > .am-mao { grid-column: 1 / -1; }
-    .am-onde { font-size: 13.5px; color: var(--muted); margin-bottom: 12px; overflow-wrap: anywhere; }
-    .am-onde b { color: var(--ink); }
-    .px-hero .val.am-faixa { font-size: 27px; letter-spacing: -.8px; }
-    .am-tres { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.25); }
-    .am-tres small { display: block; font-size: 12px; opacity: .85; }
-    .am-tres b { font-size: 18px; }
-    .am-sem { background: #f3f5fa; border-radius: 18px; padding: 20px; }
-    .am-sem b { display: block; font-size: 20px; letter-spacing: -.4px; line-height: 1.2; }
-    .am-sem span { display: block; margin-top: 8px; font-size: 14px; color: var(--muted); }
-    .am-nivel { margin: 14px 0 0; }
-    .am-cliente { margin-top: 12px; border: 1px solid; border-radius: 14px; padding: 12px 14px; font-size: 14px; }
-    .am-cliente b { display: block; margin-bottom: 2px; font-size: 15px; }
-    .am-cliente.sim { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
-    .am-cliente.nao { background: #fffbeb; border-color: #fde68a; color: #78350f; }
-    .am-base { margin-top: 8px; font-size: 13.5px; color: var(--muted); }
+    .am-topo { background: var(--blue); color: #fff; border-radius: var(--r-lg); padding: 20px 22px; }
+    .am-onde { font-size: 14.5px; line-height: 1.42; color: #e3eaff; overflow-wrap: anywhere; }
+    .am-onde b { color: #fff; }
+    .am-preco { margin-top: 10px; font: 800 clamp(44px, 14.5vw, 58px)/1 'Inter Tight', 'Inter', sans-serif; letter-spacing: -.03em; white-space: nowrap; }
+    .am-preco.am-faixa { font-size: clamp(26px, 7.6vw, 32px); }
+    .am-lbl { margin-top: 7px; font-size: 13.5px; line-height: 1.4; color: #e3eaff; }
+    .am-limites { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; }
+    .am-limites div + div { text-align: right; }
+    .am-limites small { display: block; font-size: 13px; color: #d3defe; }
+    .am-limites b { font-size: 16.5px; font-variant-numeric: tabular-nums; }
+    .am-fila { position: relative; max-width: 420px; margin: 16px 8px 0; }
+    .am-fila .campo { position: relative; border-bottom: 1.5px solid #5f86ff; }
+    .am-fila .faixa { position: absolute; top: 0; bottom: 0; border-radius: 6px 6px 0 0; background: #2458fb; }
+    .am-fila .pt { position: absolute; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: #a9c0ff; border: 1.5px solid var(--blue); }
+    .am-fila .aqui { position: absolute; top: -5px; bottom: -6px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: #fff; }
+    .am-eixo { position: relative; display: flex; justify-content: space-between; margin: 8px -8px 0; font-size: 12.5px; color: #d3defe; }
+    .am-eixo b { position: absolute; transform: translateX(-50%); color: #fff; white-space: nowrap; }
+    .am-legenda { margin-top: 7px; font-size: 12.5px; line-height: 1.4; color: #d3defe; }
+    .am-sem { margin-top: 10px; }
+    .am-sem b { display: block; font: 800 26px/1.12 'Inter Tight', 'Inter', sans-serif; letter-spacing: -.02em; }
+    .am-sem span { display: block; margin-top: 8px; font-size: 14px; line-height: 1.45; color: #e3eaff; }
+    .am-cliente { position: relative; display: flex; gap: 12px; margin-top: 12px; border-radius: 18px; padding: 15px 16px 16px; font-size: 14px; line-height: 1.42; }
+    .am-cliente > svg { flex: 0 0 34px; width: 34px; height: 34px; padding: 7px; border-radius: 50%; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    .am-cliente b { display: block; margin-bottom: 3px; font: 700 19px/1.25 'Inter Tight', 'Inter', sans-serif; letter-spacing: -.01em; }
+    .am-cliente p { text-wrap: pretty; }
+    .am-cliente.sim { background: #0a7a45; color: #e9f8ef; }
+    .am-cliente.sim b { color: #fff; }
+    .am-cliente.sim > svg { background: #fff; color: #0a7a45; }
+    .am-cliente.nao { background: #ffd566; color: #4a3200; }
+    .am-cliente.nao b { color: #2f2000; }
+    .am-cliente.nao > svg { background: #2f2000; color: #ffd566; }
+    .am-ir-pdf { margin-top: 12px; }
+    .am-pdf { scroll-margin-top: calc(64px + env(safe-area-inset-top)); }
+    .am-base b { color: var(--ink); }
+    .am-base { margin-top: 14px; font-size: 13.5px; color: var(--muted); }
     .am-dois { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .am-dois .btn { width: 100%; min-height: 46px; }
+    .am-dois .btn-primary { height: auto; margin: 0; font-size: 14.5px; }
     .am-assina { display: flex; align-items: center; gap: 10px; margin: 2px 0 14px; min-height: 32px; font-size: 14.5px; font-weight: 500; }
     .am-assina input { width: 20px; height: 20px; flex: 0 0 auto; accent-color: var(--blue); }
     #am-pdf-pronto .btn-primary { margin-top: 12px; }
@@ -676,10 +700,13 @@
       body { background: #fff; padding-bottom: calc(var(--bnav-h) + env(safe-area-inset-bottom)); }
 
       /* topo: só o nome da tela */
-      .nav { min-height: 52px; gap: 8px; background: rgba(255,255,255,.94);
+      .nav { min-height: 52px; gap: 8px; background: var(--blue); border-bottom: 0; backdrop-filter: none; color: #fff;
         padding: calc(8px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left)); }
       .nav .pill, .nav-sair, .brand .titles .by { display: none; }
-      .brand .titles h1 { font-size: 18px; letter-spacing: -.3px; }
+      .brand .titles h1 { font-size: 17px; font-weight: 700; letter-spacing: -.2px; color: #fff; }
+      .nav-logo { display: block; height: 24px; width: auto; }
+      body[data-tela="inicio"] .nav-logo, body:not([data-tela]) .nav-logo { order: -1; height: 27px; }
+      body[data-tela="inicio"] .brand, body:not([data-tela]) .brand { order: 1; }
       body[data-tela]:not([data-tela="inicio"]) .t-marca { display: none; }
       body[data-tela]:not([data-tela="inicio"]) .t-tela { display: inline; }
       .hero, .foot, .side { display: none; }
@@ -713,14 +740,26 @@
       .mais-det .md-s { flex-basis: 100%; padding-left: 22px; font-size: 12.5px; }
 
       /* Início */
-      .ini-h { font-size: 24px; font-weight: 800; letter-spacing: -.6px; line-height: 1.15; margin: 6px 0 18px; }
-      .ini-h2 { margin: 26px 0 4px; }
-      .ini-acao { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding: 18px 16px; margin-bottom: 12px;
-        border: 1px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); font: inherit; cursor: pointer;
-        box-shadow: 0 1px 2px rgba(16,23,41,.04); -webkit-tap-highlight-color: transparent; }
-      .ini-acao:active { background: var(--blue-tint); border-color: var(--blue-tint2); }
+      .ini-topo { position: relative; margin: -16px -16px 0; padding: 156px 16px 22px; background: var(--blue); color: #fff; overflow: hidden; }
+      .ini-topo::before { content: ''; position: absolute; inset: 0 0 auto; height: 236px;
+        background: linear-gradient(rgba(1,62,248,.6), rgba(1,62,248,0) 16%, rgba(1,62,248,0) 56%, #013EF8 94%), url(/planta.svg) center / cover; }
+      .ini-topo > * { position: relative; }
+      .ini-h { font: 800 34px/1.04 'Inter Tight', 'Inter', sans-serif; letter-spacing: -.02em; margin: 0 4px 18px; max-width: 6.6em; }
+      .ini-acao { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding: 13px 13px 13px 19px;
+        border: 0; border-radius: 18px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      .ini-acao:active { background: var(--blue-tint2); }
+      .ini-acao b { font-size: 18.5px; }
+      .ini-acao small { font-size: 14px; }
+      .ini-acao:focus-visible, .ini-outras:focus-visible { outline: 3px solid #ffb703; outline-offset: 2px; }
       .ini-ic { flex: 0 0 48px; height: 48px; border-radius: 14px; background: var(--blue); color: #fff; display: flex; align-items: center; justify-content: center; }
-      .ini-ic svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .ini-acao svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .ini-doc { margin-top: 10px; min-height: 52px; padding: 0 19px; gap: 11px; border-radius: 16px; background: #0231c9; color: #fff; }
+      .ini-doc:active { background: #0229a8; }
+      .ini-doc b { font-size: 16px; font-weight: 600; }
+      .ini-doc small { margin-left: auto; color: #d3defe; }
+      @media (max-width: 350px) { .ini-doc small { display: none; } }
+      .ini-outras { width: 100%; display: flex; align-items: center; gap: 14px; padding: 16px 2px; border: 0; background: transparent; color: var(--blue); font: inherit; text-align: left; cursor: pointer; }
+      #ini-recentes .hist-row:last-child { border-bottom: 1px solid var(--line); }
       .ini-tx { flex: 1; min-width: 0; }
       .ini-tx b { display: block; font-size: 16.5px; font-weight: 700; letter-spacing: -.2px; }
       .ini-tx small { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); line-height: 1.35; }
@@ -728,8 +767,8 @@
       .ini-alerta { margin: 4px 0 4px; padding: 12px 14px; border-radius: 14px; background: #fffbeb; border: 1px solid #fde68a; color: #78350f; font-size: 13px; line-height: 1.4; }
       .ini-alerta[hidden] { display: none; }
       .ini-sec { display: flex; align-items: center; justify-content: space-between; margin: 22px 2px 4px;
-        font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted2); }
-      .ini-sec button { border: 0; background: transparent; color: var(--blue); font: 600 13px/1 'Inter', inherit; letter-spacing: 0; text-transform: none; padding: 14px 2px; cursor: pointer; }
+        font: 700 18px/1.2 'Inter Tight', 'Inter', sans-serif; letter-spacing: -.01em; color: var(--ink); }
+      .ini-sec button { border: 0; background: transparent; color: var(--blue); font: 600 13px/1 'Inter', sans-serif; letter-spacing: 0; text-transform: none; padding: 14px 2px; cursor: pointer; }
       .ini-vazio { padding: 14px 2px; font-size: 13.5px; color: var(--muted2); }
 
       /* listas (histórico, últimas avaliações): linhas, não caixas */
@@ -738,7 +777,7 @@
       .hist-row .h-main { font-size: 14.5px; }
       .hist-row .h-sub { font-size: 12.5px; margin-top: 3px; }
       .hist-row .h-main, .hist-row .h-sub { overflow-wrap: anywhere; }
-      .hist-row .h-val { font-size: 14px; padding-left: 10px; }
+      .hist-row .h-val { font-size: 15px; padding-left: 6px; color: var(--ink); }
 
       /* Mais */
       .mais-item { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding: 11px 2px; border: 0; border-bottom: 1px solid var(--line);
@@ -750,16 +789,16 @@
       .mais-tx small { display: none; }
       .mais-uso { margin: 18px 2px 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
       .mais-uso:empty { display: none; }
-      .mais-sair { width: 100%; height: 50px; margin-top: 18px; border: 1px solid var(--line2); border-radius: 12px; background: #fff; color: var(--muted); font: 600 15px/1 'Inter', inherit; cursor: pointer; }
+      .mais-sair { width: 100%; height: 50px; margin-top: 18px; border: 1px solid var(--line2); border-radius: 12px; background: #fff; color: var(--muted); font: 600 15px/1 'Inter', sans-serif; cursor: pointer; }
 
       /* resultado = uma tela própria, com Voltar (antes ficava abaixo do formulário) */
       .wrap .result { display: none; min-height: 0; }
       .wrap.ver-resultado .result { display: flex; }
       .wrap.ver-resultado > .card { display: none; }
-      .result-head { padding: 2px 8px 0 4px; gap: 4px; background: #fff; border-bottom: 0; }
+      .result-head { padding: 0 8px 0 4px; gap: 4px; background: var(--blue); border-bottom: 0; }
       .result-head .ic { display: none; }
       .res-voltar { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; height: 44px; padding: 0 10px 0 4px; border: 0; background: transparent;
-        color: var(--blue); font: 600 15px/1 'Inter', inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        color: #fff; font: 600 15px/1 'Inter', sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; }
       .res-voltar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
       .result-head h2, .result-head .tag { display: none; }
       .laudo, .laudo.lx, .px { padding: 16px 16px 28px; }
@@ -792,10 +831,17 @@
         height: calc(var(--bnav-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
         background: rgba(255,255,255,.96); backdrop-filter: saturate(180%) blur(12px); border-top: 1px solid var(--line); }
       .bnav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; background: transparent;
-        color: var(--muted2); font: 600 10.5px/1 'Inter', inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        color: var(--muted2); font: 600 10.5px/1 'Inter', sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; }
       .bnav svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
       .bnav button[data-t="mais"] svg { fill: currentColor; stroke: none; }
       .bnav button.on { color: var(--blue); }
+      .bnav button.on svg { width: 46px; height: 26px; padding: 3px 12px; margin: -1px 0 -2px; border-radius: 13px; background: var(--blue); color: #fff; }
+      /* resultado do preço: o azul do topo continua até o aviso */
+      .px.am { padding-top: 0; }
+      .am .px-sec > h3 { font: 700 18px/1.2 'Inter Tight', 'Inter', sans-serif; letter-spacing: -.01em; text-transform: none; color: var(--ink); }
+      .am .am-topo { margin: 0 -16px; border-radius: 0; padding: 4px 20px 26px; }
+      .am .am-topo:has(+ .am-cliente) { padding-bottom: 46px; margin-bottom: -30px; }
+      .am .am-cliente { margin-left: -4px; margin-right: -4px; }
     }
   </style>
 </head>
@@ -809,6 +855,7 @@
       </div>
     </div>
     <div class="spacer"></div>
+    <img class="nav-logo" src="/bens-logo-white.png" alt="Bens" />
     <div class="pill"><span class="dot"></span> Online · Goiás</div>
     <button class="nav-sair" type="button" onclick="sair()">Sair</button>
   </nav>
@@ -846,22 +893,24 @@
 
       <!-- Início (só no celular/tela estreita): duas ações e as últimas avaliações -->
       <div class="pane" id="pane-inicio">
-        <h2 class="ini-h">Preço do imóvel</h2>
-        <button class="ini-acao" type="button" onclick="switchTab('amostragem')">
-          <span class="ini-ic"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span>
-          <span class="ini-tx"><b>Digitar os dados</b><small>Lote, casa, apartamento, loja ou galpão. Bairro e área bastam.</small></span>
-          <span class="ini-seta">›</span>
-        </button>
-        <button class="ini-acao" type="button" onclick="AMOSTRAGEM.comMatricula()">
-          <span class="ini-ic"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg></span>
-          <span class="ini-tx"><b>Enviar a matrícula</b><small>Fotos ou PDF. O app preenche, você confere, e o preço é o mesmo.</small></span>
-          <span class="ini-seta">›</span>
-        </button>
-        <h2 class="ini-h ini-h2">Inteligência imobiliária</h2>
-        <div id="ini-inteligencia"></div>
+        <div class="ini-topo">
+          <h2 class="ini-h">Quanto vale este imóvel?</h2>
+          <button class="ini-acao" type="button" onclick="switchTab('amostragem')">
+            <span class="ini-tx"><b>Digitar os dados</b><small>Bairro e área bastam</small></span>
+            <span class="ini-ic"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          </button>
+          <button class="ini-acao ini-doc" type="button" onclick="AMOSTRAGEM.comMatricula()">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+            <b>Enviar a matrícula</b><small>fotos ou PDF</small>
+          </button>
+        </div>
         <div class="ini-alerta" id="ini-alerta" hidden></div>
         <div class="ini-sec"><span>Últimas avaliações</span><button type="button" onclick="switchTab('historico')">Ver todas</button></div>
         <div id="ini-recentes"><div class="ini-vazio">As avaliações que você fizer aparecem aqui.</div></div>
+        <button class="ini-outras" type="button" onclick="abrirInteligencia()">
+          <span class="ini-tx"><b>Inteligência imobiliária</b><small>Terreno, Build to Suit, prédio, alugar ou vender</small></span>
+          <span class="ini-seta">›</span>
+        </button>
       </div>
 
       <!-- Formulário: quatro campos resolvem; o resto é opcional e fica recolhido -->
@@ -1882,7 +1931,7 @@
       <!-- Histórico -->
       <div class="pane" id="pane-historico">
         <div style="display:flex; align-items:center; justify-content:space-between; padding: 4px 2px 12px;">
-          <div style="font-size:13px; font-weight:700; color:var(--ink);">📁 Avaliações salvas</div>
+          <div style="font-size:13px; font-weight:700; color:var(--ink);">Avaliações salvas</div>
           <div style="display:flex; gap:8px;">
             <button type="button" class="btn btn-sec btn-sm" onclick="carregarHistorico()">Atualizar</button>
             <button type="button" class="btn btn-ghost btn-sm danger" onclick="limparHistorico()">Limpar</button>
@@ -2234,7 +2283,7 @@
       const CURTO = {};
       const nt = document.getElementById('nav-tela');
       if (nt) nt.textContent = CURTO[which] || pg[0];
-      if (which === 'inicio') { carregarRecentes(); listarTelas('ini-inteligencia', GRUPOS.inteligencia.telas, PAGE); }
+      if (which === 'inicio') carregarRecentes();
       if (which === 'fontes') FONTES.carregar();
       if (which === 'mais') montarMais(PAGE);
       if (which === 'amostragem') AMOSTRAGEM.aoEntrar();
@@ -2304,7 +2353,10 @@
         histLista = lista;
         if (!lista.length) return;
         box.innerHTML = '';
-        lista.slice(0, 3).forEach((l) => box.appendChild(histLinha(l)));
+        // O mesmo imóvel avaliado várias vezes aparece uma vez só, na conta mais nova. O Histórico mostra todas.
+        const vistos = new Set();
+        const chave = (l) => [l.kind, l.titulo, l.tipo, l.endereco, l.bairro, l.cidade].join('|');
+        lista.filter((l) => !vistos.has(chave(l)) && vistos.add(chave(l))).slice(0, 3).forEach((l) => box.appendChild(histLinha(l, true)));
       } catch {}
     }
 
@@ -2315,7 +2367,13 @@
       app: { nome: 'App', telas: ['fontes', 'chat'] },
     };
 
-    // Linhas com o ícone do trilho, para o Início e para o Mais
+    function abrirInteligencia() {
+      switchTab('mais');
+      const g = document.getElementById('mais-inteligencia');
+      if (g) g.previousElementSibling.scrollIntoView({ block: 'start' });
+    }
+
+    // Linhas com o ícone do trilho, para o Mais
     function listarTelas(alvo, telas, PAGE) {
       const box = document.getElementById(alvo);
       if (!box || box.dataset.ok) return;
@@ -2806,28 +2864,40 @@
       lista.forEach(l => box.appendChild(histLinha(l)));
     }
     /** Uma linha de avaliação — a mesma no Histórico e nas "Últimas avaliações" do Início. */
-    function histLinha(l) {
+    // O ícone é o da mesma tela no trilho. Na amostragem, o título já diz se é lote, casa ou apartamento.
+    const ICONE_CASA = '<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg>';
+    const ICONE_LOTE = '<svg viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><path d="M9 12h6M12 9v6"/></svg>';
+    function histIcone(l) {
+      const k = histKind(l), t = l.titulo || '';
+      if (k === 'amostragem' && /^Terreno/.test(t)) return ICONE_LOTE;
+      if (k === 'imovel' || (k === 'amostragem' && /^Casa/.test(t))) return ICONE_CASA;
+      const svg = document.querySelector(`#tab-${k === 'amostragem' ? 'predio' : k} svg`);
+      return svg ? svg.outerHTML : ICONE_CASA;
+    }
+    function histLinha(l, curta) {
         const d = new Date(l.criado_em);
         const data = d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
         const valor = l.valor ? 'R$ ' + Number(l.valor).toLocaleString('pt-BR') : '';
         let main, sub, val = valor;
-        if (l.kind === 'comercial') { main = `🏪 Ponto: ${l.titulo || ''}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; val = ''; }
-        else if (l.kind === 'empresa') { main = `💼 Empresa: ${l.titulo || ''}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
-        else if (l.kind === 'terreno') { main = `🌳 ${l.titulo || 'Terreno'}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
-        else if (l.kind === 'amostragem') { main = `📐 ${l.titulo || 'Amostragem'}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
-        else if (l.kind === 'bts') { main = `🏗️ ${l.titulo || 'BTS'}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
-        else if (l.kind === 'predio') { main = `🏢 Prédio: ${l.titulo || ''}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
-        else if (l.kind === 'matricula') { main = `📄 ${l.titulo || 'Matrícula'}`; sub = `${[l.bairro, l.cidade].filter(Boolean).join(' — ') || 'Anápolis'} · ${data}`; }
-        else if (l.kind === 'fazenda') { main = `🌾 ${l.titulo || 'Rural'}`; sub = `${[l.bairro, l.cidade].filter(Boolean).join(' — ') || 'Anápolis'} · ${data}`; }
+        if (l.kind === 'comercial') { main = `Ponto: ${l.titulo || ''}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; val = ''; }
+        else if (l.kind === 'empresa') { main = `Empresa: ${l.titulo || ''}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
+        else if (l.kind === 'terreno') { main = `${l.titulo || 'Terreno'}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
+        else if (l.kind === 'amostragem') { main = `${l.titulo || 'Amostragem'}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
+        else if (l.kind === 'bts') { main = `${l.titulo || 'BTS'}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
+        else if (l.kind === 'predio') { main = `Prédio: ${l.titulo || ''}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
+        else if (l.kind === 'matricula') { main = `${l.titulo || 'Matrícula'}`; sub = `${[l.bairro, l.cidade].filter(Boolean).join(' — ') || 'Anápolis'} · ${data}`; }
+        else if (l.kind === 'fazenda') { main = `${l.titulo || 'Rural'}`; sub = `${[l.bairro, l.cidade].filter(Boolean).join(' — ') || 'Anápolis'} · ${data}`; }
         else {
           const local = [l.endereco, l.bairro].filter(Boolean).join(', ') || l.bairro || '—';
-          main = `🏠 ${TIPOS_LABEL[l.tipo] || l.tipo || ''} · ${l.finalidade === 'aluguel' ? 'Aluguel' : 'Venda'}`;
+          main = `${TIPOS_LABEL[l.tipo] || l.tipo || ''} · ${l.finalidade === 'aluguel' ? 'Aluguel' : 'Venda'}`;
           sub = `${local} — ${l.cidade || ''} · ${data}`;
         }
+        // No Início cabe só o bairro e o dia.
+        if (curta) sub = [l.bairro, d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })].filter(Boolean).join(', ');
         const row = document.createElement('div');
         row.className = 'hist-row';
         row.onclick = () => abrirLaudo(l.id);
-        row.innerHTML = `<div><div class="h-main">${main}</div><div class="h-sub">${sub}</div></div><div class="h-val">${val}</div>`;
+        row.innerHTML = `<span class="h-ic">${histIcone(l)}</span><div class="h-tx"><div class="h-main">${main}</div><div class="h-sub">${sub}</div></div><div class="h-val">${val}</div>`;
         return row;
     }
     async function limparHistorico() {

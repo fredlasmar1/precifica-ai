@@ -31,7 +31,7 @@ const MS_DIA = 24 * 60 * 60 * 1000;
 const PUBLICOS = new Set([
   '/health', '/login', '/api/login', '/api/logout',
   '/webhook', '/telegram',
-  '/manifest.webmanifest', '/favicon.png', '/bens-logo.png', '/bens-logo-white.png',
+  '/manifest.webmanifest', '/favicon.png', '/bens-logo.png', '/bens-logo-white.png', '/planta.svg',
   '/apple-touch-icon.png', '/apple-touch-icon-precomposed.png',
 ]);
 const PUBLICOS_PREFIXO = ['/icons/'];
