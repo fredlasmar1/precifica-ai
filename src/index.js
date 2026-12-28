@@ -6,6 +6,7 @@ const { handleTelegram } = require('./telegram/bot');
 const chatRoutes = require('./routes/chat');
 const estimateRoutes = require('./routes/estimate');
 const amostragemRoutes = require('./routes/amostragem');
+const estudoRoutes = require('./routes/estudo');
 const auth = require('./auth');
 const jobs = require('./jobs');
 
@@ -33,6 +34,9 @@ app.use('/api', chatRoutes);
 
 // Preço por amostragem (áreas grandes e imóvel comercial)
 app.use('/api', amostragemRoutes);
+
+// Estudo detalhado: comprar, vender ou alugar, a partir dos preços da amostragem
+app.use('/api', estudoRoutes);
 
 // API REST autenticada para consumidores externos (ex: Bens Gestão)
 app.use('/api', estimateRoutes);

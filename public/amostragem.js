@@ -417,6 +417,7 @@
       ${r.falta.length ? `<div class="px-aviso"><b>Para melhorar</b><ul class="px-list">${r.falta.map((f) => `<li>${h(f)}</li>`).join('')}</ul></div>` : ''}
       ${fora.length ? `<div class="am-fontes">${fora.map((f) => `${h(f.nome)}: ${h(f.motivo)}.`).join('<br>')}<br><button class="link" type="button" onclick="switchTab('fontes')">Ver fontes</button></div>` : ''}
       ${reuso()}
+      ${r.valor && r.valor.sugerido && im.partes.length < 2 ? '<button type="button" class="btn btn-sec am-salvar" onclick="ESTUDO.doPreco()">Fazer o estudo detalhado</button>' : ''}
       ${contas(r)}
       ${papel(r)}
       ${formAberto ? formNovo() : `<button type="button" class="${r.cliente && r.cliente.pode ? 'btn btn-sec am-salvar' : 'btn-primary'} am-mais" onclick="AMOSTRAGEM.novo()">Incluir amostra à mão</button>`}
@@ -596,6 +597,8 @@
       preencherForm(E.imovel);
       return recalcular();
     },
+    /** O imóvel e os anúncios desta conta, para o estudo não procurar de novo. */
+    dados: () => (E.imovel ? { imovel: E.imovel, amostras: E.amostras } : null),
     /** Leva o que já foi digitado em outra tela. */
     daqui(bairro, area, endereco) {
       switchTab('amostragem');
