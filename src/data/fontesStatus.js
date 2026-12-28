@@ -57,6 +57,15 @@ const LISTA = {
       return 'respondeu';
     },
   },
+  leitura: {
+    nome: 'Comparar a IA de leitura', parte: 'preco', custo: 'Cada teste custa cerca de US$ 0,06', variavel: 'ANTHROPIC_API_KEY', opcional: true,
+    paraQue: 'Lê as mesmas páginas com a IA de hoje e com uma mais barata',
+    async testar() {
+      const r = await require('./buscaAmostras').compararLeitura(), usd = (v) => `US$ ${v.toFixed(4).replace('.', ',')}`;
+      const uma = (x) => (x.erro ? `falhou (${x.erro})` : `${x.conferidos} anúncios conferidos em ${x.segundos} s por ${usd(x.usd)}, preço ${x.preco ? `R$ ${x.preco.toLocaleString('pt-BR')}` : 'não fechou'}`);
+      return `${r.caso}, ${r.paginas} páginas. Hoje: ${uma(r.atual)}. Mais barata: ${uma(r.barata)}. Iguais nas duas: ${r.iguais}; só na de hoje: ${r.soAtual}; só na mais barata: ${r.soBarata}`;
+    },
+  },
   osm: {
     nome: 'OpenStreetMap', parte: 'inteligencia', custo: 'Grátis',
     paraQue: 'Endereço, bairros vizinhos e comércio em volta (cobertura parcial em Anápolis)',
@@ -123,7 +132,7 @@ async function testar(id) {
 }
 
 /** Fontes de preço que se sabe estarem fora agora (para dizer no laudo). */
-const foraDoPreco = () => listar().filter((f) => f.parte === 'preco' && f.id !== 'claude' && (f.estado === 'fora' || f.estado === 'desligada'))
+const foraDoPreco = () => listar().filter((f) => f.parte === 'preco' && f.id !== 'claude' && f.id !== 'leitura' && (f.estado === 'fora' || f.estado === 'desligada'))
   .map((f) => ({ nome: f.nome, motivo: f.texto }));
 
 module.exports = { listar, testar, foraDoPreco, traduzir };

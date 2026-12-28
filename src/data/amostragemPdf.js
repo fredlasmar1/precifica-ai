@@ -1,7 +1,7 @@
 const PDFDocument = require('pdfkit');
 const path = require('path');
 const { CORRETOR, CRECI_F, CRECI_J, RAZAO, ENDERECO, CONTATO, PESQUISA } = require('./marca');
-const { CUSTO, NOME, TIPOS, milhoes, normBairro } = require('./amostragem');
+const { CUSTO, NOME, ALVOS, porM2, milhoes, normBairro } = require('./amostragem');
 
 /**
  * PDF da Amostragem, no visual da Bens. Duas versões da mesma pesquisa:
@@ -24,6 +24,7 @@ const dec = (v, casas = 1) => Number(v).toLocaleString('pt-BR', { minimumFractio
 const rs = (v) => `R$ ${n0(v)}`;
 const curto = (v) => (v >= 999500 ? `R$ ${dec(v / 1e6, 2)} mi` : `R$ ${n0(v / 1000)} mil`);
 const mi = (v) => (v >= 999500 ? `R$ ${dec(v / 1e6)} mi` : `R$ ${n0(v / 1000)} mil`);
+const rsM2 = (v) => `R$ ${porM2(Number(v) || 0)}`;
 const pct = (v) => `${v > 0 ? '+' : ''}${String(Math.round(v * 10) / 10).replace('.', ',')}%`;
 const lista = (v) => (v.length < 2 ? v.join('') : `${v.slice(0, -1).join(', ')} e ${v[v.length - 1]}`);
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
@@ -38,7 +39,7 @@ const doEstudo = (s) => limpo(s).replace(/\bUsei\b/g, 'Usamos').replace(/\b(o|do
 
 /** Textos da pesquisa, tirados só do resultado. Separado do desenho para dar para testar. */
 function conteudo(r) {
-  const im = r.imovel, k = r.construido, v = r.valor, t = r.terreno, obra = r.obra;
+  const im = r.imovel, k = r.construido, v = r.valor, t = r.terreno, obra = r.obra, aluga = r.finalidade === 'aluguel';
   const entram = r.comparacoes.filter((x) => x.entra);
   const frentes = im.frentes.map((f) => limpo(f.rua)).filter(Boolean);
   const nomes = k ? [...new Set(k.partes.map((p) => p.nome))] : [];
@@ -47,10 +48,12 @@ function conteudo(r) {
   const decide = k && !k.terrenoManda ? k.amostras : entram.flatMap((x) => x.amostras);
 
   // ── Por que esse valor ──
-  const resumo = [], morar = k && !k.terrenoManda && k.residencial ? TIPOS[k.residencial] : null;
+  const resumo = [], morar = k && !k.terrenoManda && k.alvo ? ALVOS[k.alvo] : null;
   if (morar) {
-    resumo.push(`**Comparamos ${plural(k.n, morar.um, morar.varios)} à venda.** São de tamanho parecido, ${k.alargou ? 'no bairro e nos vizinhos' : 'no mesmo bairro'}.`);
-    if (k.prontos) resumo.push(`**O acabamento pesa.** Consideramos acabamento ${{ simples: 'simples ou antigo', medio: 'médio', alto: 'novo ou de alto padrão' }[k.acabamento]}. Ofertas parecidas pedem de ${rs(k.espalha.baixo)} a ${rs(k.espalha.alto)} por m².`);
+    resumo.push(`**Comparamos ${plural(k.n, morar.um, morar.varios)} ${aluga ? 'para alugar' : 'à venda'}.** São de tamanho parecido, ${k.alargou ? (k.residencial ? 'no bairro e nos vizinhos' : 'no bairro e em outros da cidade') : 'no mesmo bairro'}.`);
+    if (k.prontos && !k.residencial) resumo.push(`**O ponto pesa.** Ofertas parecidas pedem de ${rsM2(k.espalha.baixo)} a ${rsM2(k.espalha.alto)} por m², por mês.`);
+    else if (k.prontos) resumo.push(`**O acabamento pesa.** Consideramos acabamento ${{ simples: 'simples ou antigo', medio: 'médio', alto: 'novo ou de alto padrão' }[k.acabamento]}. Ofertas parecidas pedem de ${rsM2(k.espalha.baixo)} a ${rsM2(k.espalha.alto)} por m²${aluga ? ', por mês' : ''}.`);
+    if (aluga) resumo.push('**É o aluguel por mês.** Condomínio e IPTU ficam de fora.');
   } else if (k && !k.terrenoManda) {
     resumo.push(`**${nomes.length > 2 ? 'É um conjunto de prédios.' : 'O imóvel já está construído.'}** Por isso a conta parte de imóveis comerciais prontos${k.aluguel ? ' e do aluguel' : ''}, e não de terreno vazio.`);
     if (ondeFica) resumo.push(`**O ponto pesa.** ${ondeFica}`);
@@ -70,13 +73,14 @@ function conteudo(r) {
   // ── O que ainda não é certeza ──
   const todosFechados = decide.length && decide.every((x) => x.natureza === 'fechado');
   const folga = k && k.partes.some((p) => p.min < p.area || p.max > p.area) ? ['min', 'max'].map((q) => n0(Math.round(k.partes.reduce((s, p) => s + p[q], 0) / 10) * 10)) : null;
-  const ressalvas = [`Usa ${todosFechados ? 'negócios fechados' : decide.some((x) => x.natureza === 'fechado') ? 'negócios fechados e preços pedidos em anúncios' : 'preços pedidos em anúncios'}${folga ? ` e área construída aproximada, entre ${folga[0]} e ${folga[1]} m²` : ''}. Por isso vem com uma faixa.`];
+  const ressalvas = [`Usa ${todosFechados ? 'negócios fechados' : decide.some((x) => x.natureza === 'fechado') ? 'negócios fechados e preços pedidos em anúncios' : aluga ? 'aluguéis pedidos em anúncios' : 'preços pedidos em anúncios'}${folga ? ` e área construída aproximada, entre ${folga[0]} e ${folga[1]} m²` : ''}. Por isso vem com uma faixa.`];
   if (k && !k.terrenoManda && k.aluguel && !k.aluguel.pago) ressalvas.push('O aluguel é estimado por anúncios.');
   if (!k && entram.length < 2) ressalvas.push('O terreno saiu de uma comparação só.');
 
   // ── O que muda o valor ──
   const muda = [];
-  if (k && k.valor.sugerido && !k.terrenoManda) {
+  if (aluga) { muda.push('**Prazo e garantia:** contrato longo, fiador ou seguro mudam o que se aceita por mês.'); muda.push('**Estado e mobília:** reforma recente ou móveis podem subir o aluguel dentro da faixa.'); }
+  else if (k && k.valor.sugerido && !k.terrenoManda) {
     const redondoDe = (x) => (x >= 1e5 ? milhoes(Math.round(x / 1e4) * 1e4) : rs(Math.round(x / 1e3) * 1e3)), a = k.maisArea;
     if (a && a.valor > 0) muda.push(`**Área construída:** cada ${n0(a.m2)} m² a mais de ${{ andar: 'andares', galpao: 'galpão', loja: 'loja', cobertura: 'cobertura' }[a.uso]} somam cerca de ${redondoDe(a.valor)}.`);
     if (k.aluguel) {
@@ -90,10 +94,10 @@ function conteudo(r) {
 
   const criterios = [];
   if (im.pgv.valor) criterios.push(im.pgv.porRua ? `**Valor da rua:** ${rs(im.pgv.valor)} por m² na planta da Prefeitura${im.frentes.filter((f) => f.pgv).length > 1 ? ', média das frentes pela medida de cada uma' : ''}.` : `**Valor do bairro:** ${rs(im.pgv.valor)} por m² na planta da Prefeitura.`);
-  criterios.push(`**Preço pedido:** ${pct(-im.descontoOferta * 100)} até fechar. ${limpo(im.descontoMotivo)}`);
+  criterios.push(`**${aluga ? 'Aluguel' : 'Preço'} pedido:** ${pct(-im.descontoOferta * 100)} até fechar. ${limpo(im.descontoMotivo)}`);
   criterios.push('**Tamanho:** área da amostra dividida pela do imóvel, elevada a 1/4 se a diferença for de até 30%, ou a 1/8 se for maior.');
   if (morar) {
-    criterios.push('**Posição na fila:** as ofertas vão da mais barata à mais cara por m². Simples fica no primeiro quarto, médio no meio e alto no último quarto.');
+    criterios.push(`**Posição na fila:** as ofertas vão da mais barata à mais cara por m². ${k.residencial ? 'Simples fica no primeiro quarto, médio no meio e alto no último quarto.' : 'O aluguel sai do meio dela.'}`);
     if (k.residencial === 'casa' && im.area) criterios.push('**Terreno da casa:** raiz quarta da diferença entre os lotes, quando o anúncio diz o dele.');
     criterios.push('**Faixa:** o preço por m² de 20% da fila para baixo e para cima, com ao menos 10% para cada lado.');
   } else if (k) {
@@ -113,8 +117,8 @@ function conteudo(r) {
 
   // Tabelas de ofertas: primeiro as que decidiram o valor.
   const deTerreno = entram.map((g) => ({ id: g.id, titulo: g.id === 'porte' ? 'Áreas de porte parecido na cidade' : `Terrenos no bairro ${im.bairro.replace(/^bairro\s+/i, '')}`, amostras: g.amostras, rodape: `${g.medida}: ${milhoes(g.valor)} para ${n0(im.area)} m²`, m2: rs(g.m2), area: (x) => x.area }));
-  const prontos = k && k.amostras.length ? [{ id: 'prontos', titulo: k.residencial ? `${TIPOS[k.residencial].nome}s à venda` : 'Imóveis comerciais prontos', amostras: k.amostras, rodape: k.prontos && k.residencial ? 'Preço por m² usado na conta' : k.prontos ? `Valor do meio, por m² ${k.usoBase === 'galpao' ? 'de galpão' : 'de loja'}` : 'Ofertas insuficientes para uma conta', m2: k.prontos ? rs(k.prontos.m2) : '', area: (x) => x.construida }] : [];
-  return { im, k, v, t, obra, nomes, entram, resumo, ressalvas, passos: r.passos.map((p) => ({ ...p, como: doEstudo(p.como) })), muda, criterios, tabelas: k && !k.terrenoManda ? prontos : deTerreno, conferencia: k ? (k.terrenoManda ? prontos : deTerreno) : [] };
+  const prontos = k && k.amostras.length ? [{ id: 'prontos', titulo: k.alvo ? `${ALVOS[k.alvo].varios.replace(/^./, (x) => x.toUpperCase())} ${aluga ? 'para alugar' : 'à venda'}` : 'Imóveis comerciais prontos', amostras: k.amostras, rodape: k.prontos && k.alvo ? `${aluga ? 'Aluguel' : 'Preço'} por m² usado na conta` : k.prontos ? `Valor do meio, por m² ${k.usoBase === 'galpao' ? 'de galpão' : 'de loja'}` : 'Ofertas insuficientes para uma conta', m2: k.prontos ? rsM2(k.prontos.m2) : '', area: (x) => x.construida }] : [];
+  return { aluga, im, k, v, t, obra, nomes, entram, resumo, ressalvas, passos: r.passos.map((p) => ({ ...p, como: doEstudo(p.como) })), muda, criterios, tabelas: k && !k.terrenoManda ? prontos : deTerreno, conferencia: k ? (k.terrenoManda ? prontos : deTerreno) : [] };
 }
 
 function gerarAmostragemPdf(r, opts = {}) {
@@ -122,7 +126,9 @@ function gerarAmostragemPdf(r, opts = {}) {
   const tecnica = opts.versao === 'tecnica';
   const hoje = opts.hoje || new Date();
   const emissao = dataBR(hoje), validade = dataBR(new Date(hoje.getTime() + VALIDADE_DIAS * 864e5));
-  const { im, k, v, t, nomes, entram, resumo, ressalvas, passos, muda, criterios, tabelas, conferencia } = conteudo(r);
+  const { aluga, im, k, v, t, nomes, entram, resumo, ressalvas, passos, muda, criterios, tabelas, conferencia } = conteudo(r);
+  // Aluguel é número pequeno: "R$ 1.850", e não "R$ 2 mil".
+  const milhoesOuMes = (x) => (aluga ? rs(x) : milhoes(x)), miOuMes = (x) => (aluga ? rs(x) : mi(x)), curtoOuMes = (x) => (aluga ? rs(x) : curto(x));
   const onde = limpo([im.frentes.length > 1 ? `${im.frentes[0].rua} com ${im.frentes[1].rua}` : im.frentes.length ? im.frentes[0].rua : im.endereco, im.bairro, im.cidade].filter(Boolean).join(', '));
 
   return new Promise((resolve, reject) => {
@@ -192,7 +198,7 @@ function gerarAmostragemPdf(r, opts = {}) {
       linha(LX + 23, y + alt / 2 - 6, String(i), { tam: 13, negrito: true, cor: fim ? BLUE : WHITE, lado: 'c' });
       linha(LX + 46, y + 11, nome, { tam: 12.5, negrito: true, cor: fim ? WHITE : INK });
       para(LX + 46, y + 29, larg, como, { tam: 10.6, cor: fim ? '#dfe8ff' : '#44536e' });
-      linha(RX - 14, y + alt / 2 - 9, mi(valor), { tam: 19, negrito: true, cor: fim ? WHITE : BLUE, lado: 'r' });
+      linha(RX - 14, y + alt / 2 - 9, miOuMes(aluga ? Math.round(valor / 10) * 10 : valor), { tam: 19, negrito: true, cor: fim ? WHITE : BLUE, lado: 'r' });
       y += alt + 8;
     }
     const celula = (x, topo, w, rotulo, valor) => {
@@ -218,24 +224,24 @@ function gerarAmostragemPdf(r, opts = {}) {
     }
 
     // ── Página 1: o valor ───────────────────────────────────────────
-    linha(LX, y, !k ? 'Preço de referência do terreno' : nomes.length > 2 ? 'Preço de referência do conjunto' : 'Preço de referência do imóvel', { tam: 23, negrito: true }); y += 30;
+    linha(LX, y, aluga ? 'Aluguel de referência do imóvel' : !k ? 'Preço de referência do terreno' : nomes.length > 2 ? 'Preço de referência do conjunto' : 'Preço de referência do imóvel', { tam: 23, negrito: true }); y += 30;
     linha(LX, y, onde, { tam: 12.5, cor: BLUE, max: W }); y += 26;
     celula(LX, y, W * 0.54, 'Cliente', opts.cliente);
     celula(LX + W * 0.54, y, W * 0.23, im.area ? 'Terreno' : 'Área construída', `${Number(im.area || k.bruta).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m²`);
     celula(LX + W * 0.77, y, W * 0.23, 'Data da pesquisa', emissao); y += 52;
 
     caixa(LX, y, W, 160, BLUE, null, 10);
-    linha(LX + 20, y + 18, `${v.sugerido ? 'PREÇO DE REFERÊNCIA PELA AMOSTRA' : 'FAIXA DE PREÇO PELA AMOSTRA'}, ${k && k.residencial ? (k.residencial === 'casa' ? 'CASA COM O TERRENO' : 'APARTAMENTO') : k || r.obra ? 'TERRENO E CONSTRUÇÕES' : 'SÓ O TERRENO'}`, { tam: 10, negrito: true, cor: SOFT });
-    linha(LX + 20, y + (v.sugerido ? 38 : 44), v.sugerido ? milhoes(v.sugerido) : `${mi(v.minimo)} a ${mi(v.maximo)}`, { tam: v.sugerido ? 42 : 30, negrito: true, cor: WHITE });
+    linha(LX + 20, y + 18, aluga ? `${v.sugerido ? 'ALUGUEL DE REFERÊNCIA PELA AMOSTRA' : 'FAIXA DE ALUGUEL PELA AMOSTRA'}, POR MÊS` : `${v.sugerido ? 'PREÇO DE REFERÊNCIA PELA AMOSTRA' : 'FAIXA DE PREÇO PELA AMOSTRA'}, ${k && k.residencial ? (k.residencial === 'casa' ? 'CASA COM O TERRENO' : 'APARTAMENTO') : k || r.obra ? 'TERRENO E CONSTRUÇÕES' : 'SÓ O TERRENO'}`, { tam: 10, negrito: true, cor: SOFT });
+    linha(LX + 20, y + (v.sugerido ? 38 : 44), v.sugerido ? milhoesOuMes(v.sugerido) : `${miOuMes(v.minimo)} a ${miOuMes(v.maximo)}`, { tam: v.sugerido ? 42 : 30, negrito: true, cor: WHITE });
     const bx = LX + 20, bw = W - 40, by = y + 98;
     doc.roundedRect(bx, by, bw, 8, 4).fill('#4b76fb');
     if (v.sugerido && v.maximo > v.minimo) doc.circle(bx + (bw * (v.sugerido - v.minimo)) / (v.maximo - v.minimo), by + 4, 7).fill(WHITE);
-    linha(bx, by + 18, milhoes(v.minimo), { tam: 13, negrito: true, cor: WHITE }); linha(bx, by + 35, 'mínimo', { tam: 10.3, cor: SOFT });
-    linha(bx + bw, by + 18, milhoes(v.maximo), { tam: 13, negrito: true, cor: WHITE, lado: 'r' }); linha(bx + bw, by + 35, 'máximo', { tam: 10.3, cor: SOFT, lado: 'r' });
+    linha(bx, by + 18, milhoesOuMes(v.minimo), { tam: 13, negrito: true, cor: WHITE }); linha(bx, by + 35, 'mínimo', { tam: 10.3, cor: SOFT });
+    linha(bx + bw, by + 18, milhoesOuMes(v.maximo), { tam: 13, negrito: true, cor: WHITE, lado: 'r' }); linha(bx + bw, by + 35, 'máximo', { tam: 10.3, cor: SOFT, lado: 'r' });
     y += 176;
 
     // Três números que ajudam a comparar, ou as duas comparações do terreno.
-    const quadros = k ? [[k.residencial === 'apartamento' ? 'Área privativa' : 'Área construída', `${n0(k.bruta)} m²`, im.areaMedida ? 'medida em documento' : 'aproximada'], v.sugerido && [k.residencial === 'apartamento' ? 'Por m² privativo' : 'Por m² construído', rs(v.sugerido / k.bruta), nomes.length > 1 ? 'na média do conjunto' : k.residencial === 'apartamento' ? 'do apartamento' : 'com o terreno'],
+    const quadros = aluga ? [] : k ? [[k.residencial === 'apartamento' ? 'Área privativa' : 'Área construída', `${n0(k.bruta)} m²`, im.areaMedida ? 'medida em documento' : 'aproximada'], v.sugerido && [k.residencial === 'apartamento' ? 'Por m² privativo' : 'Por m² construído', rs(v.sugerido / k.bruta), nomes.length > 1 ? 'na média do conjunto' : k.residencial === 'apartamento' ? 'do apartamento' : 'com o terreno'],
       v.sugerido && (im.area ? ['Por m² de terreno', rs(v.sugerido / im.area), 'com as construções'] : k.aluguel && ['Aluguel', `R$ ${n0(k.aluguel.bruto)}`, k.aluguel.pago ? 'pago hoje, por mês' : 'estimado, por mês'])].filter(Boolean)
       : v.sugerido && entram.length === 2 && !im.ajusteImovel && !r.obra ? [['Pelo bairro', mi(entram[0].valor), plural(entram[0].n, 'oferta', 'ofertas')], ['Pelo porte', mi(entram[1].valor), plural(entram[1].n, 'oferta', 'ofertas')], ['Por m² de terreno', rs(t.m2.sugerido), 'na média das duas']] : [];
     if (quadros.length === 3) {
@@ -247,7 +253,7 @@ function gerarAmostragemPdf(r, opts = {}) {
       });
       y += 94;
     }
-    faixa('POR QUE ESSE PREÇO');
+    faixa(aluga ? 'POR QUE ESSE ALUGUEL' : 'POR QUE ESSE PREÇO');
     topicos(resumo.slice(0, 4), 12.3, 10);
     y += 6;
     const aviso = `**É uma estimativa por aproximação.** ${ressalvas.join(' ')}`, ha = alturaDe(aviso, W - 28, 11.6) + 18;
@@ -279,7 +285,7 @@ function gerarAmostragemPdf(r, opts = {}) {
       y += 18;
     }
     if (passos.length) {
-      faixa('COMO CHEGAMOS AO PREÇO', 90);
+      faixa(aluga ? 'COMO CHEGAMOS AO ALUGUEL' : 'COMO CHEGAMOS AO PREÇO', 90);
       passos.forEach((p, i) => cartao(i + 1, p));
     }
 
@@ -296,8 +302,8 @@ function gerarAmostragemPdf(r, opts = {}) {
     const quadro = (g) => {
       const jaSaiu = cheia && g === tabelas[1] ? g.amostras.filter((x) => tabelas[0].amostras.some((z) => z.id === x.id)).length : 0;
       const linhas = jaSaiu ? g.amostras.filter((x) => !tabelas[0].amostras.some((z) => z.id === x.id)) : g.amostras;
-      tabela([[0, 'l', g.titulo, 0.4], [0.5, 'r', 'Área'], [0.68, 'r', 'Preço'], [0.83, 'r', 'Por m²'], [1, 'r', 'Comparável']],
-        [...linhas].sort((p, q) => g.area(q) - g.area(p)).map((x) => [lugar(x, g), `${n0(g.area(x))} m²`, `${curto(x.preco)}${x.natureza === 'fechado' ? ' (F)' : ''}`, rs(x.m2Bruto), rs(x.m2Ajustado)]), 9.7);
+      tabela([[0, 'l', g.titulo, 0.4], [0.5, 'r', 'Área'], [0.68, 'r', aluga ? 'Por mês' : 'Preço'], [0.83, 'r', 'Por m²'], [1, 'r', 'Comparável']],
+        [...linhas].sort((p, q) => g.area(q) - g.area(p)).map((x) => [lugar(x, g), `${n0(g.area(x))} m²`, `${curtoOuMes(x.preco)}${x.natureza === 'fechado' ? ' (F)' : ''}`, rsM2(x.m2Bruto), rsM2(x.m2Ajustado)]), 9.7);
       cabe(26);
       caixa(LX, y, W, 19, BLUE); linha(LX + 6, y + 5, jaSaiu ? `${g.rodape}, com ${jaSaiu} da lista de cima` : g.rodape, { tam: 10, negrito: true, cor: WHITE }); linha(RX - 6, y + 4.5, g.m2, { tam: 10.6, negrito: true, cor: WHITE, lado: 'r' });
       y += 27;
@@ -307,7 +313,7 @@ function gerarAmostragemPdf(r, opts = {}) {
     const datas = usadas.map((x) => x.data).filter(Boolean).sort();
     const emAmbas = !noPronto && entram.length === 2 ? entram[0].amostras.filter((x) => entram[1].amostras.some((z) => z.id === x.id)).length : 0;
     const notas = [`**Comparável:** preço por m²${im.descontoOferta && usadas.some((x) => x.natureza !== 'fechado') ? ` com ${n0(im.descontoOferta * 100)}% de desconto de negociação e` : ' com'} ajuste de tamanho${noPronto && im.pgv.valor && !k.residencial ? ' e de rua, pela planta de valores da Prefeitura' : ''}.${!noPronto && im.pgv.porRua && entram.some((x) => x.id === 'bairro') ? ' No bairro, também ajusta a rua pela planta de valores da Prefeitura.' : ''}`,
-      noPronto && k.prontos && Math.round(k.prontos.equivalente) !== Math.round(k.bruta) && `**Do m² ao total:** os ${n0(k.bruta)} m² equivalem a ${n0(k.prontos.equivalente)} m² de ${k.usoBase === 'galpao' ? 'galpão' : 'loja térrea'}. ${n0(k.prontos.equivalente)} × ${rs(k.prontos.m2)} = ${milhoes(k.prontos.valor)}.`,
+      noPronto && k.prontos && Math.round(k.prontos.equivalente) !== Math.round(k.bruta) && `**Do m² ao total:** os ${n0(k.bruta)} m² equivalem a ${n0(k.prontos.equivalente)} m² de ${k.usoBase === 'galpao' ? 'galpão' : 'loja térrea'}. ${n0(k.prontos.equivalente)} × ${rsM2(k.prontos.m2)} = ${milhoesOuMes(k.prontos.valor)}.`,
       noPronto && usadas.some((x) => x.areaSemRotulo) && 'Área como está no anúncio; nem todos dizem se é a construída.',
       !noPronto && usadas.some((x) => x.temConstrucao) && '* Já descontada a construção.', usadas.some((x) => /leil/i.test(x.titulo)) && '* Leilão: lance mínimo, sem resultado conhecido.',
       usadas.some((x) => x.natureza === 'fechado') && '(F) negócio fechado, os demais são preços pedidos.',
@@ -318,7 +324,7 @@ function gerarAmostragemPdf(r, opts = {}) {
     // ── Só na técnica: critérios, ajustes um a um, excluídas ─────────
     if (tecnica) {
       faixa('CRITÉRIOS USADOS'); topicos(criterios, 10.3, 4); y += 10;
-      if (conferencia.length) { faixa('SÓ PARA CONFERIR', 90); conferencia.forEach(quadro); y += 6; }
+      if (conferencia.length && !aluga) { faixa('SÓ PARA CONFERIR', 90); conferencia.forEach(quadro); y += 6; }
       const rendas = k && k.aluguel && !k.aluguel.informado ? Object.entries(k.aluguel.usos).flatMap(([, u]) => u.amostras) : [];
       if (rendas.length) {
         faixa('ALUGUÉIS COMPARADOS', 60);
@@ -327,8 +333,8 @@ function gerarAmostragemPdf(r, opts = {}) {
       }
       faixa('AJUSTES DE CADA OFERTA', 90);
       [...tabelas, ...conferencia].forEach((g) => { cabe(140); texto(`**${g.titulo}**`, { tam: 11, cor: BLUE, depois: 5 }); g.amostras.forEach((x, i) => {
-        const cab = `**${i + 1}. ${lugar(x, g)}, ${n0(g.area(x))} m² por ${curto(x.preco)}** (${rs(x.m2Bruto)} por m², ${dia(x.data)}, ${limpo(x.fonte)})`;
-        const passosDela = x.passos.map((p) => `${p.nome}: ${pct(p.pct)}, fica em ${rs(p.para)}. ${doEstudo(p.motivo)}`);
+        const cab = `**${i + 1}. ${lugar(x, g)}, ${n0(g.area(x))} m² por ${curtoOuMes(x.preco)}** (${rsM2(x.m2Bruto)} por m², ${dia(x.data)}, ${limpo(x.fonte)})`;
+        const passosDela = x.passos.map((p) => `${p.nome}: ${pct(p.pct)}, fica em ${rsM2(p.para)}. ${doEstudo(p.motivo)}`);
         cabe(alturaDe(cab, W, 10) + passosDela.reduce((s, p) => s + alturaDe(p, W - 14, 9.3), 0) + 14);
         y = para(LX, y, W, cab, { tam: 10 }) + 2;
         if (x.url) { linha(LX + 14, y, x.url, { tam: 7.6, cor: BLUE, max: W - 14 }); doc.link(LX + 14, y, W - 14, 9, x.url); y += 11; }
@@ -337,7 +343,7 @@ function gerarAmostragemPdf(r, opts = {}) {
       }); });
       if (r.fora.length) {
         faixa('OFERTAS QUE FICARAM DE FORA');
-        r.fora.forEach((x) => { const s = `**${lugar(x, { id: 'fora' })}, ${n0(x.construida || x.area)} m² por ${curto(x.preco)}${x.negocio === 'aluguel' ? ' por mês' : ''}:** ${doEstudo(x.motivo)}`; cabe(alturaDe(s, W, 9.6) + 4); y = para(LX, y, W, s, { tam: 9.6 }) + 4; });
+        r.fora.forEach((x) => { const s = `**${lugar(x, { id: 'fora' })}, ${n0(x.construida || x.area)} m² por ${x.negocio === 'aluguel' ? rs(x.preco) : curto(x.preco)}${x.negocio === 'aluguel' ? ' por mês' : ''}:** ${doEstudo(x.motivo)}`; cabe(alturaDe(s, W, 9.6) + 4); y = para(LX, y, W, s, { tam: 9.6 }) + 4; });
         y += 8;
       }
     }
@@ -345,7 +351,7 @@ function gerarAmostragemPdf(r, opts = {}) {
     const limites = `**Validade e limites:** pesquisa válida até ${validade}. É uma estimativa por amostragem, sem vistoria nem análise de matrícula. ${tecnica && !k ? 'Os mínimos de amostras e os limites de ajuste seguem a NBR 14653-2, sem classificação de grau. ' : ''}Não é laudo de avaliação nem parecer técnico (PTAM) e não serve para fins judiciais, fiscais ou de financiamento.`;
     // Os dois blocos finais andam juntos: a assinatura não sai sozinha numa página.
     const fim = alturaDe(limites, W, 10.2) + 78;
-    faixa('O QUE MUDA O PREÇO', muda.reduce((t, x) => t + alturaDe(x, W - 14, 11.3) + 4, 0) + 8 + fim); topicos(muda, 11.3, 4); y += 8;
+    faixa(aluga ? 'O QUE MUDA O ALUGUEL' : 'O QUE MUDA O PREÇO', muda.reduce((t, x) => t + alturaDe(x, W - 14, 11.3) + 4, 0) + 8 + fim); topicos(muda, 11.3, 4); y += 8;
     cabe(fim);
     y = para(LX, y, W, limites, { tam: 10.2 });
     y += Math.max(46, Math.min(66, FIM - y - 30));

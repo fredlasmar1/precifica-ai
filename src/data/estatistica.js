@@ -34,6 +34,10 @@ const n0 = (v) => Math.round(v).toLocaleString('pt-BR');
 const milhoes = (v) => { const m = Math.round(v / 1e5) / 10; return v >= 999500 ? `R$ ${m.toLocaleString('pt-BR', { minimumFractionDigits: 1 })} ${m < 2 ? 'milhão' : 'milhões'}` : `R$ ${n0(v / 1000)} mil`; };
 const pct = (f) => Math.round((f - 1) * 1000) / 10;
 const arredondar = (v) => { const passo = v >= 1e5 ? 1e3 : 100; return Math.round(v / passo) * passo; };
+/** Aluguel é número pequeno: passo de R$ 50 até 3 mil, de 100 até 20 mil e de 500 acima. */
+const arredondarAluguel = (v) => { const passo = v >= 2e4 ? 500 : v >= 3e3 ? 100 : 50; return Math.round(v / passo) * passo; };
+/** Preço do m² em texto: o do aluguel precisa dos centavos. */
+const porM2 = (v) => (v < 100 ? v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : n0(v));
 const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-module.exports = { soma, media, mediana, num, limitar, porcento, margem80, fatorArea, n0, milhoes, pct, arredondar, semAcento };
+module.exports = { soma, media, mediana, num, limitar, porcento, margem80, fatorArea, n0, milhoes, pct, arredondar, arredondarAluguel, porM2, semAcento };

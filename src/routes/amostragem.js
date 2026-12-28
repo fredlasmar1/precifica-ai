@@ -1,5 +1,5 @@
 const express = require('express');
-const { calcular, lerImovel, TIPOS } = require('../data/amostragem');
+const { calcular, lerImovel, TIPOS, ALVOS } = require('../data/amostragem');
 
 const router = express.Router();
 
@@ -19,9 +19,9 @@ router.post('/amostragem/matricula', async (req, res) => {
 /** Procura amostras nas fontes. Não calcula nada: quem usa confere a lista antes. */
 router.post('/amostragem/buscar', async (req, res) => {
   const im = lerImovel((req.body || {}).imovel);
-  if (!im.bairro || !(im.area || im.partes.length)) return res.status(400).json({ error: 'Informe o bairro e a área.' });
+  if (!im.bairro || !((im.area && im.finalidade !== 'aluguel') || im.partes.length)) return res.status(400).json({ error: 'Informe o bairro e a área.' });
   try {
-    const r = await require('../data/buscaAmostras').buscarAmostras(im);
+    const r = await require('../data/buscaAmostras').buscarAmostras(im, { bruto: req.body.imovel, forcar: req.body.forcar === true });
     // Guarda o que foi achado, com os links, para conferir depois de onde veio o preço.
     const salva = r.amostras.length ? await require('../data/database').salvarBuscaAmostras({ imovel: { ...req.body.imovel, bairro: im.bairro, cidade: im.cidade }, area: im.partes.reduce((t, p) => t + p.area, 0) || im.area, amostras: r.amostras, fontes: r.fontes, custoUSD: r.gasto && r.gasto.usd }) : null;
     res.json({ ...r, guardada: !!salva });
@@ -54,8 +54,8 @@ router.post('/amostragem', async (req, res) => {
   if (b.salvar !== true) return res.json({ resultado });
   const im = resultado.imovel;
   const salvo = await require('../data/database').salvarLaudo({
-    kind: 'amostragem', titulo: `${im.residencial ? TIPOS[im.residencial].nome : resultado.partida === 'construido' ? 'Imóvel construído' : 'Terreno'}, ${Math.round(resultado.partida === 'construido' ? resultado.construido.bruta : im.area).toLocaleString('pt-BR')} m²`,
-    tipo: im.residencial || (resultado.partida === 'construido' ? 'comercial' : 'terreno'), finalidade: 'venda',
+    kind: 'amostragem', titulo: `${im.finalidade === 'aluguel' ? 'Aluguel de ' : ''}${im.finalidade === 'aluguel' ? ALVOS[resultado.construido.alvo].um : im.residencial ? TIPOS[im.residencial].nome : resultado.partida === 'construido' ? 'Imóvel construído' : 'Terreno'}, ${Math.round(resultado.partida === 'construido' ? resultado.construido.bruta : im.area).toLocaleString('pt-BR')} m²`,
+    tipo: im.residencial || (resultado.partida === 'construido' ? 'comercial' : 'terreno'), finalidade: im.finalidade,
     cidade: im.cidade, bairro: im.bairro, endereco: im.endereco || null,
     valor: (resultado.valor && resultado.valor.sugerido) || 0,
     dados: { imovel: b.imovel, amostras: b.amostras }, resultado,

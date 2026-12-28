@@ -31,9 +31,9 @@
 const { pgvVenal } = require('./baseAnapolis');
 const { valorDaRua } = require('./pgvRuasCentro');
 const { getBairrosVizinhos } = require('./bairros');
-const { soma, media, mediana, num, limitar, porcento, margem80, fatorArea, n0, milhoes, pct, arredondar, semAcento } = require('./estatistica');
+const { soma, media, mediana, num, limitar, porcento, margem80, fatorArea, n0, milhoes, pct, arredondar, porM2, semAcento } = require('./estatistica');
 const { passosDe, valorarConstruido, custoNovo, areaDe, PESO, CUSTO, NOME } = require('./construido');
-const { TIPOS, POSICAO, valorarResidencial, passosResidencial, paraCliente: residencialParaCliente } = require('./residencial');
+const { TIPOS, ALVOS, POSICAO, valorarResidencial, passosResidencial, paraCliente: residencialParaCliente } = require('./residencial');
 
 const MIN_AMOSTRAS = 3;
 const UM_SO = 0.10;                           // um anúncio que muda o preço do bairro mais que isso derruba a confiança
@@ -116,6 +116,7 @@ function limparAmostra(a, i, imovel) {
     semProva: a.semProva === true, paginaLida: a.paginaLida === true, paginaLista: a.paginaLista === true,
     confirmada: a.confirmada === true,
     ignorar: a.ignorar === true, proprio: a.proprio === true,
+    visto: a.visto ? String(a.visto).slice(0, 10) : null,   // dia em que o app leu o anúncio
   };
 }
 
@@ -393,6 +394,7 @@ function lerImovel(b = {}) {
     folga: areaMedida ? 0 : porcento(b.folga, PADRAO.folga, 0, 50),
   };
   im.partes = lerPartes(b, im.folga / 100);
+  im.finalidade = b.finalidade === 'aluguel' ? 'aluguel' : 'venda';
   // Casa e apartamento têm a conta deles; o resto é imóvel comercial.
   im.residencial = (im.partes.find((p) => TIPOS[p.uso]) || {}).uso || null;
   if (im.residencial) im.partes = im.partes.filter((p) => p.uso === im.residencial);
@@ -536,7 +538,7 @@ function valorarTerreno(imovel, lista) {
 function paraCliente(r, imovel, terrenos) {
   const nao = (motivo) => ({ pode: false, motivo });
   if (imovel.construcaoSemArea) return nao('Há construção no lote, e a área dela não entrou na conta.');
-  if (r.construido && r.construido.residencial) {
+  if (r.construido && r.construido.alvo) {
     if (!r.valor || !r.valor.sugerido) return nao(r.valor ? 'A conta só chegou a uma faixa, sem um preço.' : 'Os anúncios não bastam para um preço.');
     return residencialParaCliente(r.construido, imovel);
   }
@@ -553,7 +555,7 @@ function paraCliente(r, imovel, terrenos) {
 /** Parte do construído, e não do terreno: há construção que cubra ao menos 20% dele. */
 function emConstruido(im) {
   const bruta = areaDe(im.partes);
-  if (im.residencial) return true;
+  if (im.residencial || (im.finalidade === 'aluguel' && bruta > 0)) return true;
   return bruta > 0 && !(im.area && bruta < im.area * POUCA_CONSTRUCAO);
 }
 
@@ -568,11 +570,12 @@ function emConstruido(im) {
 function calcular(imovelBruto, amostrasBrutas, hoje = new Date()) {
   const imovel = lerImovel(imovelBruto);
   if (!imovel.bairro || !(imovel.area || imovel.partes.length)) return { erro: 'Informe o bairro e a área.' };
-  const construida = emConstruido(imovel);
+  const construida = emConstruido(imovel), alugar = imovel.finalidade === 'aluguel';
+  if (alugar && !imovel.partes.length) return { erro: 'O aluguel é de casa, apartamento, loja ou galpão. Informe a área construída.' };
 
   // Fechado, digitado à mão, com rua e mais novo vêm antes: na repetição, fica o dado melhor.
   const peso = (a) => (a.natureza === 'fechado' ? 0 : a.origem === 'manual' ? 1 : a.endereco ? 2 : 3);
-  const lista = (Array.isArray(amostrasBrutas) ? amostrasBrutas : []).slice(0, 200).map((a, i) => limparAmostra(a, i, imovel));
+  const lista = (Array.isArray(amostrasBrutas) ? amostrasBrutas : []).slice(0, 400).map((a, i) => limparAmostra(a, i, imovel));
   conferirEnderecos(lista);
   lista.sort((a, b) => peso(a) - peso(b) || String(b.data || '').localeCompare(String(a.data || '')));
   const avisos = imovel.area ? juntarEnderecos(lista, imovel) : [];
@@ -595,7 +598,7 @@ function calcular(imovelBruto, amostrasBrutas, hoje = new Date()) {
   const semUso = (l, motivo) => l.forEach((a) => fora.push({ ...a, motivo: typeof motivo === 'function' ? motivo(a) : motivo }));
   // Imóvel pronto com o valor da construção separado também fala do terreno.
   const terrenos = [...g.terreno, ...g.pronto.filter((a) => a.area && a.valorConstrucao)];
-  const t = imovel.area ? valorarTerreno(imovel, terrenos) : null;
+  const t = imovel.area && !alugar ? valorarTerreno(imovel, terrenos) : null;
   const saida = (r) => {
     const m2Bruto = (a) => (a.m2Bruto != null ? a.m2Bruto : areaDoAnuncio(a) ? Math.round((a.preco / areaDoAnuncio(a)) * (grupo(a) === 'aluguel' ? 100 : 1)) / (grupo(a) === 'aluguel' ? 100 : 1) : 0);
     const dentro = new Set(r.usadas.map((a) => a.id)), vista = new Set();
@@ -603,7 +606,8 @@ function calcular(imovelBruto, amostrasBrutas, hoje = new Date()) {
     r.falta = [...(imovel.construcaoSemArea ? ['O valor é só do lote. Há construção nele, e falta a área construída: digite para ela entrar na conta.'] : []), ...r.falta, ...avisos];
     r.contagem = { recebidas: lista.length, usadas: r.usadas.length, fora: r.fora.length, parecidas: r.usadas.filter((a) => a.parecida).length,
       fechadas: r.usadas.filter((a) => a.natureza === 'fechado').length, semRua: t ? t.semRua : 0, prontos: r.construido ? r.construido.n : 0, alugueis: r.usadas.filter((a) => a.negocio === 'aluguel').length };
-    const v = r.usadas.filter((a) => a.negocio !== 'aluguel').map((a) => a.m2Bruto);
+    const v = r.usadas.filter((a) => (a.negocio === 'aluguel') === alugar).map((a) => a.m2Bruto);
+    r.finalidade = imovel.finalidade;
     r.observado = v.length ? { minimo: Math.min(...v), maximo: Math.max(...v) } : null;
     r.cliente = paraCliente(r, imovel, terrenos);
     return r;
@@ -629,20 +633,23 @@ function calcular(imovelBruto, amostrasBrutas, hoje = new Date()) {
     });
   }
 
-  const chao = t && t.situacao !== 'insuficiente' ? { situacao: t.situacao, m2: t.exato, valor: t.exato * imovel.area } : null, morar = imovel.residencial;
-  if (morar) semUso(g.aluguel, 'É aluguel, e esta conta usa só vendas.');
-  const c = morar ? valorarResidencial(imovel, g.pronto, chao) : valorarConstruido(imovel, g.pronto, g.aluguel, chao);
+  const chao = t && t.situacao !== 'insuficiente' ? { situacao: t.situacao, m2: t.exato, valor: t.exato * imovel.area } : null, morar = imovel.residencial, fila = morar || alugar;   // a fila de ofertas serve venda de moradia e todo aluguel
+  if (alugar) semUso([...g.pronto, ...g.terreno], 'É venda, e esta conta é de aluguel.');
+  else if (morar) semUso(g.aluguel, 'É aluguel, e esta conta usa só vendas.');
+  const c = fila ? valorarResidencial(imovel, alugar ? g.aluguel : g.pronto, chao) : valorarConstruido(imovel, g.pronto, g.aluguel, chao);
   const doAluguel = c.aluguel && !c.aluguel.informado ? Object.values(c.aluguel.usos).flatMap((u) => u.amostras) : [];
   if (c.alugueisLidos) semUso(c.alugueisLidos.filter((a) => !doAluguel.some((x) => x.id === a.id)), c.aluguel && c.aluguel.informado ? 'Não precisou: a conta usa o aluguel que você informou.' : c.aluguelSolto ? 'Fora da conta: os aluguéis pedem preços muito diferentes entre si.' : (a) => (doAluguel.some((x) => x.uso === a.uso) ? 'Fica em outro bairro, e os aluguéis mais perto já bastam.' : 'Serve, mas são precisos 5 anúncios do mesmo uso para fechar a conta do aluguel.'));
+  const m2De = (v) => (alugar ? Math.round(v * 100) / 100 : Math.round(v));
   return saida({
-    partida: 'construido', passos: morar ? passosResidencial(c, imovel) : passosDe(c, imovel), imovel, situacao: c.situacao, confianca: c.confianca, valor: c.valor, construido: c, comparacoes: t ? t.comparacoes : [],
+    partida: 'construido', passos: fila ? passosResidencial(c, imovel) : passosDe(c, imovel), imovel, situacao: c.situacao, confianca: c.confianca, valor: c.valor, construido: c, comparacoes: t ? t.comparacoes : [],
     terreno: t && t.situacao !== 'insuficiente' ? t : null, obra: null, falta: c.avisos,
-    m2: c.valor ? { minimo: Math.round(c.valor.minimo / c.bruta), sugerido: c.valor.sugerido && Math.round(c.valor.sugerido / c.bruta), maximo: Math.round(c.valor.maximo / c.bruta) } : null,
+    m2: c.valor ? { minimo: m2De(c.valor.minimo / c.bruta), sugerido: c.valor.sugerido && m2De(c.valor.sugerido / c.bruta), maximo: m2De(c.valor.maximo / c.bruta) } : null,
     usadas: [...c.amostras, ...doAluguel, ...(t && t.situacao !== 'insuficiente' ? t.usadas.filter((a) => !c.amostras.some((x) => x.id === a.id)) : [])],
-    fora: [...c.fora.filter((a) => !(a.area && a.valorConstrucao)), ...(t ? t.fora : terrenos.map((a) => ({ ...a, motivo: 'Terreno: serve só para conferir, quando você informa a área do seu.' }))), ...c.fora],
-    metodo: morar ? `O valor sai das ofertas de ${TIPOS[morar].um} de tamanho parecido, na posição que o acabamento indica entre a mais barata e a mais cara por m². É estimativa por aproximação, não laudo.`
+    fora: [...c.fora.filter((a) => !(a.area && a.valorConstrucao)), ...(t ? t.fora : alugar ? [] : terrenos.map((a) => ({ ...a, motivo: 'Terreno: serve só para conferir, quando você informa a área do seu.' }))), ...c.fora],
+    metodo: alugar ? `O aluguel sai dos anúncios de ${ALVOS[c.alvo].um} para alugar, de tamanho parecido, ${morar ? 'na posição que o acabamento indica entre o mais barato e o mais caro por m²' : 'pelo valor do meio por m²'}. É estimativa por aproximação, não laudo.`
+      : morar ? `O valor sai das ofertas de ${TIPOS[morar].um} de tamanho parecido, na posição que o acabamento indica entre a mais barata e a mais cara por m². É estimativa por aproximação, não laudo.`
       : (c.prontos && !c.aluguel ? 'O valor é o do meio dos imóveis prontos à venda.' : 'O valor é a média de duas contas: o valor do meio dos imóveis prontos à venda e o que o aluguel sustenta.') + ' O terreno com o custo da construção usada é só conferência. É estimativa por aproximação, não laudo.',
   });
 }
 
-module.exports = { PADRAO, CUSTO, NOME, calcular, lerImovel, emConstruido, TIPOS, fatorArea, normBairro, milhoes, MIN_AMOSTRAS, MIN_PARA_PRECO };
+module.exports = { PADRAO, CUSTO, NOME, calcular, lerImovel, emConstruido, TIPOS, ALVOS, porM2, fatorArea, normBairro, milhoes, MIN_AMOSTRAS, MIN_PARA_PRECO };

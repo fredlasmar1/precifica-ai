@@ -96,3 +96,17 @@ test('Os dois PDFs saem como pesquisa de preços, com o endereço de hoje, e neg
     assert.equal((t.match(/laudo|PTAM|parecer/gi) || []).length, 3);
   }
 });
+
+test('PDF de aluguel fala em aluguel por mês, sem preço de venda nem terreno', async () => {
+  const l = [12, 12.4, 12.8, 13, 13.2, 13.4, 13.5, 13.6, 13.8, 14].map((m, i) => am(0, Math.round(150 * m), { negocio: 'aluguel', uso: 'casa', construida: 150, endereco: `Rua ${i}`, url: 'https://exemplo.com/al' + i }));
+  for (const [uso, lista] of [['casa', l], ['loja', l.map((a) => ({ ...a, uso: 'loja' }))], ['loja', l.slice(0, 3).map((a) => ({ ...a, uso: 'loja' }))]]) {
+    const r = calcular({ bairro: 'Centro', finalidade: 'aluguel', partes: [{ uso, area: 150 }] }, lista, hoje);
+    for (const versao of ['cliente', 'tecnica']) {
+      await gerarAmostragemPdf(r, { hoje, versao });
+      const t = texto();
+      assert.match(t, /aluguel/i); assert.match(t, /por mês/i);
+      assert.doesNotMatch(t, /undefined|NaN|null|à venda|R\$ 0\b/, `${uso} ${versao}`);
+      for (const p of Caderno.ultimo.paginas) for (const i of p) assert.ok(i.y > 0 && i.y < 842 && i.x >= 0 && i.x < 595, `fora da página: ${i.t}`);
+    }
+  }
+});
