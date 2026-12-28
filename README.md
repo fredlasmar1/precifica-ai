@@ -82,7 +82,7 @@ Lista completa e comentada em [`.env.example`](.env.example). As essenciais:
 | `API_KEY` | Chave para chamadas de outros sistemas |
 | `ANTHROPIC_API_KEY` | IA (Claude) |
 | `PERPLEXITY_API_KEY` | Pesquisa de anúncios |
-| `MODELO_LEITURA` | Opcional: modelo que lê os anúncios. Compare antes em Fontes, "Comparar a IA de leitura" |
+| `MODELO_LEITURA` | Opcional: modelo que lê os anúncios (padrão `claude-haiku-5-5`; o anterior era `claude-haiku-4-5`). Compare antes em Fontes, "Comparar a IA de leitura" |
 | `ZYTE_API_KEY` + `SCRAPING_ATIVO=1` | Anúncios dos portais |
 | `GOOGLE_PLACES_API_KEY` | Ponto comercial e entorno (só com `GOOGLE_ATIVO=1`) |
 | `DATABASE_URL` | PostgreSQL (a Railway fornece) |

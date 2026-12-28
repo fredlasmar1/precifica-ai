@@ -29,7 +29,7 @@ const Anthropic = require('@anthropic-ai/sdk');
 //   claude-opus-5-5   US$ 4,00 / 20,00
 //   claude-sonnet-5-5 US$ 2,00 / 10,00
 //   claude-haiku-4-5  US$ 1,00 /  5,00   ← MODELO_RAPIDO hoje
-//   claude-haiku-5-5  US$ 0,10 /  0,50
+//   claude-haiku-5-5  US$ 0,10 /  0,50   ← lê os anúncios desde 28/12/2026 (MODELO_LEITURA)
 //
 // ⚠️ NÃO trocar às cegas: os modelos 5.5 pensam antes de responder e esse
 // raciocínio conta no max_tokens. Os tetos curtos daqui (250–400 nos pareceres)

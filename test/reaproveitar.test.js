@@ -43,12 +43,14 @@ test('páginas lidas: anúncio vale o mês, lista vale a semana, e sem prova vol
 
 test('busca: a segunda conta do bairro não paga nada, e procurar de novo só lê página nova', async () => {
   const original = Module._load, hojeMesmo = new Date().toISOString(), lidos = [];
-  let linhas = [], paginas = Array.from({ length: 14 }, (_, i) => i + 1), semBanco = false;
+  let linhas = [], paginas = Array.from({ length: 14 }, (_, i) => i + 1), semBanco = false, recusa = false;
+  const modelos = [];
   Module._load = function (nome, ...r) {
     if (nome === './perplexity') return { CUSTO_BUSCA_USD: 0.005, limparJSON: (t) => t, buscarPaginas: async () => paginas.map((n) => ({ url: `https://exemplo.com/casa-${n}`, titulo: `casa ${n}`, texto: `Casa 150 m² Vila Jaiara R$ ${(400 + n)}.000` })) };
     if (nome === '../agent/llm') return { iaDisponivel: () => true, MODELO_RAPIDO: 'claude-haiku-4-5', completar: async ({ aoGastar, messages, modelo }) => {
       const ns = [...messages[1].content.matchAll(/titulo="casa (\d+)"/g)].map((m) => Number(m[1]));
-      lidos.push(ns.length); aoGastar({ entrada: 1000, saida: 100, usd: modelo ? 0.001 : 0.01 });
+      modelos.push(modelo); if (recusa && modelo === 'claude-haiku-5-5') throw new Error('recusado pelo modelo');
+      lidos.push(ns.length); aoGastar({ entrada: 1000, saida: 100, usd: modelo === 'claude-haiku-5-5' ? 0.001 : 0.01 });
       return JSON.stringify({ amostras: ns.map((n, i) => ({ p: i + 1, uso: 'casa', construida: 150, preco: (400 + n) * 1000, bairro: 'Vila Jaiara', endereco: `Rua ${n}` })) });
     } };
     if (nome === './database') return { buscarFechamentos: async () => [], buscasRecentes: async () => { if (semBanco) throw new Error('fora'); return linhas; }, salvarBuscaAmostras: async () => null };
@@ -79,7 +81,12 @@ test('busca: a segunda conta do bairro não paga nada, e procurar de novo só l�
 
     // As duas leituras recebem as mesmas páginas, e o resultado diz custo e acerto de cada uma.
     const c = await compararLeitura({ imovel: BRUTO, grupo: 'venda', nome: 'teste' });
-    assert.deepEqual([c.iguais, c.soAtual, c.soBarata, c.atual.conferidos, c.barata.conferidos, c.barata.modelo], [16, 0, 0, 16, 16, 'claude-haiku-5-5']);
-    assert.equal(c.atual.preco, c.barata.preco);
+    assert.deepEqual([c.iguais, c.soAtual, c.soOutra, c.atual.conferidos, c.outra.conferidos, c.atual.modelo, c.outra.modelo], [16, 0, 0, 16, 16, 'claude-haiku-5-5', 'claude-haiku-4-5']);
+    assert.equal(c.atual.preco, c.outra.preco);
+
+    // A IA barata recusou: a anterior lê as mesmas páginas e a busca não se perde.
+    recusa = true; modelos.length = 0;
+    assert.equal((await buscarAmostras(im, op)).amostras.length, 16);
+    assert.deepEqual(modelos.slice(0, 2), ['claude-haiku-5-5', 'claude-haiku-4-5']);
   } finally { Module._load = original; }
 });

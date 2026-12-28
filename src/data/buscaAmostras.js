@@ -23,8 +23,10 @@ const { CASAS_PARA_CLIENTE } = require('./residencial');
 const { AREA_MIN, LOJA_GRANDE, MIN_BUSCA, BASTAM_ALUGUEIS } = require('./construido');
 const { DIAS, guardados, recente, paginasLidas, juntar, semBarra } = require('./reaproveitar');
 
-const MODELO_LEITURA = process.env.MODELO_LEITURA || null;      // vazio: o mesmo modelo rápido do resto do app
-const MODELO_BARATO = 'claude-haiku-5-5';                       // candidato: um décimo do preço por token
+// Trocado em 28/12/2026, depois de comparar os dois nas mesmas páginas: a leitura custou 82%
+// menos, com 72 dos 82 anúncios em comum e preço até 2,5% diferente.
+const LEITOR_PADRAO = 'claude-haiku-5-5', LEITOR_ANTERIOR = 'claude-haiku-4-5';
+const MODELO_LEITURA = process.env.MODELO_LEITURA || LEITOR_PADRAO;
 const hojeISO = () => new Date().toISOString().slice(0, 10);
 
 function hostDe(url) {
@@ -253,7 +255,13 @@ async function lerGrupo(grupo, im, gasto, extra = null, lidas = new Set()) {
   const achadas = await procurar(grupo, im, gasto, extra), paginas = achadas.filter((p) => !lidas.has(semBarra(p.url)));
   console.log(`[Amostragem] ${grupo}: ${achadas.length} páginas com preço e área, ${achadas.length - paginas.length} já lidas: ${[...new Set(paginas.map((p) => hostDe(p.url)))].join(', ')}`);
   if (!paginas.length || !iaDisponivel()) return [];
-  return lerCom(paginas, grupo, im, gasto);
+  try { return await lerCom(paginas, grupo, im, gasto); }
+  catch (e) {
+    // Recusa ou resposta sem JSON não pode derrubar a busca: a IA anterior lê as mesmas páginas.
+    if (MODELO_LEITURA === LEITOR_ANTERIOR) throw e;
+    console.warn(`[Leitura] ${MODELO_LEITURA} falhou (${e.message}), lendo com ${LEITOR_ANTERIOR}`);
+    return lerCom(paginas, grupo, im, gasto, LEITOR_ANTERIOR);
+  }
 }
 
 /** Conta só o que a conta usa: loja de aluguel de 80 a 400 m², pronto a partir de 80 m². Sala não vale. */
@@ -320,7 +328,7 @@ async function daInternet(im, { bruto = null, forcar = false } = {}) {
 }
 
 /**
- * As mesmas páginas lidas pela IA de hoje e pela candidata. Sai o que cada uma achou, quanto
+ * As mesmas páginas lidas pela IA de hoje e pela outra. Sai o que cada uma achou, quanto
  * custou, quanto demorou e a que preço levaria. O que a de hoje leu fica guardado: nada se perde.
  */
 const CASOS = [
@@ -330,7 +338,7 @@ const CASOS = [
 ];
 let vez = 0;
 async function compararLeitura(caso = CASOS[vez++ % CASOS.length]) {
-  const { MODELO_RAPIDO } = require('../agent/llm'), { lerImovel } = require('./amostragem');
+  const { lerImovel } = require('./amostragem'), outro = MODELO_LEITURA === LEITOR_PADRAO ? LEITOR_ANTERIOR : LEITOR_PADRAO;
   const im = paraBusca(lerImovel(caso.imovel)), busca = { buscas: 0, leituras: 0, entrada: 0, saida: 0, usd: 0 };
   const paginas = await procurar(caso.grupo, im, busca);
   if (!paginas.length) throw new Error('a pesquisa não trouxe página com preço e área');
@@ -341,13 +349,13 @@ async function compararLeitura(caso = CASOS[vez++ % CASOS.length]) {
       return { modelo, segundos: Math.round((Date.now() - t0) / 1000), usd: g.usd, entrada: g.entrada, saida: g.saida, lidos: lista.length, conferidos: lista.filter((a) => !a.semProva).length, usados: r.construido ? r.construido.n : 0, preco: (r.valor && r.valor.sugerido) || null, lista };
     } catch (e) { return { modelo, erro: e.message, segundos: Math.round((Date.now() - t0) / 1000), usd: g.usd, lista: [] }; }
   };
-  const [atual, barata] = await Promise.all([medir(MODELO_LEITURA || MODELO_RAPIDO), medir(MODELO_BARATO)]);
+  const [atual, outra] = await Promise.all([medir(MODELO_LEITURA), medir(outro)]);
   // O mesmo anúncio: mesma página, mesma área e mesmo preço.
-  const k = (a) => `${semBarra(a.url)}|${a.construida || a.area}|${a.preco}`, bons = (l) => new Set(l.filter((a) => !a.semProva).map(k)), A = bons(atual.lista), B = bons(barata.lista);
+  const k = (a) => `${semBarra(a.url)}|${a.construida || a.area}|${a.preco}`, bons = (l) => new Set(l.filter((a) => !a.semProva).map(k)), A = bons(atual.lista), B = bons(outra.lista);
   const iguais = [...A].filter((x) => B.has(x)).length;
-  if (atual.lista.length) await Promise.resolve().then(() => require('./database').salvarBuscaAmostras({ imovel: { ...caso.imovel, tipo: im.residencial || 'comercial' }, area: im.bruta, amostras: atual.lista, fontes: [], custoUSD: Math.round((busca.usd + atual.usd + barata.usd) * 1e4) / 1e4 })).catch(() => null);
+  if (atual.lista.length) await Promise.resolve().then(() => require('./database').salvarBuscaAmostras({ imovel: { ...caso.imovel, tipo: im.residencial || 'comercial' }, area: im.bruta, amostras: atual.lista, fontes: [], custoUSD: Math.round((busca.usd + atual.usd + outra.usd) * 1e4) / 1e4 })).catch(() => null);
   const limpa = ({ lista, ...x }) => x;
-  const r = { caso: caso.nome, paginas: paginas.length, iguais, soAtual: A.size - iguais, soBarata: B.size - iguais, atual: limpa(atual), barata: limpa(barata) };
+  const r = { caso: caso.nome, paginas: paginas.length, iguais, soAtual: A.size - iguais, soOutra: B.size - iguais, atual: limpa(atual), outra: limpa(outra) };
   console.log(`[Leitura] ${JSON.stringify(r)}`);
   return r;
 }
