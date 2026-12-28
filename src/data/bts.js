@@ -477,7 +477,7 @@ async function captarArea(input = {}) {
   }
   bairros = bairros.slice(0, 5);
 
-  const { buscarComparativos } = require('./portais');
+  const { buscarComparativos, portaisFora } = require('./portais');
   const results = await Promise.all(bairros.map(async (b) => {
     try {
       const r = await buscarComparativos({ cidade, bairro: b, tipo, finalidade: 'venda', metragem: 0 });
@@ -488,6 +488,8 @@ async function captarArea(input = {}) {
   const seen = new Set(), uniq = [];
   for (const i of imoveis) { const k = `${i.area}_${i.preco}`; if (!seen.has(k)) { seen.add(k); uniq.push(i); } }
   uniq.sort((a, b) => b.area - a.area);
+  // Sem os portais, lista vazia não quer dizer que não há área à venda.
+  if (!results.flat().length && portaisFora()) return { erro: `Não consegui procurar áreas. Esta busca depende do ZAP, VivaReal, OLX e Imovelweb, e eles estão fora do ar: ${portaisFora()}.` };
   return { cidade, tipo, areaMin, areaMax: isFinite(areaMax) ? areaMax : null, bairros, imoveis: uniq.slice(0, 15) };
 }
 

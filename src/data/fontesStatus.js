@@ -31,10 +31,7 @@ const LISTA = {
     nome: 'ZAP, VivaReal, OLX e Imovelweb', parte: 'preco', custo: 'Paga por uso (Zyte)', variavel: 'ZYTE_API_KEY', opcional: true,
     paraQue: 'Mais anúncios, direto dos portais',
     situacao() {
-      const p = require('./portais');
-      if (!p.scrapingLigado()) return 'desligados nas configurações';
-      const s = p.situacaoProxy();
-      return s.ok ? null : s.motivo;
+      return require('./portais').portaisFora();
     },
     async testar() {
       const r = await require('./portais').buscarVivaReal({ tipo: 'terreno', finalidade: 'venda', cidade: 'Anápolis', bairro: 'Jundiaí' });
