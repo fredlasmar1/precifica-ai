@@ -693,7 +693,7 @@
 
     /* Valor do m² e Estudo detalhado */
     .seg { display: flex; gap: 6px; padding: 5px; border-radius: 14px; background: #eef1f8; }
-    .seg label { flex: 1; margin: 0; cursor: pointer; }
+    .seg label { flex: 1; margin: 0; cursor: pointer; } .seg label[hidden] { display: none; }
     .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; margin: 0; }
     .seg span { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 6px; border-radius: 10px; font-size: 15px; font-weight: 600; color: #3a4762; text-align: center; }
     .seg input:checked + span { background: var(--blue); color: #fff; }
@@ -712,6 +712,17 @@
     .sv-sec .px-tbl { display: table; } .sv-sec .px-note { font-size: 13.5px; line-height: 1.5; }
     .sv-checar { list-style: none; } .sv-checar li { position: relative; padding: 9px 0 9px 30px; border-bottom: 1px solid var(--line); font-size: 14.5px; line-height: 1.4; }
     .sv-checar li::before { content: ''; position: absolute; left: 2px; top: 11px; width: 16px; height: 16px; border: 1.5px solid var(--blue); border-radius: 5px; }
+    .sv-conte { margin: 18px 0 10px; } .sv-conte b { font-size: 16px; } .sv-conte p { margin-top: 2px; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+    .es-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: end; } .es-campos .field { min-width: 0; }
+    .sv-perg { margin-top: 14px; font-size: 14.5px; color: #d3defe; } .sv-resp { margin-top: 2px; font: 800 clamp(27px, 8.4vw, 36px)/1.12 'Inter Tight', 'Inter', sans-serif; letter-spacing: -.02em; color: #fff; text-wrap: balance; }
+    .sv-frase { margin-top: 8px; font-size: 15px; line-height: 1.45; color: #e3eaff; }
+    .sv-indicio { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #fff3cf; color: #4a3200; font-size: 13.5px; line-height: 1.45; }
+    .sv-chave { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #5f86ff; } .sv-chave span { font-size: 15px; color: #e3eaff; } .sv-chave b { font: 800 25px/1.1 'Inter Tight', 'Inter', sans-serif; color: #fff; white-space: nowrap; }
+    .sv-contas { list-style: none; margin-top: 16px; } .sv-contas li { position: relative; padding: 11px 0 11px 34px; border-bottom: 1px solid var(--line); } .sv-contas b { display: block; font-size: 15px; } .sv-contas p { margin-top: 1px; font-size: 14px; line-height: 1.45; color: var(--muted); } .sv-contas em { font-style: normal; font-weight: 600; font-size: 12.5px; color: #7a5200; }
+    .sv-contas svg { position: absolute; left: 0; top: 11px; width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; padding: 4px; border-radius: 50%; background: #8a94a8; } .sv-contas .sim svg { background: #0a7a43; } .sv-contas .nao svg { background: #c22f2f; }
+    .sv-lado th, .sv-lado th:last-child { padding: 0 6px 6px 8px; text-transform: none; letter-spacing: 0; white-space: normal; font-size: 13px; font-weight: 600; color: var(--muted); text-align: right; } .sv-lado td.r { padding-left: 10px; white-space: nowrap; }
+    .sv-lado .sv-como td { padding-top: 0; } .sv-lado tr:has(+ .sv-como) td { border-bottom: 0; padding-bottom: 2px; }
+    .sv-pend { padding: 14px 16px; border: 1.5px dashed #a9b8d3; border-radius: 14px; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
     .sv-subir { width: 100%; display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 16px 18px; border: 0; border-radius: 16px; background: var(--blue-tint); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
     .sv-subir span { flex: 1; } .sv-subir b { display: block; font-size: 16px; color: var(--blue); } .sv-subir small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--muted); }
     .sv-subir i { font: 400 26px/1 'Inter', sans-serif; color: var(--blue); }
@@ -1545,30 +1556,47 @@
       <!-- Estudo detalhado: a decisão de quem compra, vende ou aluga -->
       <div class="pane" id="pane-estudo">
         <form onsubmit="ESTUDO.montar(event)">
-          <fieldset class="field full"><legend>O cliente quer</legend><div class="seg">
-            <label><input type="radio" name="es-objetivo" value="comprar" onchange="ESTUDO.tela()" /><span>Comprar</span></label>
+          <fieldset class="field full"><legend>O imóvel é</legend><div class="seg">
+            <label><input type="radio" name="es-classe" value="residencial" checked onchange="ESTUDO.tela()" /><span>Residencial</span></label>
+            <label><input type="radio" name="es-classe" value="comercial" onchange="ESTUDO.tela()" /><span>Comercial</span></label></div></fieldset>
+          <fieldset class="field full"><legend>O cliente quer saber se vale</legend><div class="seg">
+            <label id="es-op-comprar"><input type="radio" name="es-objetivo" value="comprar" onchange="ESTUDO.tela()" /><span>Comprar</span></label>
+            <label id="es-op-ponto" hidden><input type="radio" name="es-objetivo" value="ponto" onchange="ESTUDO.tela()" /><span>Comprar ou alugar</span></label>
             <label><input type="radio" name="es-objetivo" value="vender" checked onchange="ESTUDO.tela()" /><span>Vender</span></label>
-            <label><input type="radio" name="es-objetivo" value="alugar" onchange="ESTUDO.tela()" /><span>Alugar</span></label></div></fieldset>
+            <label><input type="radio" name="es-objetivo" value="alugar" onchange="ESTUDO.tela()" /><span id="es-alugar-nome">Alugar</span></label></div></fieldset>
           <fieldset class="field full" id="es-lado-campo" hidden><legend>Nesse aluguel, ele é</legend><div class="seg">
-            <label><input type="radio" name="es-lado" value="dono" checked onchange="ESTUDO.tela()" /><span>O dono</span></label>
-            <label><input type="radio" name="es-lado" value="inquilino" onchange="ESTUDO.tela()" /><span>O inquilino</span></label></div></fieldset>
+            <label><input type="radio" name="es-lado" value="inquilino" checked onchange="ESTUDO.tela()" /><span>Quem vai morar</span></label>
+            <label><input type="radio" name="es-lado" value="dono" onchange="ESTUDO.tela()" /><span>O dono</span></label></div></fieldset>
           <fieldset class="field full"><legend>O cliente é</legend><div class="seg">
             <label><input type="radio" name="es-pessoa" value="pf" checked onchange="ESTUDO.tela()" /><span>Pessoa física</span></label>
             <label><input type="radio" name="es-pessoa" value="pj" onchange="ESTUDO.tela()" /><span>Empresa</span></label></div></fieldset>
           <div class="row">
-            <div class="field"><label for="es-tipo">O imóvel é</label>
+            <div class="field"><label for="es-tipo">Tipo</label>
               <select id="es-tipo" onchange="ESTUDO.tela()"><option value="casa">Casa</option><option value="apartamento">Apartamento</option><option value="terreno">Lote</option><option value="comercial">Loja</option><option value="galpao">Galpão</option></select></div>
             <div class="field"><label for="es-area" id="es-area-rotulo">Área construída (m²)</label><input id="es-area" inputmode="decimal" autocomplete="off" /></div>
           </div>
-          <div class="field full"><label for="es-bairro">Bairro</label><input id="es-bairro" placeholder="Ex: Jardim Europa" autocomplete="off" /></div>
+          <div class="field full"><label for="es-bairro"><span id="es-bairro-rotulo">Bairro</span> <span class="opt" id="es-bairro-nota" hidden>Até quatro, separados por vírgula.</span></label><input id="es-bairro" placeholder="Ex: Jardim Europa" autocomplete="off" /></div>
           <div class="row">
             <div class="field" id="es-acab-campo"><label for="es-acabamento">Acabamento</label><select id="es-acabamento"><option value="simples">Simples</option><option value="medio" selected>Médio</option><option value="alto">Alto padrão</option></select></div>
             <div class="field" id="es-terreno-campo"><label for="es-terreno">Terreno (m²)</label><input id="es-terreno" inputmode="decimal" placeholder="Se souber" autocomplete="off" /></div>
           </div>
-          <div class="field full" id="es-valor-campo"><label for="es-valor"><span id="es-valor-rotulo">Quanto pagou por ele (R$)</span> <span class="opt" id="es-valor-nota">Para calcular o imposto sobre o lucro.</span></label><input id="es-valor" inputmode="decimal" placeholder="Opcional" autocomplete="off" /></div>
-          <div class="row" id="es-negocio" hidden>
-            <div class="field"><label for="es-ramo">Ramo</label><input id="es-ramo" placeholder="Ex: farmácia" autocomplete="off" /></div>
-            <div class="field"><label for="es-faturamento">Fatura por mês (R$)</label><input id="es-faturamento" inputmode="decimal" placeholder="Opcional" autocomplete="off" /></div>
+          <div class="sv-conte"><b>O que o cliente souber</b><p id="es-conte"></p></div>
+          <div class="es-campos">
+            <div class="field" data-es="comprar ponto"><label for="es-pedido">Pedem pela compra (R$)</label><input id="es-pedido" inputmode="decimal" placeholder="Opcional" autocomplete="off" /></div>
+            <div class="field" data-es="ponto"><label for="es-aluguelPedido">Pedem de aluguel (R$)</label><input id="es-aluguelPedido" inputmode="decimal" placeholder="" autocomplete="off" /></div>
+            <div class="field" data-es="vender dono"><label for="es-pagou">Quanto pagou por ele (R$)</label><input id="es-pagou" inputmode="decimal" placeholder="Opcional" autocomplete="off" /></div>
+            <div class="field" data-es="vender"><label for="es-proposta">Proposta que recebeu (R$)</label><input id="es-proposta" inputmode="decimal" placeholder="Opcional" autocomplete="off" /></div>
+            <div class="field" data-es="comprar vender"><label for="es-aluguelHoje"><span id="es-aluguelHoje-rotulo">Aluguel que paga hoje (R$)</span></label><input id="es-aluguelHoje" inputmode="decimal" placeholder="Opcional" autocomplete="off" /></div>
+            <div class="field" data-es="inquilino"><label for="es-orcamento">Pode pagar por mês (R$)</label><input id="es-orcamento" inputmode="decimal" placeholder="Opcional" autocomplete="off" /></div>
+            <div class="field" data-es="comprar"><label for="es-renda">Renda da família por mês (R$)</label><input id="es-renda" inputmode="decimal" placeholder="Opcional" autocomplete="off" /></div>
+            <div class="field" data-es="comprar ponto"><label for="es-entrada">Entrada (R$)</label><input id="es-entrada" inputmode="decimal" placeholder="Opcional" autocomplete="off" /></div>
+            <div class="field" data-es="comprar ponto"><label for="es-taxa">Juros do banco (% ao ano)</label><input id="es-taxa" inputmode="decimal" placeholder="Da proposta" autocomplete="off" /></div>
+            <div class="field" data-es="comprar ponto"><label for="es-prazo">Prazo (anos)</label><input id="es-prazo" inputmode="decimal" placeholder="Da proposta" autocomplete="off" /></div>
+            <div class="field" data-es="comprar ponto"><label for="es-condominio">Condomínio por mês (R$)</label><input id="es-condominio" inputmode="decimal" placeholder="Opcional" autocomplete="off" /></div>
+            <div class="field" data-es="comprar ponto"><label for="es-iptu">IPTU por ano (R$)</label><input id="es-iptu" inputmode="decimal" placeholder="Opcional" autocomplete="off" /></div>
+            <div class="field" data-es="ponto"><label for="es-ramo">Ramo do negócio</label><input id="es-ramo"  placeholder="Ex: farmácia" autocomplete="off" /></div>
+            <div class="field" data-es="ponto"><label for="es-faturamento">Fatura por mês (R$)</label><input id="es-faturamento" inputmode="decimal" placeholder="Opcional" autocomplete="off" /></div>
+            <div class="field" data-es="ponto"><label for="es-ticket">Venda média por cliente (R$)</label><input id="es-ticket" inputmode="decimal" placeholder="Opcional" autocomplete="off" /></div>
           </div>
           <button class="btn-primary" id="btn-es" type="submit">Montar o estudo</button>
         </form>
@@ -2355,7 +2383,7 @@
         predio: ['Prédios', 'Ficha do edifício com as unidades à venda no mesmo prédio.'],
         terreno: ['Terrenos', 'Viabilidade: o que pode ser construído e quanto vale o potencial.'],
         m2: ['Valor do m²', 'O valor simples, para venda ou aluguel. Tipo e bairro bastam.'],
-        estudo: ['Estudo detalhado', 'Inteligência imobiliária para quem quer comprar, vender ou alugar.'],
+        estudo: ['Estudo detalhado', 'Vale a pena comprar, vender ou alugar? A resposta vem primeiro, e a conta embaixo.'],
         amostragem: ['Preço do imóvel', 'Digite os dados ou envie a matrícula. O valor sai de anúncios reais, cada um à vista.'],
         bts: ['Build to Suit', 'Estudo de BTS: aluguel, retorno e prazo para o investidor.'],
         fazenda: ['Fazendas', 'Avaliação rural por aptidão, benfeitorias e mercado regional.'],

@@ -1,6 +1,6 @@
 // ── Os dois serviços do app ────────────────────────────────────────────────
 //   VALOR_M2  o valor simples do m², para venda ou aluguel
-//   ESTUDO    o estudo detalhado para quem quer comprar, vender ou alugar, pessoa física ou empresa
+//   ESTUDO    o estudo detalhado, residencial ou comercial: vale a pena comprar, vender ou alugar?
 // Os dois usam a mesma busca e o mesmo cálculo do Preço do imóvel (amostragem.js). Aqui não há preço próprio.
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -94,26 +94,44 @@
   let trazido = null;      // anúncios que já vieram do Preço ou do m², para não procurar de novo
   // Venda e aluguel do mesmo imóvel têm a mesma assinatura. O terreno da casa só conta quando os dois lados o dizem.
   const assinatura = (im) => [im.tipo, im.bairro, im.tipo === 'terreno' ? im.area : '', (im.partes || []).map((p) => p.area).join('+'), im.acabamento || ''].join('|').toLowerCase();
-  const PERGUNTA = { vender: ['Quanto pagou por ele (R$)', 'Para calcular o imposto sobre o lucro.'], comprar: ['Preço que estão pedindo (R$)', 'Para comparar com o bairro.'], inquilino: ['Aluguel que estão pedindo (R$)', 'Para comparar com o bairro.'] };
+  const DADOS = ['pedido', 'aluguelPedido', 'pagou', 'proposta', 'aluguelHoje', 'orcamento', 'renda', 'entrada', 'taxa', 'prazo', 'condominio', 'iptu', 'faturamento', 'ticket'];
+  const CONTE = {
+    comprar: 'O preço pedido dá a resposta. Entrada, juros e prazo vêm da simulação do banco e mostram se a parcela cabe.', vender: 'O aluguel que ele rende, ou renderia, diz se compensa mais ficar com o imóvel.',
+    ponto: 'Com o preço e o aluguel que estão pedindo, a conta não depende dos anúncios.', inquilino: 'O app procura o mesmo imóvel em cada bairro.', dono: 'Para comparar com a venda.',
+  };
+  /** Qual das perguntas a tela está fazendo. */
+  const caso = () => { const o = marcado('es-objetivo'); return o === 'alugar' ? (marcado('es-classe') === 'residencial' && marcado('es-lado') === 'inquilino' ? 'inquilino' : 'dono') : o; };
   function telaEstudo() {
-    const quer = marcado('es-objetivo'), empresa = marcado('es-pessoa') === 'pj', aluga = quer === 'alugar', inquilino = aluga && marcado('es-lado') === 'inquilino', s = $('es-tipo'), lote = s.querySelector('[value=terreno]');
-    $('es-lado-campo').hidden = !aluga;
-    lote.hidden = lote.disabled = aluga;
-    if (aluga && s.value === 'terreno') s.value = 'casa';
-    const p = PERGUNTA[inquilino ? 'inquilino' : quer], t = s.value;
-    $('es-valor-campo').hidden = !p || (quer === 'vender' && empresa);
-    if (p) { $('es-valor-rotulo').textContent = p[0]; $('es-valor-nota').textContent = p[1]; }
-    $('es-negocio').hidden = !(inquilino && empresa);
+    const comercial = marcado('es-classe') === 'comercial';
+    $('es-op-ponto').hidden = !comercial; $('es-op-comprar').hidden = comercial;
+    if (comercial && marcado('es-objetivo') === 'comprar') marcar('es-objetivo', 'ponto');
+    if (!comercial && marcado('es-objetivo') === 'ponto') marcar('es-objetivo', 'comprar');
+    const c = caso(), aluga = marcado('es-objetivo') === 'alugar', s = $('es-tipo');
+    $('es-lado-campo').hidden = !aluga || comercial;
+    $('es-alugar-nome').textContent = comercial ? 'Pôr para alugar' : 'Alugar';
+    // Só os tipos da classe escolhida; lote não tem aluguel.
+    for (const o of s.options) o.hidden = o.disabled = comercial !== ['comercial', 'galpao'].includes(o.value) || (o.value === 'terreno' && aluga);
+    if (s.selectedOptions[0].disabled) s.value = comercial ? 'comercial' : 'casa';
+    const t = s.value;
+    document.querySelectorAll('.es-campos [data-es]').forEach((x) => { x.hidden = !x.dataset.es.split(' ').includes(c) || (t === 'terreno' && x.querySelector('#es-aluguelHoje') && c === 'vender'); });
+    $('es-pagou').closest('.field').hidden = !['vender', 'dono'].includes(c) || marcado('es-pessoa') === 'pj';
+    $('es-aluguelHoje-rotulo').textContent = c === 'vender' ? 'Aluguel que ele rende (R$)' : 'Aluguel que paga hoje (R$)';
+    $('es-conte').textContent = CONTE[c];
+    document.querySelector('.sv-conte').hidden = !document.querySelector('.es-campos [data-es]:not([hidden])');
+    $('es-bairro-rotulo').textContent = c === 'inquilino' ? 'Bairros' : 'Bairro'; $('es-bairro-nota').hidden = c !== 'inquilino';
+    $('es-bairro').placeholder = c === 'inquilino' ? 'Ex: Jundiaí, Maracanã, Vila Jaiara' : 'Ex: Jardim Europa';
     $('es-area-rotulo').textContent = t === 'terreno' ? 'Área do lote (m²)' : t === 'apartamento' ? 'Área privativa (m²)' : 'Área construída (m²)';
     $('es-acab-campo').hidden = !MORAR.includes(t);
-    $('es-terreno-campo').hidden = t !== 'casa' || inquilino;
+    $('es-terreno-campo').hidden = t !== 'casa' || c === 'inquilino';
   }
   async function montar(e) {
     e.preventDefault();
     if (busy) return;
-    const objetivo = marcado('es-objetivo'), lado = marcado('es-lado'), pessoa = marcado('es-pessoa'), tipo = $('es-tipo').value, bairro = $('es-bairro').value.trim(), area = numero($('es-area').value);
+    const objetivo = marcado('es-objetivo'), c = caso(), lado = c === 'inquilino' ? 'inquilino' : 'dono', pessoa = marcado('es-pessoa'), tipo = $('es-tipo').value, area = numero($('es-area').value);
+    const bairros = c === 'inquilino' ? [...new Set($('es-bairro').value.split(',').map((x) => x.trim()).filter(Boolean))] : [$('es-bairro').value.trim()], bairro = bairros[0];
     if (!bairro || !area) { showError('Preencha o *bairro* e a *área*. Pode ser aproximada.'); return; }
-    const terreno = $('es-terreno-campo').hidden ? 0 : numero($('es-terreno').value), novo = (finalidade) => imovelDe({ tipo, bairro, area, terreno, acabamento: $('es-acabamento').value, finalidade });
+    if (bairros.length > 4) { showError('Compare até *quatro bairros* por vez.'); return; }
+    const terreno = $('es-terreno-campo').hidden ? 0 : numero($('es-terreno').value), novo = (finalidade, b) => imovelDe({ tipo, bairro: b || bairro, area, terreno, acabamento: $('es-acabamento').value, finalidade });
     // O imóvel que veio do Preço traz rua, cidade e critérios: eles valem aqui também, senão o valor sairia outro.
     const mesmo = trazido && assinatura(trazido.imovel) === assinatura(novo('venda')) ? trazido.imovel : null;
     const im = (finalidade) => {
@@ -121,43 +139,55 @@
       if (!mesmo) return x;
       return { ...mesmo, area: x.area, finalidade, ...(mesmo.finalidade === finalidade ? {} : { descontoOferta: '', descontoMotivo: '' }) };
     };
-    const valor = $('es-valor-campo').hidden ? 0 : numero($('es-valor').value), inquilino = objetivo === 'alugar' && lado === 'inquilino';
-    const dados = { ...(objetivo === 'vender' ? { pagou: valor } : { pedido: valor }), ...(inquilino && pessoa === 'pj' ? { faturamento: numero($('es-faturamento').value), ramo: $('es-ramo').value.trim() } : {}) };
-    // Inquilino não precisa do preço de venda; lote não tem aluguel. O resto usa os dois.
-    const quais = inquilino ? ['aluguel'] : tipo === 'terreno' ? ['venda'] : ['venda', 'aluguel'], principal = objetivo === 'alugar' ? 'aluguel' : 'venda';
+    const dados = Object.fromEntries(DADOS.filter((k) => !$('es-' + k).closest('.field').hidden).map((k) => [k, numero($('es-' + k).value)]).filter(([, v]) => v));
+    if (c === 'ponto') dados.ramo = $('es-ramo').value.trim();
+    // Quem vai morar não precisa do preço de venda; lote não tem aluguel. O resto usa os dois.
+    const quais = c === 'inquilino' ? bairros : tipo === 'terreno' ? ['venda'] : ['venda', 'aluguel'], principal = objetivo === 'alugar' ? 'aluguel' : 'venda';
     busy = true; $('btn-es').disabled = true;
-    showSpinner(quais.length > 1 ? 'Procurando imóveis parecidos à venda e para alugar…' : quais[0] === 'aluguel' ? 'Procurando imóveis parecidos para alugar…' : 'Procurando lotes à venda…');
+    showSpinner(c === 'inquilino' ? `Procurando o mesmo imóvel para alugar em ${bairros.length === 1 ? h(bairro) : `${bairros.length} bairros`}…` : quais.length > 1 ? 'Procurando imóveis parecidos à venda e para alugar…' : 'Procurando lotes à venda…');
     try {
       const achados = {};
       const r = await Promise.allSettled(quais.map(async (f) => {
-        const x = im(f);
+        const x = c === 'inquilino' ? novo('aluguel', f) : im(f);
         achados[f] = mesmo && mesmo.finalidade === f ? { imovel: x, amostras: trazido.amostras } : await buscar(x);
       }));
-      // O preço de apoio pode faltar; o que responde à pergunta, não.
-      const caiu = r[quais.indexOf(principal)];
-      if (caiu.status === 'rejected') throw caiu.reason;
-      const { estudo } = await chamar('/api/estudo', { objetivo, lado, pessoa, dados, ...achados });
-      desenharEstudo(estudo, im(principal), achados[principal]);
+      // O preço de apoio pode faltar; o que responde à pergunta, não. No ponto comercial, os preços pedidos bastam.
+      const caiu = c === 'inquilino' ? (r.every((x) => x.status === 'rejected') ? r[0] : null) : r[quais.indexOf(principal)];
+      if (caiu && caiu.status === 'rejected' && !(c === 'ponto' && dados.pedido && dados.aluguelPedido)) throw caiu.reason;
+      const partes = c === 'inquilino' ? { bairros: bairros.map((b) => achados[b] || { imovel: novo('aluguel', b), amostras: [] }) } : achados;
+      const { estudo } = await chamar('/api/estudo', { objetivo, lado, pessoa, dados, ...partes });
+      const base = c === 'inquilino' ? achados[bairros.find((b) => achados[b])] : achados[principal] || achados.aluguel;
+      desenharEstudo(estudo, c === 'inquilino' ? novo('aluguel') : im(principal), base, bairros);
     } catch (err) { showError(err.message); }
     finally { busy = false; $('btn-es').disabled = false; }
   }
-  function desenharEstudo(s, im, base) {
+  const SINAL = { sim: 'M5 12.5l4.5 4.5L19 7.5', nao: 'M6 6l12 12M18 6L6 18', depende: 'M12 5v8M12 18.5v.01' };
+  const EM_TESTE = '<em>Só para a equipe: este preço ainda não está firme.</em>';
+  function desenharSecao(x) {
+    if (x.pendente) return `<div class="px-sec sv-sec"><h3>${h(x.titulo)}</h3><p class="sv-pend">${h(x.texto)}</p></div>`;
+    const linhas = x.colunas ? `<table class="px-tbl am-passos sv-lado"><thead><tr><th></th>${x.colunas.map((c) => `<th>${h(c)}</th>`).join('')}</tr></thead><tbody>${x.linhas.map((l) => `<tr${l.total ? ' class="am-total"' : ''}><td><b>${h(l.nome)}</b></td>${l.valores.map((v) => `<td class="r">${v == null ? '' : rs(v)}</td>`).join('')}</tr>${l.como ? `<tr class="sv-como"><td colspan="3"><small>${h(l.como)}</small></td></tr>` : ''}`).join('')}</tbody></table>`
+      : x.linhas ? `<table class="px-tbl am-passos"><tbody>${x.linhas.map((l) => `<tr${l.total ? ' class="am-total"' : ''}><td><b>${h(l.nome)}</b><small>${h(l.como)}</small></td><td class="r">${l.numero != null ? h(l.numero) : rs(l.valor)}</td></tr>`).join('')}</tbody></table>` : '';
+    return `<div class="px-sec sv-sec"><h3>${h(x.titulo)}</h3>${x.soEquipe ? '<p class="sv-equipe">Só para a equipe: este preço ainda não está firme.</p>' : ''}${x.texto ? `<p class="sv-texto">${h(x.texto)}</p>` : ''}${linhas}
+      ${x.concorrentes && x.concorrentes.length ? `<ul class="sv-checar">${x.concorrentes.map((c) => `<li>${h(c.nome)}${c.nota ? `, nota ${c.nota.toLocaleString('pt-BR')}` : ''}</li>`).join('')}</ul>` : ''}${x.nota ? `<p class="px-note">${h(x.nota)}</p>` : ''}</div>`;
+  }
+  function desenharEstudo(s, im, base, bairros) {
     trazido = base;
     const area = im.tipo === 'terreno' ? im.area : im.partes[0].area, mes = s.mensal ? '<small>/mês</small>' : '';
-    const quem = `${{ vender: 'Vender', comprar: 'Comprar', alugar: s.lado === 'inquilino' ? 'Alugar para usar' : 'Pôr para alugar' }[s.objetivo]}, ${s.pessoa === 'pj' ? 'empresa' : 'pessoa física'}`, onde = `<b>${quem}</b><br>${TIPO[im.tipo].nome} de ${n0(area)} m², ${h(im.bairro)}`;
-    const ver = '<button type="button" class="btn btn-sec am-salvar" onclick="ESTUDO.anuncios()">Ver os anúncios e a conta</button>';
+    const onde = `<b>${TIPO[im.tipo].nome} de ${n0(area)} m²</b><br>${h(bairros.join(', '))}, ${s.pessoa === 'pj' ? 'empresa' : 'pessoa física'}`;
+    const ver = base ? '<button type="button" class="btn btn-sec am-salvar" onclick="ESTUDO.anuncios()">Ver os anúncios e a conta</button>' : '';
     if (!s.resposta) { mostrar('Estudo detalhado', 'sem resposta', `<div class="am-topo"><div class="am-onde">${onde}</div><div class="am-sem"><b>Ainda não dá para fazer este estudo</b><span>${h(s.motivo)}</span></div></div>${ver}`); return; }
-    mostrar('Estudo detalhado', s.titulo, `<div class="am-topo"><div class="am-onde">${onde}</div>
-        <div class="sv-rot">${h(s.resposta.rotulo)}</div><div class="am-preco">${rs(s.resposta.valor)}</div><div class="am-lbl">${h(s.resposta.frase)}</div>
-        <div class="sv-dois">${s.numeros.map((x) => `<div><small>${h(x.rotulo)}</small><b>${rs(x.valor)}</b></div>`).join('')}</div></div>
+    const v = s.veredito, valor = (x) => `<b>${rs(x)}${mes}</b>`;
+    mostrar('Estudo detalhado', s.classe, `<div class="am-topo"><div class="am-onde">${onde}</div>
+        <div class="sv-perg">${h(s.pergunta)}</div><div class="sv-resp">${h(v.resposta).replace(/R\$ /g, 'R$$&nbsp;')}</div><p class="sv-frase">${h(v.frase)}</p>
+        <div class="sv-chave"><span>${h(s.resposta.rotulo)}</span>${valor(s.resposta.valor)}</div>
+        <div class="sv-dois">${s.numeros.map((x) => `<div><small>${h(x.rotulo)}</small>${valor(x.valor)}</div>`).join('')}</div>
+        ${v.certeza === 'indicio' ? '<p class="sv-indicio"><b>É um indício, não a resposta final.</b> Os preços usados ainda não estão firmes.</p>' : v.indicio ? `<p class="sv-indicio"><b>Só para a equipe, um indício:</b> ${h(v.indicio)}</p>` : ''}</div>
       ${aviso(s)}
-      ${s.secoes.map((x) => `<div class="px-sec sv-sec"><h3>${h(x.titulo)}</h3>${x.soEquipe ? '<p class="sv-equipe">Só para a equipe: este preço ainda não está firme.</p>' : ''}
-        ${x.texto ? `<p class="sv-texto">${h(x.texto)}</p>` : ''}
-        ${x.linhas ? `<table class="px-tbl am-passos"><tbody>${x.linhas.map((l) => `<tr${l.total ? ' class="am-total"' : ''}><td><b>${h(l.nome)}</b><small>${h(l.como)}</small></td><td class="r">${rs(l.valor)}</td></tr>`).join('')}</tbody></table>` : ''}
-        ${x.nota ? `<p class="px-note">${h(x.nota)}</p>` : ''}</div>`).join('')}
+      ${v.contas.length ? `<ul class="sv-contas">${v.contas.map((x) => `<li class="${x.tom}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SINAL[x.tom]}"/></svg><b>${h(x.nome)}</b><p>${h(x.texto)}</p>${x.soEquipe && x.nome !== 'Concorrentes' ? EM_TESTE : ''}</li>`).join('')}</ul>` : ''}
+      ${s.secoes.map(desenharSecao).join('')}
       <div class="px-sec sv-sec"><h3>Antes de assinar</h3><ul class="sv-checar">${s.checar.map((x) => `<li>${h(x)}</li>`).join('')}</ul></div>
       ${ver}
-      <p class="px-note">${h(s.limites)}</p>`.replace(/<\/b><\/div>/g, `${mes}</b></div>`));
+      <p class="px-note">${h(s.limites)}</p>`);
   }
 
   /** Abre a conta inteira, com cada anúncio à vista, sem procurar de novo. */
@@ -170,6 +200,7 @@
     trazido = { imovel: { ...im, finalidade: im.finalidade || 'venda' }, amostras: x.amostras };
     $('es-tipo').value = tipo; $('es-bairro').value = im.bairro || ''; $('es-area').value = area ? String(area).replace('.', ',') : '';
     $('es-terreno').value = tipo === 'casa' && im.area ? String(im.area).replace('.', ',') : ''; $('es-acabamento').value = im.acabamento || 'medio';
+    marcar('es-classe', ['comercial', 'galpao'].includes(tipo) ? 'comercial' : 'residencial'); marcar('es-lado', 'dono');
     marcar('es-objetivo', im.finalidade === 'aluguel' ? 'alugar' : 'vender');
     telaEstudo();
   }

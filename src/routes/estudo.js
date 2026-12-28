@@ -1,6 +1,6 @@
 const express = require('express');
 const { calcular } = require('../data/amostragem');
-const { montarEstudo } = require('../data/estudo');
+const { montarEstudo, MAX_BAIRROS } = require('../data/estudo');
 
 const router = express.Router();
 
@@ -12,7 +12,9 @@ async function selicDeHoje() {
 /**
  * Monta o estudo com os anúncios que a tela já tem. Não procura nada e não gasta nada: quem
  * busca é /amostragem/buscar, uma vez para a venda e outra para o aluguel.
- * Corpo: { objetivo, lado, pessoa, dados, venda: { imovel, amostras }, aluguel: { imovel, amostras } }
+ * Corpo: { objetivo, lado, pessoa, dados, venda: { imovel, amostras }, aluguel: { imovel, amostras },
+ *          bairros: [{ imovel, amostras }] para comparar aluguéis }
+ * Os concorrentes (mapa) entram aqui quando o Google for ligado: estudo.js já recebe o formato de pontoComercial.js.
  */
 router.post('/estudo', async (req, res) => {
   const b = req.body || {}, conta = (x, finalidade) => {
@@ -21,8 +23,9 @@ router.post('/estudo', async (req, res) => {
     return r.erro ? null : r;
   };
   try {
-    const venda = conta(b.venda, 'venda'), aluguel = conta(b.aluguel, 'aluguel'), selic = venda && aluguel ? await selicDeHoje() : 0;
-    const estudo = montarEstudo({ objetivo: b.objetivo, lado: b.lado, pessoa: b.pessoa, venda, aluguel, dados: { ...(b.dados || {}), selic } });
+    const venda = conta(b.venda, 'venda'), aluguel = conta(b.aluguel, 'aluguel'), selic = await selicDeHoje();
+    const bairros = (Array.isArray(b.bairros) ? b.bairros : []).slice(0, MAX_BAIRROS).map((x) => ({ bairro: String((x && x.imovel && x.imovel.bairro) || '').slice(0, 80), aluguel: conta(x, 'aluguel') })).filter((x) => x.bairro);
+    const estudo = montarEstudo({ objetivo: b.objetivo, lado: b.lado, pessoa: b.pessoa, venda, aluguel, bairros, dados: { ...(b.dados || {}), selic } });
     if (estudo.erro) return res.status(400).json({ error: estudo.erro });
     res.json({ estudo });
   } catch (err) {

@@ -45,7 +45,17 @@ No Android (Chrome): menu **⋮** → **Instalar app**.
 
 **Valor do m²** (`public/servicos.js`): tipo e bairro bastam. É a mesma busca e o mesmo cálculo da Amostragem, mostrados por m². Sem área, usa o tamanho testado de cada tipo.
 
-**Estudo detalhado** (`src/data/estudo.js`, rota `/api/estudo`): leva o preço de venda e o de aluguel à decisão de quem vende, compra, põe para alugar ou aluga para usar, pessoa física ou empresa. Não procura anúncio nem cria preço novo. O aviso "Pode ir para o cliente" vem do preço que responde à pergunta; o de apoio sem firmeza fica marcado "Só para a equipe". ITBI só sai para cidade conferida (`ITBI`).
+**Estudo detalhado** (`src/data/estudo.js`, rota `/api/estudo`): abre com a resposta e mostra a conta embaixo. Não cria preço novo.
+
+| | Pergunta | O que decide |
+|---|---|---|
+| Residencial | Vale a pena comprar? | preço pedido, parcela da proposta do banco e aluguel |
+| | Vale a pena vender? | o dinheiro da venda na Selic contra o aluguel |
+| | Onde alugar? | o mesmo imóvel em até quatro bairros, contra o orçamento |
+| Comercial | Comprar ou alugar este imóvel? | custo real por mês, faturamento do ramo e concorrentes |
+| | Vale a pena vender ou alugar? | o mesmo do residencial, mais o rendimento e que negócio paga o aluguel |
+
+Sim ou não só sai com preço firme ou informado pelo cliente. O preço de anúncio em teste é refeito 30% acima e abaixo e vira "indício", só para a equipe. Concorrentes entram pelo parâmetro `mapa` (formato de `pontoComercial.js`) quando o Google for ligado; até lá a seção fica pendente. ITBI e índices têm fonte e data no topo do módulo: `ITBI`, `SUBIU`, `RENDE_NO_PAIS`.
 
 ## Amostragem
 
