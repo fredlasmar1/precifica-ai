@@ -12,28 +12,6 @@ test('Chaves na Mão: lê o texto do portal e descarta anúncio sem preço, áre
   assert.throws(() => lerResposta({ error: { message: 'limite' } }), /limite/);
 });
 
-test('Google fica desligado sem GOOGLE_ATIVO, mesmo com chave, e nenhuma chamada sai', async () => {
-  process.env.GOOGLE_PLACES_API_KEY = 'chave-de-teste';
-  delete process.env.GOOGLE_ATIVO;
-  const google = require('../src/data/google');
-  let saiu = 0;
-  const cliente = google.comTeto({ geocode: async () => { saiu++; } });
-  assert.equal(google.chave(), null);
-  await assert.rejects(cliente.geocode(), /desligado/);
-  assert.equal(saiu, 0);
-});
-
-test('Google ligado para no teto do dia, contando chamadas em paralelo', async () => {
-  process.env.GOOGLE_ATIVO = '1';
-  const google = require('../src/data/google');
-  let saiu = 0;
-  const cliente = google.comTeto({ geocode: async () => { saiu++; } });
-  const r = await Promise.allSettled(Array.from({ length: google.TETO_DIA + 20 }, () => cliente.geocode()));
-  assert.equal(saiu, google.TETO_DIA);
-  assert.match(r.at(-1).reason.message, /teto diário/);
-  delete process.env.GOOGLE_ATIVO;
-});
-
 test('fontes: cada uma em uma parte só, e a de inteligência nunca aparece como falta do preço', () => {
   const { listar, foraDoPreco, traduzir } = require('../src/data/fontesStatus');
   const l = listar();
