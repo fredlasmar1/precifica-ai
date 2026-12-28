@@ -66,6 +66,7 @@ function getClient() {
  *   forte      true → Opus 5 (raciocínio); false → Haiku 4.5 (texto curto, barato)
  *   maxTokens  teto da resposta (obrigatório na API; default generoso)
  *   effort     'low' | 'medium' | 'high' — substitui o antigo temperature
+ *   modelo     troca o modelo só desta chamada (a leitura de anúncios usa)
  */
 /**
  * Converte um bloco de conteudo do formato OpenAI para o do Claude.
@@ -103,7 +104,7 @@ function blocoParaClaude(b) {
 // US$ por milhão de tokens (entrada, saída), da tabela acima. Modelo fora daqui não tem custo calculado.
 const PRECO_TOKENS = { 'claude-opus-5': [5, 25], 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10], 'claude-haiku-4-5': [1, 5], 'claude-haiku-5-5': [0.1, 0.5] };
 
-async function completar({ messages = [], forte = false, maxTokens = 1024, effort = 'low', aoGastar = null }) {
+async function completar({ messages = [], forte = false, maxTokens = 1024, effort = 'low', aoGastar = null, modelo = null }) {
   // O system sai da lista e vira parâmetro próprio.
   const system = messages
     .filter((m) => m.role === 'system')
@@ -122,15 +123,19 @@ async function completar({ messages = [], forte = false, maxTokens = 1024, effor
   while (conversa.length && conversa[0].role !== 'user') conversa.shift();
   if (!conversa.length) throw new Error('nenhuma mensagem de usuário para enviar');
 
+  const nome = modelo || (forte ? MODELO_FORTE : MODELO_RAPIDO);
+  // O Haiku 5.5 pensa antes de responder, e o que ele pensa conta no teto, que por isso ganha
+  // folga. O mesmo texto também vira cerca de 30% mais tokens que no 4.5.
+  const pensa = /haiku-5/.test(nome);
   const req = {
-    model: forte ? MODELO_FORTE : MODELO_RAPIDO,
-    max_tokens: maxTokens,
+    model: nome,
+    max_tokens: pensa ? Math.ceil(maxTokens * 1.3) + 4000 : maxTokens,
     messages: conversa,
   };
   if (system) req.system = system;
   // effort troca o antigo temperature: 'low' para texto curto e determinístico,
   // que é o caso da maioria dos pareceres deste sistema.
-  if (forte) req.output_config = { effort };
+  if (forte || pensa) req.output_config = { effort };
 
   const resposta = await getClient().messages.create(req);
   if (aoGastar) {

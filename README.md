@@ -58,6 +58,10 @@ Aluguéis que variam demais (margem acima de 20%) ficam fora da conta quando há
 
 **Busca** (`src/data/buscaAmostras.js`): até três grupos, prontos à venda, aluguéis e terrenos, só os que a conta usa. Cada grupo faz duas pesquisas na Perplexity e uma leitura no Claude; com menos de 5 ofertas ou 8 aluguéis que sirvam no bairro, repete nos vizinhos e na cidade. O custo de cada busca aparece na tela e fica guardado.
 
+**Reaproveitamento** (`src/data/reaproveitar.js`): anúncio já lido no bairro vale por 30 dias, contados do dia da leitura. Quando os guardados bastam (12 casas ou apartamentos, 8 aluguéis, comerciais ou lotes), ou o mesmo bairro e porte foi procurado nos últimos 7 dias, a conta não busca nem gasta. O botão "Procurar anúncios novos" força a busca, que só lê páginas ainda não lidas.
+
+**Aluguel** (`finalidade: 'aluguel'`): preço por mês de casa, apartamento, loja e galpão, pela mesma fila de ofertas usada na venda (`src/data/residencial.js`). Comercial com poucas ofertas no bairro usa as da cidade. O aviso verde só sai para os tipos listados em `TESTADOS`; aluguel ainda não tem nenhum.
+
 **Buscas guardadas** (`amostragem_buscas`): todos os anúncios e links, inclusive os que ficaram fora da conta, para conferir depois de onde veio um preço.
 
 **PDF** (`src/data/amostragemPdf.js`): versão do cliente e versão técnica, com critérios, ajustes e ofertas excluídas. A conta é refeita no servidor. A assinatura digitalizada só entra se for marcada naquele PDF. Telefone, endereço e CRECI ficam em `src/data/marca.js`.
@@ -78,6 +82,7 @@ Lista completa e comentada em [`.env.example`](.env.example). As essenciais:
 | `API_KEY` | Chave para chamadas de outros sistemas |
 | `ANTHROPIC_API_KEY` | IA (Claude) |
 | `PERPLEXITY_API_KEY` | Pesquisa de anúncios |
+| `MODELO_LEITURA` | Opcional: modelo que lê os anúncios. Compare antes em Fontes, "Comparar a IA de leitura" |
 | `ZYTE_API_KEY` + `SCRAPING_ATIVO=1` | Anúncios dos portais |
 | `GOOGLE_PLACES_API_KEY` | Ponto comercial e entorno (só com `GOOGLE_ATIVO=1`) |
 | `DATABASE_URL` | PostgreSQL (a Railway fornece) |

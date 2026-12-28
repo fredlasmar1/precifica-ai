@@ -610,6 +610,8 @@
     .am-eixo { position: relative; display: flex; justify-content: space-between; margin: 8px -8px 0; font-size: 12.5px; color: #d3defe; }
     .am-eixo b { position: absolute; transform: translateX(-50%); color: #fff; white-space: nowrap; }
     .am-legenda { margin-top: 7px; font-size: 12.5px; line-height: 1.4; color: #d3defe; }
+    .am-reuso { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; margin-top: 12px; padding: 12px 14px; border: 1px solid #d6e0f0; border-radius: 14px; font-size: 14px; line-height: 1.45; }
+    .am-reuso p { flex: 1 1 200px; margin: 0; }
     .am-sem { margin-top: 10px; }
     .am-sem b { display: block; font: 800 26px/1.12 'Inter Tight', 'Inter', sans-serif; letter-spacing: -.02em; }
     .am-sem span { display: block; margin-top: 8px; font-size: 14px; line-height: 1.45; color: #e3eaff; }
@@ -643,7 +645,7 @@
     .am-busca b { display: block; font-size: 14.5px; }
     .am-busca small { font-size: 12.5px; color: var(--muted); }
     .am-mais-frente { margin: -2px 0 16px; padding: 6px 0; display: block; text-align: left; }
-    .am-mais-frente[hidden], label .opt[hidden], #am-pred[hidden], [data-am][hidden], #am-area-campo[hidden], .am-doc [hidden] { display: none !important; }
+    .am-mais-frente[hidden], label .opt[hidden], #am-pred[hidden], [data-am][hidden], [data-so-venda][hidden], #am-area-campo[hidden], .am-doc [hidden] { display: none !important; }
     .am-doc { margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
     .am-doc .am-dois:has([hidden]) { grid-template-columns: 1fr; }
     .am-doc .btn-primary { margin-top: 0; }
@@ -1425,6 +1427,13 @@
         <form onsubmit="AMOSTRAGEM.buscar(event)">
           <div class="row">
             <div class="field">
+              <label>Quero o preço de</label>
+              <select id="am-finalidade" onchange="AMOSTRAGEM.tipoTela(true)">
+                <option value="venda">Venda</option>
+                <option value="aluguel">Aluguel</option>
+              </select>
+            </div>
+            <div class="field">
               <label>O que é</label>
               <select id="am-tipo" onchange="AMOSTRAGEM.tipoTela(true)">
                 <option value="terreno">Lote</option>
@@ -1434,10 +1443,10 @@
                 <option value="galpao">Galpão</option>
               </select>
             </div>
-            <div class="field">
-              <label>Bairro</label>
-              <input id="am-bairro" placeholder="Ex: Centro" autocomplete="off" />
-            </div>
+          </div>
+          <div class="field full">
+            <label>Bairro</label>
+            <input id="am-bairro" placeholder="Ex: Centro" autocomplete="off" />
           </div>
           <div class="field full" id="am-frentes"></div>
           <button class="link am-mais-frente" id="am-mais-frente" type="button" onclick="AMOSTRAGEM.maisFrente()">Dá para mais de uma rua</button>
@@ -1456,7 +1465,7 @@
           <details class="mais-det field full" id="am-det">
             <summary><span class="md-t">Mais detalhes</span><span class="md-s">nada aqui é obrigatório</span></summary>
             <div class="mais-det-in">
-              <div class="field" data-am="construido"><label>Aluguel pago hoje (R$ por mês) <span class="opt">Em branco, o app estima pelos anúncios.</span></label><input id="am-aluguel" inputmode="decimal" autocomplete="off" /></div>
+              <div class="field" data-am="construido" data-so-venda><label>Aluguel pago hoje (R$ por mês) <span class="opt">Em branco, o app estima pelos anúncios.</span></label><input id="am-aluguel" inputmode="decimal" autocomplete="off" /></div>
               <div class="field" data-am="construido morar"><label>A área construída é</label><select id="am-medida"><option value="">Aproximada</option><option value="sim">Medida em documento</option></select></div>
               <div class="field"><label>Cidade</label><input id="am-cidade" value="Anápolis" /></div>
             </div>
@@ -1468,12 +1477,12 @@
                 <div class="field" data-am="construido"><label>Quanto vale o m² de andar de cima, perto da loja (%)</label><input id="am-p-andar" inputmode="decimal" placeholder="50" /></div>
                 <div class="field" data-am="construido"><label>Quanto vale o m² de galpão, perto da loja (%)</label><input id="am-p-galpao" inputmode="decimal" placeholder="50" /></div>
                 <div class="field" data-am="construido"><label>Quanto vale o m² de cobertura, perto da loja (%)</label><input id="am-p-cobertura" inputmode="decimal" placeholder="25" /></div>
-                <div class="field" data-am="construido"><label>Tempo vago no ano (%)</label><input id="am-vacancia" inputmode="decimal" placeholder="15" /></div>
-                <div class="field" data-am="construido"><label>Renda que o comprador espera ao ano (%)</label><input id="am-taxa" inputmode="decimal" placeholder="9" /></div>
-                <div class="field"><label>Quanto resta das construções (%) <span class="opt">Do custo de fazer novas.</span></label><input id="am-c-resta" inputmode="decimal" placeholder="30" /></div>
+                <div class="field" data-am="construido" data-so-venda><label>Tempo vago no ano (%)</label><input id="am-vacancia" inputmode="decimal" placeholder="15" /></div>
+                <div class="field" data-am="construido" data-so-venda><label>Renda que o comprador espera ao ano (%)</label><input id="am-taxa" inputmode="decimal" placeholder="9" /></div>
+                <div class="field" data-so-venda><label>Quanto resta das construções (%) <span class="opt">Do custo de fazer novas.</span></label><input id="am-c-resta" inputmode="decimal" placeholder="30" /></div>
                 <div class="field"><label>Valor da rua quando o anúncio não diz (R$/m²) <span class="opt">Em branco usa a mediana do bairro na planta da Prefeitura.</span></label><input id="am-sem-rua" inputmode="decimal" /></div>
-                <div class="field"><label>Ajuste do terreno (%) <span class="opt">Desnível ou formato. De -15 a +15.</span></label><input id="am-ajuste" autocomplete="off" /></div>
-                <div class="field"><label>Motivo desse ajuste</label><input id="am-ajuste-motivo" /></div>
+                <div class="field" data-so-venda><label>Ajuste do terreno (%) <span class="opt">Desnível ou formato. De -15 a +15.</span></label><input id="am-ajuste" autocomplete="off" /></div>
+                <div class="field" data-so-venda><label>Motivo desse ajuste</label><input id="am-ajuste-motivo" /></div>
               </div>
             </details>
           </details>

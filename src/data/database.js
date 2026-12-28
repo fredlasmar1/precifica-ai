@@ -784,13 +784,21 @@ async function listarBuscasAmostras(limite = 30) {
      FROM amostragem_buscas ORDER BY criado_em DESC LIMIT $1`, [limite]);
   return r.rows;
 }
+/** Buscas inteiras dos últimos dias na cidade, da mais nova para a mais velha: servem de novo sem pagar outra vez. Conta que
+ *  não gastou só repetiu anúncios guardados: fica fora, para não empurrar as buscas de verdade para além do limite. */
+async function buscasRecentes(cidade, dias = 30, limite = 80) {
+  const r = await pool.query(
+    `SELECT id, criado_em, bairro, imovel, amostras FROM amostragem_buscas
+     WHERE LOWER(cidade) = LOWER($1) AND custo_usd IS DISTINCT FROM 0 AND criado_em > NOW() - ($2 || ' days')::INTERVAL ORDER BY criado_em DESC LIMIT $3`, [cidade, String(dias), limite]);
+  return r.rows;
+}
 async function abrirBuscaAmostras(id) {
   const r = await pool.query(`SELECT id, criado_em, imovel, amostras, fontes FROM amostragem_buscas WHERE id = $1`, [id]);
   return r.rows[0] || null;
 }
 
 module.exports = {
-  salvarBuscaAmostras, listarBuscasAmostras, abrirBuscaAmostras,
+  salvarBuscaAmostras, listarBuscasAmostras, abrirBuscaAmostras, buscasRecentes,
   salvarFechamento, buscarFechamentos, placarFechamentos, apagarFechamento,
   registrarPontosFechados, buscarPontosVagos, marcarPontoContatado,
   lerPlacesCache, gravarPlacesCache, lerPortaisCache, gravarPortaisCache,
