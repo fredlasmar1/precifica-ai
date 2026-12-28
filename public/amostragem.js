@@ -101,7 +101,8 @@
     const morar = MORAR[im.tipo], unica = numero($('am-res-area').value);
     im.partes = im.tipo === 'terreno' ? [] : morar ? (unica ? [{ nome: '', uso: im.tipo, area: unica }] : []) : lerPartes();
     if (morar) im.acabamento = $('am-acabamento').value;
-    if (im.tipo === 'apartamento' || (alugando(im) && !morar)) im.area = 0;
+    // No aluguel o campo do terreno some da tela: o que sobrou nele é de outra conta.
+    if (im.tipo === 'apartamento' || alugando(im)) im.area = 0;
     // O papel fala em construção, e a conta vai ser só do lote: isso aparece no resultado.
     const e = E.imovel;
     if (im.tipo === 'terreno' && (doc.construcao === 'falta' || (e && e.construcaoSemArea && e.bairro === im.bairro && e.area === im.area))) im.construcaoSemArea = true;

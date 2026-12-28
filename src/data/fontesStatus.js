@@ -59,11 +59,11 @@ const LISTA = {
   },
   leitura: {
     nome: 'Comparar a IA de leitura', parte: 'preco', custo: 'Cada teste custa cerca de US$ 0,06', variavel: 'ANTHROPIC_API_KEY', opcional: true,
-    paraQue: 'Lê as mesmas páginas com a IA de hoje e com uma mais barata',
+    paraQue: 'Lê as mesmas páginas com a IA de hoje e com outra',
     async testar() {
       const r = await require('./buscaAmostras').compararLeitura(), usd = (v) => `US$ ${v.toFixed(4).replace('.', ',')}`;
       const uma = (x) => (x.erro ? `falhou (${x.erro})` : `${x.conferidos} anúncios conferidos em ${x.segundos} s por ${usd(x.usd)}, preço ${x.preco ? `R$ ${x.preco.toLocaleString('pt-BR')}` : 'não fechou'}`);
-      return `${r.caso}, ${r.paginas} páginas. Hoje: ${uma(r.atual)}. Mais barata: ${uma(r.barata)}. Iguais nas duas: ${r.iguais}; só na de hoje: ${r.soAtual}; só na mais barata: ${r.soBarata}`;
+      return `${r.caso}, ${r.paginas} páginas. Hoje, ${r.atual.modelo}: ${uma(r.atual)}. Outra, ${r.outra.modelo}: ${uma(r.outra)}. Iguais nas duas: ${r.iguais}; só na de hoje: ${r.soAtual}; só na outra: ${r.soOutra}`;
     },
   },
   osm: {
