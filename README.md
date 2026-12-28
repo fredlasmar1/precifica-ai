@@ -41,6 +41,12 @@ No Android (Chrome): menu **⋮** → **Instalar app**.
 | OpenStreetMap | Inteligência | nada |
 | Google | Inteligência, opcional | `GOOGLE_PLACES_API_KEY` e `GOOGLE_ATIVO=1` |
 
+## Os dois serviços
+
+**Valor do m²** (`public/servicos.js`): tipo e bairro bastam. É a mesma busca e o mesmo cálculo da Amostragem, mostrados por m². Sem área, usa o tamanho testado de cada tipo.
+
+**Estudo detalhado** (`src/data/estudo.js`, rota `/api/estudo`): leva o preço de venda e o de aluguel à decisão de quem vende, compra, põe para alugar ou aluga para usar, pessoa física ou empresa. Não procura anúncio nem cria preço novo. O aviso "Pode ir para o cliente" vem do preço que responde à pergunta; o de apoio sem firmeza fica marcado "Só para a equipe". ITBI só sai para cidade conferida (`ITBI`).
+
 ## Amostragem
 
 Dá valor por aproximação a loja, prédio, galpão ou terreno. Bastam o bairro, a rua, o tipo e a área; aluguel pago, área medida e terreno são opcionais e só deixam a conta mais firme. É estudo de mercado, não laudo.
