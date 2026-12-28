@@ -91,11 +91,14 @@ test('comprar ou alugar o ponto? com os dois preços pedidos, a conta não depen
   assert.match(montarEstudo({ objetivo: 'ponto', dados: J }).motivo, /Diga quanto pedem/);
 });
 
-test('concorrentes: sem o mapa fica pendente e só para a equipe; com o mapa, conta os do ramo', () => {
+test('concorrentes: sem fonte fica pendente; nome e nota do Google só na tela, e o papel leva a faixa', () => {
   const x = { pedido: 600000, aluguelPedido: 3800, ramo: 'farmácia' }, sem = secao(ponto(x), 'entorno');
   assert.equal(sem.pendente, true); assert.equal(sem.soEquipe, true); assert.ok(!sem.linhas);
-  const com = secao(ponto(x, { mapa: { em500m: { total: 3, notaMedia: 4.1, top: [{ nome: 'A', nota: 4, avaliacoes: 10 }] }, em1km: { total: 20 }, capado1k: true } }), 'entorno');
-  assert.equal(com.soEquipe, false); assert.equal(com.linhas[0].numero, '3'); assert.equal(com.linhas[1].numero, '20 ou mais'); assert.equal(com.concorrentes.length, 1);
+  const mapa = { em500m: { total: 3, top: [{ nome: 'A', nota: 4 }] }, em1km: { total: 20 }, capado1k: true }, com = secao(ponto(x, { mapa }), 'entorno');
+  assert.equal(com.linhas[0].numero, '3'); assert.equal(com.linhas[0].papel, 'de 1 a 4'); assert.equal(com.linhas[1].numero, '20 ou mais'); assert.equal(com.linhas[1].papel, '10 ou mais');
+  assert.equal(com.soTela.length, 1); assert.equal(com.visita.length, 0);
+  const visto = ponto(x, { visita: { lista: [{ nome: 'B', distancia: 120, obs: 'Cheia às 18h' }] } });
+  assert.equal(secao(visto, 'entorno').visita[0].nome, 'B'); assert.equal(secao(visto, 'entorno').fonte, 'Visita da equipe'); assert.match(conta(visto, 'Concorrentes').texto, /1 vistos/);
 });
 
 test('sem preço não há estudo, e a resposta diz por quê', () => {

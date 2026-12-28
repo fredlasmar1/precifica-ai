@@ -302,15 +302,24 @@ function ondeAlugar(bairros, d, pf) {
 
 // ── Comercial: comprar ou alugar este ponto ────────────────────────────────
 
-/** Concorrentes contados no mapa, no formato de pontoComercial.js. Sem o mapa, fica pendente: nada é inventado. */
-function entorno(m, ramo) {
-  const titulo = 'Concorrentes na região';
-  if (!m || !m.em500m) return { id: 'entorno', titulo, pendente: true, soEquipe: true, texto: 'Entra quando o Google for ligado: quantos concorrentes há a 500 metros e a 1 km, quem são, a nota de cada um e o que traz movimento por perto.' };
-  const perto = m.em500m, longe = m.em1km, n = perto.total;
+/** Quantos, em faixa: é o que o PDF pode levar do Google. */
+const faixaDe = (n) => (n === 0 ? 'nenhum' : n <= 4 ? 'de 1 a 4' : n <= 9 ? 'de 5 a 9' : '10 ou mais');
+
+/**
+ * Concorrentes na região. São duas fontes, com regras diferentes:
+ *   mapa    contagem do Google. Nome e nota só aparecem na tela, com o crédito; não se guardam nem vão ao PDF (termos do Google Maps).
+ *   visita  lista feita pela equipe, ou vinda de mapa aberto com crédito em `fonte`: [{ nome, distancia, obs }]. Pode ir ao PDF.
+ * Sem nenhuma das duas, a parte fica pendente: nada é inventado.
+ */
+function entorno(m, visita, ramo) {
+  const titulo = 'Concorrentes na região', conta = m && m.em500m ? m : null, lista = ((visita && visita.lista) || []).slice(0, 12).map((x) => ({ nome: String(x.nome || '').slice(0, 80), distancia: num(x.distancia), obs: String(x.obs || '').slice(0, 120) })).filter((x) => x.nome);
+  if (!conta && !lista.length) return { id: 'entorno', titulo, pendente: true, soEquipe: true, texto: 'O Google vai contar quantos concorrentes há a 500 metros e a 1 km. Os nomes dele só aparecem na tela. Para o PDF levar nomes, a equipe anota numa visita.' };
+  const perto = conta && conta.em500m, longe = conta && conta.em1km, n = conta ? perto.total : lista.filter((x) => x.distancia <= 500).length;
   return {
-    id: 'entorno', titulo, concorrentes: (perto.top || []).slice(0, 5),
-    linhas: [{ nome: 'A até 500 metros', numero: `${n}${m.capado500 ? ' ou mais' : ''}`, como: perto.notaMedia ? `Nota média de ${perto.notaMedia.toLocaleString('pt-BR')} no Google.` : 'Sem nota no Google.' }, longe && { nome: 'A até 1 km', numero: `${longe.total}${m.capado1k ? ' ou mais' : ''}`, como: 'Contando os de cima.' }].filter(Boolean),
-    nota: n === 0 ? `Nenhum concorrente de ${ramo || 'mesmo ramo'} por perto. Pode ser espaço livre ou falta de procura: converse com os vizinhos.` : n >= 10 ? 'É uma região disputada. Precisa de um diferencial claro.' : perto.notaMedia && perto.notaMedia < 3.8 ? 'Há procura, e os concorrentes têm nota baixa. Atender melhor é a chance.' : 'Há procura comprovada e ainda cabe mais um.',
+    id: 'entorno', titulo, visita: lista, fonte: lista.length ? String((visita && visita.fonte) || 'Visita da equipe').slice(0, 80) : null,
+    soTela: conta ? (perto.top || []).slice(0, 5) : [],
+    linhas: conta ? [{ nome: 'A até 500 metros', numero: `${n}${conta.capado500 ? ' ou mais' : ''}`, papel: faixaDe(n), como: 'Contados pelo Google Maps.' }, longe && { nome: 'A até 1 km', numero: `${longe.total}${conta.capado1k ? ' ou mais' : ''}`, papel: faixaDe(longe.total), como: 'Com os de cima.' }].filter(Boolean) : null,
+    nota: n === 0 ? `Nenhum concorrente de ${ramo || 'mesmo ramo'} por perto. Pode ser espaço livre ou falta de procura: converse com os vizinhos.` : n >= 10 ? 'É uma região disputada. Precisa de um diferencial claro.' : 'Há procura, e a região ainda não está tomada. Visite os mais próximos antes de decidir.',
   };
 }
 
@@ -324,7 +333,7 @@ function cabeNoNegocio(paga, d, oque) {
   };
 }
 
-function ponto(v, a, d, pf, im, mapa) {
+function ponto(v, a, d, pf, im, mapa, visita) {
   const pede = num(d.pedido), pedeMes = num(d.aluguelPedido), valor = pede || (v && v.ref), aluguel = aluguelDe(pedeMes, a, 'o que estão pedindo');
   if (!valor || !aluguel) return null;
   const c = compraPorMes(valor, d, im), o = comprarOuAlugar(c, aluguel, d), firme = !!(pede || v.firme) && aluguel.firme;
@@ -332,11 +341,12 @@ function ponto(v, a, d, pf, im, mapa) {
   const compra = o.compra === 'sim', cabe = cabeNoNegocio(compra ? c.some : aluguel.ref, d, compra ? 'o custo de comprar' : 'o aluguel');
   const melhor = { sim: 'Comprar', nao: 'Alugar', depende: 'Empate' }[o.compra], naoCabe = cabe.tom === 'nao', maximo = num(d.faturamento) * cabe.teto / 100;
   const justo = [pede && v && { nome: 'Preço de venda', ...contraPedido(pede, v) }, pedeMes && a && { nome: 'Aluguel', ...contraPedido(pedeMes, a) }].filter(Boolean), veio = !!pede && !!pedeMes;
+  const regiao = entorno(mapa, visita, d.ramo);
   const contas = [
     { nome: 'Comprar ou alugar', tom: o.compra === 'depende' ? 'depende' : 'sim', texto: `Por mês, não voltam ${rs(c.some)} na compra e ${rs(aluguel.ref)} no aluguel. Para a compra empatar, o imóvel ${alta(o.empate)}.` },
     { nome: 'O custo no negócio', tom: cabe.tom, texto: cabe.peso ? `Pesa ${pc(cabe.peso)} do faturamento. Para o ramo, até ${cabe.teto}%.` : `Precisa faturar ao menos ${rs(cabe.minimo)} por mês. Diga quanto fatura para comparar.` },
     ...justo.map((x) => ({ nome: x.nome, tom: x.dif > 0.05 ? 'depende' : 'sim', texto: x.frase, soEquipe: !(x.nome === 'Aluguel' ? a : v).firme })),
-    { nome: 'Concorrentes', tom: mapa && mapa.em500m ? 'sim' : 'depende', soEquipe: !(mapa && mapa.em500m), texto: mapa && mapa.em500m ? `${mapa.em500m.total} do mesmo ramo a até 500 metros.` : 'Ainda não contados. Entram com o Google.' },
+{ nome: 'Concorrentes', tom: 'depende', soEquipe: !!regiao.pendente, texto: regiao.pendente ? 'Ainda não contados.' : regiao.linhas ? `${regiao.linhas[0].numero} do mesmo ramo a até 500 metros.` : `${regiao.visita.length} vistos na visita.`, papel: regiao.linhas ? `${regiao.linhas[0].papel} do mesmo ramo a até 500 metros.` : null },
   ];
   return {
     principal: { firme, motivo: firme ? (veio ? 'A conta usa os preços que o cliente trouxe.' : 'Os preços usados na conta estão firmes.') : 'O preço do bairro ainda não está firme. Com o preço e o aluguel que estão pedindo, a conta não depende dele.', aluga: true }, assunto: 'preço do bairro',
@@ -346,7 +356,7 @@ function ponto(v, a, d, pf, im, mapa) {
         : { resposta: compra ? 'Vale mais comprar' : 'Vale mais alugar', tom: 'sim', frase: compra ? (c.some <= aluguel.ref ? 'O dinheiro que não volta na compra é menor que o aluguel.' : `A compra custa ${rs(c.some - aluguel.ref)} a mais por mês, mas empata se o imóvel valorizar só ${pc(o.empate)} ao ano.`) : `A compra custa ${rs(c.some - aluguel.ref)} a mais por mês, e a entrada fica no caixa do negócio.` }), escolha: melhor, contas },
     resposta: compra ? { rotulo: 'Custo real de comprar', valor: c.some + c.fixo, frase: 'O dinheiro que não volta: juros, o que a entrada deixa de render, condomínio e IPTU.' } : { rotulo: 'Custo real de alugar', valor: aluguel.ref + c.fixo, frase: c.fixo ? 'Aluguel, condomínio e IPTU.' : 'Só o aluguel. Some condomínio e IPTU.' },
     numeros: [compra ? ['De alugar', aluguel.ref + c.fixo, ''] : ['De comprar', c.some + c.fixo, ''], ['Fature ao menos', cabe.minimo, 'por mês']],
-    secoes: [{ soEquipe: !firme, ...tabelaDoMes(c, aluguel, o, 'O custo por mês', d) }, cabe.secao, entorno(mapa, d.ramo),
+    secoes: [{ soEquipe: !firme, ...tabelaDoMes(c, aluguel, o, 'O custo por mês', d) }, cabe.secao, regiao,
       justo.length && { id: 'justo', titulo: 'O que pedem está justo?', soEquipe: justo.some((x) => !(x.nome === 'Aluguel' ? a : v).firme), texto: justo.map((x) => x.frase).join(' ') },
       separar(c, im, pede ? 'O preço pedido.' : 'Pela referência da pesquisa.')],
     checar: ['Certidão de uso do solo para a atividade, na Prefeitura, antes do sinal.', 'Alvará e bombeiros: o que falta e quem paga.', 'Se alugar: contrato de cinco anos dá direito a pedir renovação.', pf ? 'Se comprar: matrícula, dívidas e construção averbada.' : 'Se comprar: matrícula, dívidas e, com o contador, em nome de quem.'],
@@ -360,6 +370,7 @@ function ponto(v, a, d, pf, im, mapa) {
  * @param p.venda, p.aluguel  resultados de amostragem.calcular, ou null
  * @param p.bairros   [{ bairro, aluguel }] para o inquilino que compara bairros
  * @param p.mapa      { em500m, em1km, capado500, capado1k }, de pontoComercial.js, ou null
+ * @param p.visita    { lista: [{ nome, distancia, obs }], fonte }, ou null
  * @param p.dados     o que o cliente informou: { pedido, aluguelPedido, aluguelHoje, proposta, pagou, renda, orcamento, entrada, taxa, prazo,
  *                    condominio (mês), iptu (ano), corretagem, administracao, vago, faturamento, ramo, ticket, selic }
  */
@@ -368,7 +379,7 @@ function montarEstudo(p = {}) {
   if (!objetivo) return { erro: 'Diga o que o cliente quer: comprar, vender ou alugar.' };
   const onde = objetivo === 'alugar' && lado === 'inquilino', v = preco(p.venda), a = preco(p.aluguel), base = objetivo === 'alugar' ? p.aluguel || (bairros[0] || {}).aluguel : p.venda || p.aluguel, im = (base && base.imovel) || {};
   const d = { ...(p.dados || {}), cidade: im.cidade, classe: objetivo === 'ponto' ? 'comercial' : classeDe(im) }, classe = d.classe, comercial = classe === 'comercial', quem = { objetivo, lado: objetivo === 'alugar' ? lado : null, pessoa: pf ? 'pf' : 'pj', classe };
-  const e = objetivo === 'ponto' ? ponto(v, a, d, pf, im, p.mapa) : onde ? ondeAlugar(bairros.length ? bairros : [{ bairro: im.bairro, aluguel: p.aluguel }], d, pf)
+  const e = objetivo === 'ponto' ? ponto(v, a, d, pf, im, p.mapa, p.visita) : onde ? ondeAlugar(bairros.length ? bairros : [{ bairro: im.bairro, aluguel: p.aluguel }], d, pf)
     : objetivo === 'alugar' ? a && alugarDono(v, a, d, pf, im, comercial) : v && (objetivo === 'vender' ? vender(v, a, d, pf, im, comercial) : comprar(v, a, d, pf, im));
   if (!e) {
     const faixa = base && base.valor;

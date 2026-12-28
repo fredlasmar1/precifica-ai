@@ -168,7 +168,8 @@
     const linhas = x.colunas ? `<table class="px-tbl am-passos sv-lado"><thead><tr><th></th>${x.colunas.map((c) => `<th>${h(c)}</th>`).join('')}</tr></thead><tbody>${x.linhas.map((l) => `<tr${l.total ? ' class="am-total"' : ''}><td><b>${h(l.nome)}</b></td>${l.valores.map((v) => `<td class="r">${v == null ? '' : rs(v)}</td>`).join('')}</tr>${l.como ? `<tr class="sv-como"><td colspan="3"><small>${h(l.como)}</small></td></tr>` : ''}`).join('')}</tbody></table>`
       : x.linhas ? `<table class="px-tbl am-passos"><tbody>${x.linhas.map((l) => `<tr${l.total ? ' class="am-total"' : ''}><td><b>${h(l.nome)}</b><small>${h(l.como)}</small></td><td class="r">${l.numero != null ? h(l.numero) : rs(l.valor)}</td></tr>`).join('')}</tbody></table>` : '';
     return `<div class="px-sec sv-sec"><h3>${h(x.titulo)}</h3>${x.soEquipe ? '<p class="sv-equipe">Só para a equipe: este preço ainda não está firme.</p>' : ''}${x.texto ? `<p class="sv-texto">${h(x.texto)}</p>` : ''}${linhas}
-      ${x.concorrentes && x.concorrentes.length ? `<ul class="sv-checar">${x.concorrentes.map((c) => `<li>${h(c.nome)}${c.nota ? `, nota ${c.nota.toLocaleString('pt-BR')}` : ''}</li>`).join('')}</ul>` : ''}${x.nota ? `<p class="px-note">${h(x.nota)}</p>` : ''}</div>`;
+      ${x.visita && x.visita.length ? `<ul class="sv-lista">${x.visita.map((c) => `<li><b>${h(c.nome)}</b>${c.distancia ? `, a ${n0(c.distancia)} m` : ''}${c.obs ? `. ${h(c.obs)}` : ''}</li>`).join('')}</ul><p class="px-note">${h(x.fonte)}</p>` : ''}
+      ${x.soTela && x.soTela.length ? `<ul class="sv-lista">${x.soTela.map((c) => `<li>${h(c.nome)}${c.nota ? `, nota ${c.nota.toLocaleString('pt-BR')}` : ''}</li>`).join('')}</ul><p class="px-note">Google Maps. Os nomes ficam só na tela e não vão ao PDF.</p>` : ''}${x.nota ? `<p class="px-note">${h(x.nota)}</p>` : ''}</div>`;
   }
   function desenharEstudo(s, im, base, bairros) {
     trazido = base;

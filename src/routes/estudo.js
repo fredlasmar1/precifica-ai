@@ -14,7 +14,7 @@ async function selicDeHoje() {
  * busca é /amostragem/buscar, uma vez para a venda e outra para o aluguel.
  * Corpo: { objetivo, lado, pessoa, dados, venda: { imovel, amostras }, aluguel: { imovel, amostras },
  *          bairros: [{ imovel, amostras }] para comparar aluguéis }
- * Os concorrentes (mapa) entram aqui quando o Google for ligado: estudo.js já recebe o formato de pontoComercial.js.
+ * Os concorrentes (mapa e visita) ainda não chegam por aqui: estudo.js já aceita os dois.
  */
 router.post('/estudo', async (req, res) => {
   const b = req.body || {}, conta = (x, finalidade) => {

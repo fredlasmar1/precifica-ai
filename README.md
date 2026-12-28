@@ -55,7 +55,7 @@ No Android (Chrome): menu **⋮** → **Instalar app**.
 | Comercial | Comprar ou alugar este imóvel? | custo real por mês, faturamento do ramo e concorrentes |
 | | Vale a pena vender ou alugar? | o mesmo do residencial, mais o rendimento e que negócio paga o aluguel |
 
-Sim ou não só sai com preço firme ou informado pelo cliente. O preço de anúncio em teste é refeito 30% acima e abaixo e vira "indício", só para a equipe. Concorrentes entram pelo parâmetro `mapa` (formato de `pontoComercial.js`) quando o Google for ligado; até lá a seção fica pendente. ITBI e índices têm fonte e data no topo do módulo: `ITBI`, `SUBIU`, `RENDE_NO_PAIS`.
+Sim ou não só sai com preço firme ou informado pelo cliente. O preço de anúncio em teste é refeito 30% acima e abaixo e vira "indício", só para a equipe. Concorrentes têm duas entradas: `mapa`, a contagem do Google, com nome e nota só na tela e faixa no PDF; e `visita`, a lista que a equipe anota, que pode ir ao PDF. Sem nenhuma, a seção fica pendente. "Onde alugar" usa só anúncios, sem Google. ITBI e índices têm fonte e data no topo do módulo: `ITBI`, `SUBIU`, `RENDE_NO_PAIS`.
 
 ## Amostragem
 
