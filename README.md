@@ -60,7 +60,7 @@ Aluguéis que variam demais (margem acima de 20%) ficam fora da conta quando há
 
 **Reaproveitamento** (`src/data/reaproveitar.js`): anúncio já lido no bairro vale por 30 dias, contados do dia da leitura. Quando os guardados bastam (12 casas ou apartamentos, 8 aluguéis, comerciais ou lotes), ou o mesmo bairro e porte foi procurado nos últimos 7 dias, a conta não busca nem gasta. O botão "Procurar anúncios novos" força a busca, que só lê páginas ainda não lidas.
 
-**Aluguel** (`finalidade: 'aluguel'`): preço por mês de casa, apartamento, loja e galpão, pela mesma fila de ofertas usada na venda (`src/data/residencial.js`). Comercial com poucas ofertas no bairro usa as da cidade. O aviso verde só sai para os tipos listados em `TESTADOS`; aluguel ainda não tem nenhum.
+**Aluguel** (`finalidade: 'aluguel'`): preço por mês de casa, apartamento, loja e galpão, pela mesma fila de ofertas usada na venda (`src/data/residencial.js`). Comercial com poucas ofertas no bairro usa as da cidade. O aviso verde só sai para os tipos listados em `TESTADOS`; aluguel ainda não tem nenhum. Na venda de casa, o preço só com as de área próxima (até 40% de diferença) tem de bater com o de todas, a menos de 8%.
 
 **Buscas guardadas** (`amostragem_buscas`): todos os anúncios e links, inclusive os que ficaram fora da conta, para conferir depois de onde veio um preço.
 

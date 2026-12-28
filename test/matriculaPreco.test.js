@@ -82,6 +82,18 @@ test('Casa pode ir ao cliente só com fila cheia, 12 do bairro e acabamento méd
   assert.equal(casaDe(cheia, daMatricula).cliente.pode, true);
 });
 
+test('Casa só vai ao cliente se o preço bate com o das casas de tamanho próximo', () => {
+  // 16 casas: `grandes` têm 260 m², as outras 150. O m² já vem ajustado pelo tamanho, então só o preço delas muda a fila.
+  const fila = (grandes, desconto) => calcular({ bairro: 'Vila Jaiara', area: 300, partes: [{ uso: 'casa', area: 150 }] }, cheia.map((m2, i) => {
+    const construida = i % 16 < grandes ? 260 : 150;
+    return ad('casa', 'Vila Jaiara')(i, construida, Math.round(construida * 4000 * (construida === 260 ? 1 - desconto : 1) * (1 + (i % 5) / 50) / 10) * 10 + i * 100, { area: 300, endereco: `Rua ${i + 1}, ${i}` });
+  }), HOJE);
+  const bate = fila(6, 0.1), puxa = fila(8, 0.3), poucas = fila(9, 0.1);
+  assert.equal(bate.cliente.pode, true); assert.equal(bate.construido.porte.n, 10);
+  assert.equal(puxa.construido.porte.n, 8); assert.equal(puxa.cliente.pode, false); assert.ok(puxa.construido.porte.dif > 0.08); assert.ok(puxa.valor.sugerido, 'o preço continua saindo');
+  assert.equal(poucas.cliente.pode, false); assert.match(poucas.cliente.motivo, /Só 7 casas do bairro têm tamanho próximo do seu. São precisas 8/);
+});
+
 test('Apartamento não vai ao cliente nem com preços próximos: depende do prédio', () => {
   const iguais = calcular({ bairro: 'Jundiaí', partes: [{ uso: 'apartamento', area: 75 }] }, doze(ad('apartamento', 'Jundiaí'), 60, 6000), HOJE);
   assert.equal(iguais.cliente.pode, false); assert.match(iguais.cliente.motivo, /depende muito do prédio/);
