@@ -48,3 +48,21 @@ test('Chaves na Mão só consulta o portal com a autorização ligada', async ()
   await assert.rejects(require('../src/data/chavesNaMao').buscar({ tipo: 'terreno' }), /autorizar/);
   assert.equal(require('../src/data/fontesStatus').listar().find((f) => f.id === 'chaves').estado, 'desligada');
 });
+
+test('conta dos portais suspensa: motivo simples, que não vence com a pausa, e captação não finge lista vazia', async (t) => {
+  const axios = require('axios'), postar = axios.post, antes = { ...process.env };
+  t.after(() => { axios.post = postar; process.env = antes; });
+  axios.post = async () => { throw Object.assign(new Error('403'), { response: { status: 403, data: { type: '/auth/account-suspended' } } }); };
+  Object.assign(process.env, { SCRAPING_ATIVO: '1', ZYTE_API_KEY: 'teste' });
+  for (const k of ['CHAVES_ATIVO', 'DATABASE_URL', 'TELEGRAM_BOT_TOKEN']) delete process.env[k];
+  const { portaisFora, situacaoProxy } = require('../src/data/portais');
+  assert.equal(portaisFora(), null);
+  const r = await require('../src/data/bts').captarArea({ cidade: 'Anápolis', bairro: 'Jundiaí', tipo: 'terreno' });
+  assert.match(r.erro, /Não consegui procurar.*Zyte.*suspensa/);
+  assert.doesNotMatch(r.erro, /auth|HTTP|ZYTE_/);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 3600e3 });
+  assert.equal(situacaoProxy().ok, true);
+  const z = require('../src/data/fontesStatus').listar().find((f) => f.id === 'zyte');
+  assert.equal(z.estado, 'fora');
+  assert.match(z.texto, /suspensa/);
+});

@@ -1426,9 +1426,9 @@ router.get('/uso', async (req, res) => {
   // Conta do proxy recusada na última tentativa (suspensa ou chave inválida):
   // o painel mostra o motivo em vez de deixar o laudo piorar em silêncio.
   try {
-    const sit = require('../data/portais').situacaoProxy();
-    out.scraping.situacao = sit.ok ? 'ok' : sit.motivo;
-    if (ligado && !sit.ok) out.alertas.push(`Portais fora do ar: ${sit.motivo}.`);
+    const fora = require('../data/portais').portaisFora();
+    out.scraping.situacao = fora || 'ok';
+    if (ligado && fora) out.alertas.push(`ZAP, VivaReal, OLX e Imovelweb fora do ar: ${fora}.`);
   } catch {}
   try {
     const usados = await require('../data/database').obterUso('google_places');

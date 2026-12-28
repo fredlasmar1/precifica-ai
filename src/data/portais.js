@@ -69,21 +69,31 @@ function proxyEmUso() {
 const PAUSA_PROXY_MS = 10 * 60 * 1000;
 let _proxyFora = null;        // { motivo, ate }
 let _ultimoAvisoProxy = 0;
+let _recusa = null;           // última recusa da conta; só sai quando uma leitura dá certo
 
 function situacaoProxy() {
   if (_proxyFora && _proxyFora.ate > Date.now()) return { ok: false, motivo: _proxyFora.motivo };
   return { ok: true };
 }
 
-function marcarProxyFora(motivo) {
+/**
+ * Por que os portais não respondem, em português simples, ou null se nada indica
+ * que estejam fora. A pausa acima vence em 10 minutos e a conta continua recusada,
+ * então aqui vale a última recusa até uma leitura dar certo.
+ */
+const portaisFora = () => (!scrapingLigado() ? 'desligados nas configurações' : _recusa);
+
+/** `motivo` aparece nas telas; `detalhe`, com o código do Zyte e o que fazer, só no log e no Telegram. */
+function marcarProxyFora(motivo, detalhe) {
   _proxyFora = { motivo, ate: Date.now() + PAUSA_PROXY_MS };
+  _recusa = motivo;
   if (Date.now() - _ultimoAvisoProxy < 24 * 60 * 60 * 1000) return;
   _ultimoAvisoProxy = Date.now();
-  console.error(`[Portais] 🛑 PROXY FORA: ${motivo}. Os laudos seguem sem anúncios dos portais até isso ser resolvido.`);
+  console.error(`[Portais] 🛑 PROXY FORA: ${motivo} (${detalhe}). Os laudos seguem sem anúncios dos portais até isso ser resolvido.`);
   try {
     require('./alertas').enviarTelegram(
       process.env.ALERT_CHAT_ID,
-      `🛑 *Precifica Aí* — portais fora do ar: ${motivo}. Enquanto isso os laudos saem sem os anúncios do ZAP, VivaReal, OLX e Imovelweb.`
+      `🛑 *Precifica Aí* — portais fora do ar: ${motivo} (${detalhe}). Enquanto isso os laudos saem sem os anúncios do ZAP, VivaReal, OLX e Imovelweb.`
     ).catch(() => {});
   } catch {}
 }
@@ -236,16 +246,17 @@ async function fetchViaZyte(targetUrl, label) {
     const status = err.response?.status;
     const tipo = err.response?.data?.type;
     if (status === 403) {
-      marcarProxyFora(`conta do Zyte suspensa (${tipo || 'HTTP 403'}) — reative a assinatura e defina o limite de gasto no painel do Zyte`);
+      marcarProxyFora('a conta do Zyte, que lê esses portais, está suspensa', `${tipo || 'HTTP 403'}: reative a assinatura e defina o limite de gasto no painel do Zyte`);
       throw new Error(_proxyFora.motivo);
     }
     if (status === 401) {
-      marcarProxyFora(`chave do Zyte recusada (${tipo || 'HTTP 401'}) — confira a variável ZYTE_API_KEY`);
+      marcarProxyFora('a chave do Zyte, que lê esses portais, foi recusada', `${tipo || 'HTTP 401'}: confira a variável ZYTE_API_KEY`);
       throw new Error(_proxyFora.motivo);
     }
     if (tipo) err.message = `${err.message} — Zyte: ${tipo}`;
     throw err;
   }
+  _recusa = null;
   if (!data?.httpResponseBody) throw new Error('Zyte respondeu sem httpResponseBody');
   const html = Buffer.from(data.httpResponseBody, 'base64').toString('utf-8');
   console.log(`[${label}] OK via Zyte/BR (${html.length} chars)`);
@@ -712,4 +723,4 @@ function extrairNumero(texto) {
   return num ? parseInt(num, 10) : null;
 }
 
-module.exports = { buscarComparativos, buscarPeloProxy, buscarVivaReal, scrapingLigado, filtrarHomonimos, situacaoProxy };
+module.exports = { buscarComparativos, buscarPeloProxy, buscarVivaReal, scrapingLigado, filtrarHomonimos, situacaoProxy, portaisFora };

@@ -353,6 +353,7 @@
     .px-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
     .px-chips span { font-size: 12px; font-weight: 600; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22); padding: 5px 10px; border-radius: 100px; }
     .px-aviso { margin-top: 14px; background: #fffbeb; border: 1px solid #fde68a; color: #78350f; border-radius: 14px; padding: 12px 14px; font-size: 13px; }
+    .px-aviso[hidden] { display: none; }
     .px-aviso b { display: block; margin-bottom: 3px; font-size: 13.5px; }
     .px-sec { margin-top: 22px; }
     .px-sec > h3 { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
@@ -764,8 +765,6 @@
       .ini-tx b { display: block; font-size: 16.5px; font-weight: 700; letter-spacing: -.2px; }
       .ini-tx small { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); line-height: 1.35; }
       .ini-seta, .mais-seta { font-size: 24px; line-height: 1; color: var(--muted2); }
-      .ini-alerta { margin: 4px 0 4px; padding: 12px 14px; border-radius: 14px; background: #fffbeb; border: 1px solid #fde68a; color: #78350f; font-size: 13px; line-height: 1.4; }
-      .ini-alerta[hidden] { display: none; }
       .ini-sec { display: flex; align-items: center; justify-content: space-between; margin: 22px 2px 4px;
         font: 700 18px/1.2 'Inter Tight', 'Inter', sans-serif; letter-spacing: -.01em; color: var(--ink); }
       .ini-sec button { border: 0; background: transparent; color: var(--blue); font: 600 13px/1 'Inter', sans-serif; letter-spacing: 0; text-transform: none; padding: 14px 2px; cursor: pointer; }
@@ -904,7 +903,6 @@
             <b>Enviar a matrícula</b><small>fotos ou PDF</small>
           </button>
         </div>
-        <div class="ini-alerta" id="ini-alerta" hidden></div>
         <div class="ini-sec"><span>Últimas avaliações</span><button type="button" onclick="switchTab('historico')">Ver todas</button></div>
         <div id="ini-recentes"><div class="ini-vazio">As avaliações que você fizer aparecem aqui.</div></div>
         <button class="ini-outras" type="button" onclick="abrirInteligencia()">
@@ -916,6 +914,7 @@
       <!-- Formulário: quatro campos resolvem; o resto é opcional e fica recolhido -->
       <div class="pane active" id="pane-form">
         <div class="px-aviso" style="margin-bottom:14px">Para vender, use <button type="button" class="link" onclick="switchTab('amostragem')">Preço do imóvel</button>. Esta é a conta de antes, e serve para estimar aluguel.</div>
+        <div class="px-aviso" data-portais="Sem eles, a comparação com bairros vizinhos não aparece." style="margin-bottom:14px" hidden></div>
         <form onsubmit="avaliarForm(event)">
           <div class="row">
             <div class="field">
@@ -1040,6 +1039,7 @@
       <!-- Ponto Comercial -->
       <div class="pane" id="pane-matricula">
         <div class="px-aviso" style="margin-bottom:14px">Para o preço, use <button type="button" class="link" onclick="AMOSTRAGEM.comMatricula()">Preço do imóvel</button>. Aqui o valor sai da conta de antes. Use esta tela para ver dono, ônus e o que falta para vender.</div>
+        <div class="px-aviso" data-portais="Sem eles, o valor sai com menos anúncios." style="margin-bottom:14px" hidden></div>
         <div class="mt-step">
           <div class="mt-step-n">1</div>
           <div>
@@ -1257,6 +1257,7 @@
 
       <!-- Prédios -->
       <div class="pane" id="pane-predio">
+        <div class="px-aviso" data-portais="Sem eles, a estimativa pode sair sem a média do bairro." style="margin-bottom:14px" hidden></div>
         <div class="bts-sub">
           <button type="button" id="pr-sub-predio" class="bts-sub-btn active" onclick="predioModo('predio')">🏢 Só o prédio</button>
           <button type="button" id="pr-sub-apto" class="bts-sub-btn" onclick="predioModo('apto')">🏢 Prédio + Apartamento</button>
@@ -1686,6 +1687,7 @@
         </div>
 
         <div id="bts-capt" style="display:none">
+          <div class="px-aviso" data-portais="Esta busca não funciona sem eles." style="margin-bottom:14px" hidden></div>
           <form onsubmit="capturarArea(event)">
             <div class="row">
               <div class="field">
@@ -2202,17 +2204,13 @@
       if (u.google && !u.google.erro) partes.push(`Google: <b>${u.google.hoje}/${u.google.tetoDia}</b> hoje · ${u.google.usados}${u.google.franquiaMes ? ' de ' + u.google.franquiaMes + ' grátis' : ''} no mês${u.google.custoEstimadoBRL ? ' (~R$ ' + u.google.custoEstimadoBRL + ')' : ''}`);
       // Fonte fora do ar (ex.: conta do proxy suspensa) aparece por extenso:
       // o laudo piorando em silêncio foi o que custou dois meses em 2026.
-      // Na tela estreita o rodapé não aparece: o consumo vai para "Mais" e o
-      // alerta de fonte fora do ar sobe para o Início, onde é visto.
+      // Na tela estreita o rodapé não aparece: o consumo vai para "Mais", e a
+      // fonte fora do ar aparece em Fontes e nas telas que dependem dela.
       const mu = document.getElementById('mais-uso');
       if (mu && partes.length) mu.innerHTML = `Consumo — ${partes.join(' · ')}`;
       if (u.alertas && u.alertas.length) partes.push(`⚠️ <b>${esc(u.alertas[0])}</b>`);
       if (partes.length) c.innerHTML = ` &nbsp;|&nbsp; ${partes.join(' · ')}`;
-      if (u.alertas && u.alertas.length) {
-        c.classList.add('alerta');
-        const ia = document.getElementById('ini-alerta');
-        if (ia) { ia.innerHTML = `⚠️ ${u.alertas.map(esc).join('<br>⚠️ ')}`; ia.hidden = false; }
-      }
+      if (u.alertas && u.alertas.length) c.classList.add('alerta');
     }).catch(() => {});
 
     // Formulário adaptativo: cada tipo mostra só os campos que fazem sentido.
@@ -2285,6 +2283,7 @@
       if (nt) nt.textContent = CURTO[which] || pg[0];
       if (which === 'inicio') carregarRecentes();
       if (which === 'fontes') FONTES.carregar();
+      if (['form', 'matricula', 'predio', 'bts'].includes(which)) avisarPortais();
       if (which === 'mais') montarMais(PAGE);
       if (which === 'amostragem') AMOSTRAGEM.aoEntrar();
       const head = document.getElementById('result-title');
@@ -2342,6 +2341,19 @@
       clearTimeout(_toastT); _toastT = setTimeout(() => { t.hidden = true; }, 4200);
     }
 
+    // ZAP, VivaReal, OLX e Imovelweb fora do ar: avisa só nas telas que perdem algo com isso.
+    // A lista de fontes vem da memória do servidor; esta consulta não gasta nada.
+    async function avisarPortais() {
+      try {
+        const z = (await (await fetch('/api/fontes')).json()).find((f) => f.id === 'zyte');
+        const fora = z && (z.estado === 'fora' || z.estado === 'desligada');
+        document.querySelectorAll('[data-portais]').forEach((d) => {
+          d.hidden = !fora;
+          if (fora) d.innerHTML = `ZAP, VivaReal, OLX e Imovelweb estão fora do ar. ${esc(d.dataset.portais)} <button type="button" class="link" onclick="switchTab('fontes')">Ver fontes</button>`;
+        });
+      } catch {}
+    }
+
     // Início: as 3 avaliações mais recentes (mesma lista e mesma linha do Histórico)
     async function carregarRecentes() {
       const box = document.getElementById('ini-recentes');
@@ -2355,7 +2367,7 @@
         box.innerHTML = '';
         // O mesmo imóvel avaliado várias vezes aparece uma vez só, na conta mais nova. O Histórico mostra todas.
         const vistos = new Set();
-        const chave = (l) => [l.kind, l.titulo, l.tipo, l.endereco, l.bairro, l.cidade].join('|');
+        const chave = (l) => [l.kind, l.titulo, l.tipo, l.endereco, l.bairro, l.cidade].join('|').toLowerCase();
         lista.filter((l) => !vistos.has(chave(l)) && vistos.add(chave(l))).slice(0, 3).forEach((l) => box.appendChild(histLinha(l, true)));
       } catch {}
     }
@@ -2870,11 +2882,25 @@
     function histIcone(l) {
       const k = histKind(l), t = l.titulo || '';
       if (k === 'amostragem' && /^Terreno/.test(t)) return ICONE_LOTE;
-      if (k === 'imovel' || (k === 'amostragem' && /^Casa/.test(t))) return ICONE_CASA;
-      const svg = document.querySelector(`#tab-${k === 'amostragem' ? 'predio' : k} svg`);
+      if (k === 'imovel' && l.tipo === 'terreno') return ICONE_LOTE;
+      if (k === 'amostragem' && /^Casa/.test(t)) return ICONE_CASA;
+      const aba = k === 'amostragem' ? 'predio' : k === 'imovel' ? { comercial: 'comercial', apartamento: 'predio' }[l.tipo] : k;
+      const svg = aba && document.querySelector(`#tab-${aba} svg`);
       return svg ? svg.outerHTML : ICONE_CASA;
     }
+    // "DISTRITO AGROINDUSTRIAL" e "jardim esperança" viram nome próprio. Sigla curta (DAIA) e número romano ficam.
+    function nomeProprio(t) {
+      t = String(t || '').trim();
+      if (/^\p{Lu}{2,4}$/u.test(t)) return t;
+      const tudoMaiusculo = t === t.toUpperCase();
+      return t.split(' ').map((p, i) => {
+        if (/^(?=[IVX])X{0,3}(IX|IV|V?I{0,3})$/.test(p) || /\d/.test(p)) return p;
+        if (tudoMaiusculo) p = p.toLowerCase();
+        return i && /^(d[aeo]s?|e)$/i.test(p) ? p.toLowerCase() : p.charAt(0).toUpperCase() + p.slice(1);
+      }).join(' ');
+    }
     function histLinha(l, curta) {
+        l = { ...l, bairro: nomeProprio(l.bairro), endereco: nomeProprio(l.endereco), cidade: nomeProprio(l.cidade) };
         const d = new Date(l.criado_em);
         const data = d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
         const valor = l.valor ? 'R$ ' + Number(l.valor).toLocaleString('pt-BR') : '';
