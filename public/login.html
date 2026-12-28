@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Precifica Aí" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/png" href="/favicon.png" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
@@ -18,13 +18,13 @@
     html, body { height: 100%; }
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      color: var(--ink); background: var(--bg);
+      color: var(--ink); background: linear-gradient(rgba(1,62,248,0) 30%, #013EF8 92%) top / 100% 46vh no-repeat, url(/planta.svg) top center / auto 46vh repeat-x, var(--blue);
       display: flex; align-items: center; justify-content: center;
       padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
     }
     .card {
       width: 100%; max-width: 380px; background: #fff; border-radius: 20px; padding: 28px 24px 24px;
-      box-shadow: 0 1px 2px rgba(16,23,41,.04), 0 16px 40px -16px rgba(1,62,248,.22);
+      box-shadow: 0 24px 50px -20px rgba(0,17,77,.6);
     }
     .marca { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
     .marca img { width: 52px; height: 52px; border-radius: 13px; }

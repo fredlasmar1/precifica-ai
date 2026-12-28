@@ -199,10 +199,7 @@
     } catch (err) { if (vez === pedido) showError(err.message); }
   }
 
-  const NIVEL = {
-    alta: ['bom', 'Confiança alta'], media: ['medio', 'Confiança média'],
-    baixa: ['medio', 'Confiança baixa'], insuficiente: ['alto', 'Amostra insuficiente'],
-  };
+  const NIVEL = { alta: 'Confiança alta', media: 'Confiança média', baixa: 'Confiança baixa', insuficiente: 'Amostra insuficiente' };
 
   const m2De = (v) => (v < 100 ? 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : rs(v));
 
@@ -212,11 +209,31 @@
       return `<div class="am-sem"><b>Ainda não dá para dar um preço</b>${k && k.custo ? `<span>Como referência, o terreno mais o que resta das construções custa ${total(k.custo.valor)}. Isso não é avaliação.</span>`
         : r.observado && !(k && k.residencial) ? `<span>As amostras que servem pedem de ${rs(r.observado.minimo)} a ${rs(r.observado.maximo)} por m², antes dos ajustes. Isso não é avaliação.</span>` : ''}</div>`;
     }
-    const area = k ? k.bruta : im.area, por = v.sugerido ? rs(v.sugerido / area) : `${rs(v.minimo / area)} a ${rs(v.maximo / area)}`;
-    return `<div class="px-hero"><div class="lbl">${v.sugerido ? 'Preço de referência pela amostra' : 'Faixa de preço pela amostra'}, ${k && k.residencial ? (k.residencial === 'casa' ? 'casa com o terreno' : 'apartamento') : k || r.obra ? 'terreno e construções' : 'só o terreno'}</div>
-      <div class="val${v.sugerido ? '' : ' am-faixa'}">${v.sugerido ? total(v.sugerido) : `${total(v.minimo)} a ${total(v.maximo)}`}</div>
-      <div class="rng">${por} por m² ${k ? (k.residencial === 'apartamento' ? 'privativo' : 'construído') : 'de terreno'}</div>
-      ${v.sugerido ? `<div class="am-tres"><div><small>Mínimo</small><b>${total(v.minimo)}</b></div><div><small>Máximo</small><b>${total(v.maximo)}</b></div></div>` : ''}</div>`;
+    const area = k ? k.bruta : im.area, por = v.sugerido ? rs(v.sugerido / area) : `${rs(v.minimo / area)} a ${rs(v.maximo / area)}`, fila = filaDeAnuncios(r);
+    return `<div class="am-preco${v.sugerido ? '' : ' am-faixa'}">${v.sugerido ? total(v.sugerido) : `${total(v.minimo)} a ${total(v.maximo)}`}</div>
+      <div class="am-lbl">${v.sugerido ? 'Preço de referência' : 'Faixa de preço'}, ${k && k.residencial ? (k.residencial === 'casa' ? 'casa com o terreno' : 'apartamento') : k || r.obra ? 'terreno e construções' : 'só o terreno'}. ${por} por m² ${k ? (k.residencial === 'apartamento' ? 'privativo' : 'construído') : 'de terreno'}.</div>
+      ${v.sugerido ? `<div class="am-limites"><div><small>Mínimo</small><b>${total(v.minimo)}</b></div><div><small>Máximo</small><b>${total(v.maximo)}</b></div></div>` : ''}${fila}`;
+  }
+
+  /**
+   * Um ponto por anúncio usado, do m² mais barato ao mais caro, e onde o preço caiu entre eles.
+   * Só aparece quando o preço sai direto desses anúncios: casa, apartamento e lote sem mais nada na conta.
+   */
+  function filaDeAnuncios(r) {
+    const im = r.imovel, k = r.construido, v = r.valor;
+    if (!v.sugerido || r.obra || im.ajusteImovel || (k && (!k.residencial || k.terrenoManda))) return '';
+    const l = (k ? k.amostras : r.usadas).map((a) => a.exato).filter((x) => x > 0).sort((a, b) => a - b), area = k ? k.bruta : im.area;
+    if (l.length < 5) return '';
+    const [de, aqui, ate] = [v.minimo, v.sugerido, v.maximo].map((x) => x / area);
+    const ini = Math.min(l[0], de), fim = Math.max(l[l.length - 1], ate), x = (m) => ((m - ini) / (fim - ini)) * 100;
+    // Pontos que se cobririam sobem ou descem uma linha. 3,6% é a largura de um ponto na tela do celular.
+    const linhas = [], pts = l.map((m) => { const p = x(m); let i = linhas.findIndex((u) => p - u >= 3.6); if (i < 0) i = linhas.length; linhas[i] = p; return [p, i]; });
+    const alto = Math.max(34, linhas.length * 12 + 12), y = (i) => alto / 2 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 12;
+    const nome = k ? { casa: 'uma casa', apartamento: 'um apartamento' }[k.residencial] : 'um terreno', p = (n) => n.toFixed(1) + '%';
+    return `<div class="am-fila" role="img" aria-label="${l.length} anúncios usados, de ${rs(l[0])} a ${rs(l[l.length - 1])} por m². Este imóvel ficou em ${rs(aqui)}.">
+      <div class="campo" style="height:${alto}px"><i class="faixa" style="left:${p(x(de))};right:${p(100 - x(ate))}"></i>${pts.map(([q, i]) => `<i class="pt" style="left:${p(q)};top:${y(i)}px"></i>`).join('')}<i class="aqui" style="left:${p(x(aqui))}"></i></div>
+      <div class="am-eixo"><span>${rs(ini)}/m²</span><b style="left:${p(Math.min(64, Math.max(36, x(aqui))))}">este imóvel</b><span>${rs(fim)}/m²</span></div></div>
+      <p class="am-legenda">Cada ponto é ${nome} à venda, já com ajustes.</p>`;
   }
 
   /** A conta em poucas linhas, na mesma ordem do PDF. */
@@ -325,7 +342,7 @@
       <div class="field"><label>Nome do cliente <span class="opt">Opcional.</span></label><input id="am-pdf-cliente" maxlength="80" autocomplete="off" value="${h(pdf.cliente)}" /></div>
       <div class="field"><label>O que há no imóvel <span class="opt">Opcional. Sai na página do imóvel.</span></label><textarea id="am-pdf-descricao" rows="3" maxlength="400" placeholder="Esquina com prédio de três andares, lojas no térreo e galpão nos fundos.">${h(E.imovel.descricao || '')}</textarea></div>
       <label class="am-assina"><input type="checkbox" id="am-pdf-assina" /> Pôr minha assinatura</label>
-      <div class="am-dois"><button type="button" class="btn btn-sec" onclick="AMOSTRAGEM.pdf('cliente', this)">PDF do cliente</button>
+      <div class="am-dois"><button type="button" class="${r.cliente && r.cliente.pode ? 'btn-primary' : 'btn btn-sec'}" onclick="AMOSTRAGEM.pdf('cliente', this)">PDF do cliente</button>
         <button type="button" class="btn btn-sec" onclick="AMOSTRAGEM.pdf('tecnica', this)">PDF técnico</button></div>
       <div id="am-pdf-pronto" aria-live="polite"></div></div>`;
   }
@@ -361,7 +378,7 @@
   }
 
   function desenhar() {
-    const r = E.r, im = r.imovel, k = r.construido, [cor, nivel] = NIVEL[r.confianca];
+    const r = E.r, im = r.imovel, k = r.construido, nivel = NIVEL[r.confianca];
     // Redesenhar a lista não pode apagar uma amostra que está sendo digitada.
     const digitado = {};
     if ($('am-pdf-cliente')) pdf.cliente = $('am-pdf-cliente').value;
@@ -370,16 +387,16 @@
     $('result-tag').textContent = nivel;
     const ok = E.fontes.filter((f) => f.ok), fora = ok.some((f) => f.n) ? [] : E.fontes.filter((f) => !f.ok);
     $('result-body').innerHTML = `<div class="px am">
-      <div class="am-onde"><b>${k ? `${n0(k.bruta)} m²` : `${n0(im.area)} m²`}</b> ${k && k.residencial === 'apartamento' ? 'de apartamento' : k ? `${k.residencial ? 'de casa' : 'construídos'}${im.area ? ` em ${n0(im.area)} m² de terreno` : ''}` : 'de terreno'} · ${h([im.endereco, im.bairro, im.cidade].filter(Boolean).join(', '))}</div>
-      ${destaque(r)}
-      <div class="lx-verd ${cor} am-nivel">${nivel}</div>
-      ${r.cliente && r.valor ? `<div class="am-cliente ${r.cliente.pode ? 'sim' : 'nao'}" role="status"><b>${r.cliente.pode ? 'Pode ir para o cliente' : 'Ainda não mande ao cliente'}</b>${h(r.cliente.motivo)}</div>` : ''}
-      <p class="am-base">${k && k.residencial ? `${k.n} ${MORAR[k.residencial][k.n === 1 ? 0 : 1]} à venda na conta, ${k.noBairro} no bairro.` : k ? `${k.n} ${k.n === 1 ? 'imóvel' : 'imóveis'} à venda e ${r.contagem.alugueis} ${r.contagem.alugueis === 1 ? 'aluguel' : 'aluguéis'} na conta.` : `${r.contagem.usadas} ${r.contagem.usadas === 1 ? 'terreno na conta' : 'terrenos na conta'}, ${r.contagem.parecidas} de porte parecido.`} É estimativa por aproximação, não laudo.</p>
+      <div class="am-topo"><div class="am-onde"><b>${k ? `${n0(k.bruta)} m²` : `${n0(im.area)} m²`}</b> ${k && k.residencial === 'apartamento' ? 'de apartamento' : k ? `${k.residencial ? 'de casa' : 'construídos'}${im.area ? ` em ${n0(im.area)} m² de terreno` : ''}` : 'de terreno'}<br>${h([im.endereco, im.bairro, im.cidade].filter(Boolean).join(', '))}</div>
+      ${destaque(r)}</div>
+      ${r.cliente && r.valor ? `<div class="am-cliente ${r.cliente.pode ? 'sim' : 'nao'}" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${r.cliente.pode ? 'M5 12.5l4.5 4.5L19 7.5' : 'M12 5v8M12 18.5v.01'}"/></svg><div><b>${r.cliente.pode ? 'Pode ir para o cliente' : 'Ainda não mande ao cliente'}</b><p>${h(r.cliente.motivo)}</p></div></div>` : ''}
+      ${r.cliente && r.cliente.pode && r.valor ? '<button type="button" class="btn-primary am-ir-pdf" onclick="AMOSTRAGEM.irPdf()">Fazer o PDF do cliente</button>' : ''}
+      <p class="am-base"><b>${nivel}.</b> ${k && k.residencial ? `${k.n} ${MORAR[k.residencial][k.n === 1 ? 0 : 1]} à venda na conta, ${k.noBairro} no bairro.` : k ? `${k.n} ${k.n === 1 ? 'imóvel' : 'imóveis'} à venda e ${r.contagem.alugueis} ${r.contagem.alugueis === 1 ? 'aluguel' : 'aluguéis'} na conta.` : `${r.contagem.usadas} ${r.contagem.usadas === 1 ? 'terreno na conta' : 'terrenos na conta'}, ${r.contagem.parecidas} de porte parecido.`} É estimativa por aproximação, não laudo.</p>
       ${r.falta.length ? `<div class="px-aviso"><b>Para melhorar</b><ul class="px-list">${r.falta.map((f) => `<li>${h(f)}</li>`).join('')}</ul></div>` : ''}
       ${fora.length ? `<div class="am-fontes">${fora.map((f) => `${h(f.nome)}: ${h(f.motivo)}.`).join('<br>')}<br><button class="link" type="button" onclick="switchTab('fontes')">Ver fontes</button></div>` : ''}
       ${contas(r)}
       ${papel(r)}
-      ${formAberto ? formNovo() : '<button type="button" class="btn-primary am-mais" onclick="AMOSTRAGEM.novo()">Incluir amostra à mão</button>'}
+      ${formAberto ? formNovo() : `<button type="button" class="${r.cliente && r.cliente.pode ? 'btn btn-sec am-salvar' : 'btn-primary'} am-mais" onclick="AMOSTRAGEM.novo()">Incluir amostra à mão</button>`}
       ${listas(r)}
       ${criterios(r)}
       ${ok.length ? `<p class="px-note">Busca: ${ok.map((f) => `${h(f.nome).toLowerCase()} (${f.n}${f.nota ? `, ${h(f.nota)}` : ''})`).join(', ')}.${E.guardada ? ' Os anúncios ficaram guardados com os links, em Buscas guardadas.' : ''}${E.gasto && E.gasto.usd ? ` Custou US$ ${E.gasto.usd.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.` : ''}</p>` : ''}
@@ -546,6 +563,7 @@
     arquivos, ler, escolher() { $('am-arquivos').click(); },
     comMatricula() { switchTab('amostragem'); $('am-arquivos').click(); },
     buscar, aMao, incluir, salvar, pdf: gerarPdf, enviarPdf,
+    irPdf() { document.querySelector('.am-pdf').scrollIntoView({ block: 'start' }); },
     novo() { formAberto = true; desenhar(); $('am-novo').scrollIntoView({ block: 'start' }); $('an-area').focus(); },
     fechar() { formAberto = false; desenhar(); },
     /** Reabre uma conta do Histórico, com as mesmas amostras. */
