@@ -82,3 +82,38 @@ test('galpão com poucos no bairro: dezenas de fora não calam os de lá', () =>
   assert.ok(m2 > 17.5 && m2 < 21, `m² de ${m2}`);
   assert.equal(r.confianca, 'baixa');
 });
+
+// ── A tela da lista: sem senha no app, ninguém tira e ninguém põe outra ────
+test('sem senha no app, a lista não sai e outra não entra; com a senha, sim', async () => {
+  const caminho = require.resolve('../src/data/database'), antes = require.cache[caminho], senha = process.env.APP_SENHA, chave = process.env.API_KEY, apagados = [], guardados = [];
+  require.cache[caminho] = { id: caminho, filename: caminho, loaded: true, exports: { apagarLevantamento: async (id) => { apagados.push(id); return { id }; }, salvarLevantamento: async (l) => { guardados.push(l.nome); return { id: 1 }; }, listarLevantamentos: async () => [] } };
+  const rotas = require('../src/routes/amostragem').stack.map((c) => c.route).filter((r) => r && r.path.startsWith('/levantamentos'));
+  const chamar = async (metodo, req) => {
+    const h = rotas.find((r) => r.methods[metodo]).stack[0].handle, r = { s: 200, status(s) { r.s = s; return r; }, json(d) { r.d = d; return r; } };
+    await h({ headers: {}, params: {}, body: {}, get: () => undefined, ...req }, r); return r;
+  };
+  try {
+    delete process.env.APP_SENHA; delete process.env.API_KEY;
+    assert.equal((await chamar('delete', { params: { id: '1' } })).s, 403);
+    assert.equal((await chamar('post', { body: { arquivo: arquivo([linha()]) } })).s, 403);
+    assert.equal((await chamar('get')).d.podeTirar, false);
+    assert.deepEqual([apagados, guardados], [[], []]);
+    process.env.APP_SENHA = 'so-do-teste';
+    assert.equal((await chamar('delete', { params: { id: '1' } })).s, 403, 'senha criada, mas ninguém entrou');
+    let cookie; const app = { get() {}, use() {}, post(p, f) { if (p === '/api/login') f({ headers: {}, ip: 't', body: { senha: 'so-do-teste' } }, { append: (_, v) => { cookie = v.split(';')[0]; }, json() {} }); } };
+    require('../src/auth').instalar(app);
+    assert.equal((await chamar('delete', { headers: { cookie }, params: { id: '1' } })).s, 200);
+    assert.equal((await chamar('post', { headers: { cookie }, body: { arquivo: arquivo([linha()]) } })).s, 200);
+    assert.deepEqual([apagados, guardados], [[1], ['Teste']]);
+  } finally {
+    if (antes) require.cache[caminho] = antes; else delete require.cache[caminho];
+    for (const [k, v] of [['APP_SENHA', senha], ['API_KEY', chave]]) if (v == null) delete process.env[k]; else process.env[k] = v;
+  }
+});
+
+test('JK e JK Nova Capital são o mesmo bairro na lista, sem mexer na venda', () => {
+  const l = [L.ler(arquivo([linha({ bairro: 'JK Nova Capital' })]), HOJE)];
+  assert.equal(L.paraConta(l, paraBusca(imovel('sala', 40, 'JK')), 'aluguel', HOJE)[0].bairro, 'JK');
+  assert.equal(L.paraConta(l, paraBusca(imovel('sala', 40, 'JK Nova Capital')), 'aluguel', HOJE)[0].bairro, 'JK Nova Capital');
+  assert.notEqual(require('../src/data/amostragem').normBairro('JK'), 'jk nova capital');
+});

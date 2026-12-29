@@ -12,7 +12,10 @@ const TIPO = {
   casa: { nome: 'Casa', um: 'uma casa', varios: 'casas', uso: 'casa', area: 150, de: 'construído' }, apartamento: { nome: 'Apartamento', um: 'um apartamento', varios: 'apartamentos', uso: 'apartamento', area: 75, de: 'privativo' },
   terreno: { nome: 'Lote', um: 'um lote', varios: 'lotes', area: 360, de: 'de terreno' }, comercial: { nome: 'Loja', um: 'uma loja', varios: 'lojas', uso: 'loja', area: 200, de: 'construído' },
   galpao: { nome: 'Galpão', um: 'um galpão', varios: 'galpões', uso: 'galpao', area: 500, de: 'construído' },
+  sala: { nome: 'Sala', um: 'uma sala', varios: 'salas', uso: 'sala', area: 40, de: 'da sala' },   // só aluguel: não há conta de venda
 };
+const SALA_SO_ALUGUEL = 'Para sala, ainda só temos preço de aluguel.';
+const ehSala = (im) => !!im && (im.tipo === 'sala' || ((im.partes || []).length > 0 && im.partes.every((p) => p && p.uso === 'sala')));
 const MORAR = ['casa', 'apartamento'], MAX_VISITA = 12;
 const numero = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
 const frase = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
@@ -64,6 +67,11 @@ function lerMapa(m) {
 async function refazer(bruto, { selic = null } = {}) {
   const corpo = limpar(bruto), mapa = lerMapa(bruto && bruto.mapa);
   if (mapa) corpo.faixas = faixasDoMapa(mapa);
+  // Sem conta de venda, a sala à venda sairia com preço de loja.
+  if (ehSala((corpo.aluguel || corpo.venda || {}).imovel)) {
+    if (['comprar', 'vender'].includes(corpo.objetivo)) return { erro: SALA_SO_ALUGUEL };
+    corpo.venda = null;
+  }
   const conta = (x, finalidade) => { if (!x) return null; const r = calcular({ ...x.imovel, finalidade }, x.amostras); return r.erro ? null : r; };
   const venda = conta(corpo.venda, 'venda'), aluguel = conta(corpo.aluguel, 'aluguel'), bairros = corpo.bairros.map((x) => ({ bairro: frase(x.imovel.bairro, 80), aluguel: conta(x, 'aluguel') }));
   const estudo = montarEstudo({ ...corpo, venda, aluguel, bairros, mapa: mapa || mapaDasFaixas(corpo.faixas), dados: { ...corpo.dados, selic: selic == null ? await selicDeHoje() : selic } });
@@ -78,4 +86,4 @@ async function refazer(bruto, { selic = null } = {}) {
 const paraHistorico = (r) => ({ kind: 'estudo', titulo: r.titulo, tipo: r.imovel.tipo, finalidade: r.estudo.objetivo, cidade: r.imovel.cidade, bairro: r.imovel.bairros.join(', ').slice(0, 200), endereco: r.imovel.endereco || null,
   valor: r.estudo.resposta ? r.estudo.resposta.valor : 0, dados: r.corpo, resultado: paraGuardar(r.estudo) });
 
-module.exports = { TIPO, MORAR, imovelDe, procurar, limpar, refazer, paraHistorico, numero, frase };
+module.exports = { TIPO, MORAR, SALA_SO_ALUGUEL, imovelDe, procurar, limpar, refazer, paraHistorico, numero, frase };

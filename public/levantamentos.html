@@ -52,7 +52,7 @@
     }
     async function listar() {
       try {
-        const d = await chamar('/api/levantamentos'); dias = d.dias; $('dias').textContent = dias;
+        const d = await chamar('/api/levantamentos'); dias = d.dias; const tirar = d.podeTirar; $('dias').textContent = dias;
         $('lista').replaceChildren(...(d.lista.length ? d.lista.map((l) => {
           const c = document.createElement('div'), b = document.createElement('b'), s = document.createElement('small'), x = document.createElement('button');
           const fim = new Date(Date.parse(l.lido_em) + dias * 864e5).toISOString().slice(0, 10), vale = fim >= new Date().toISOString().slice(0, 10);
@@ -65,7 +65,9 @@
             try { await chamar(`/api/levantamentos/${l.id}`, { method: 'DELETE' }); dizer('Tirei a lista. O aluguel volta a usar só os anúncios das buscas.'); } catch (e) { dizer(e.message); }
             listar();
           };
-          c.append(b, s, document.createElement('br'), x); return c;
+          c.append(b, s, document.createElement('br'));
+          if (tirar) c.append(x); else c.append(Object.assign(document.createElement('small'), { textContent: 'Para tirar esta lista, o app precisa de senha.' }));
+          return c;
         }) : [Object.assign(document.createElement('p'), { textContent: 'Nenhuma lista no app.' })]));
       } catch (e) { $('lista').textContent = e.message; }
     }

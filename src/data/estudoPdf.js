@@ -15,7 +15,7 @@ const { CORRETOR, CRECI_F } = require('./marca');
  */
 const n0 = (v) => Math.round(Number(v) || 0).toLocaleString('pt-BR');
 const rs = (v) => (v == null ? '' : `${v < 0 ? '- ' : ''}R$ ${n0(Math.abs(v))}`);
-const TIPO = { casa: 'Casa', apartamento: 'Apartamento', terreno: 'Lote', comercial: 'Loja', galpao: 'Galpão' };
+const TIPO = { casa: 'Casa', apartamento: 'Apartamento', terreno: 'Lote', comercial: 'Loja', galpao: 'Galpão', sala: 'Sala' };
 const dataBR = (d) => d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 const endereco = (u) => (/^https?:\/\//i.test(String(u || '')) ? String(u) : null);
 

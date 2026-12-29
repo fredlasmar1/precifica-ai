@@ -39,7 +39,7 @@ const SUBIU = { residencial: 5.2, comercial: 2.2, folga: 1, quando: 'novembro de
 // Quanto o aluguel comercial rende por ano no país, antes dos custos: FipeZAP de novembro de 2026.
 const RENDE_NO_PAIS = { pct: 7.8, quando: 'novembro de 2026' };
 // Negócios que costumam procurar cada imóvel, para o dono ver quem consegue pagar o aluguel.
-const NEGOCIOS = { loja: ['farmácia', 'mercado', 'restaurante', 'loja de roupas'], galpao: ['logística', 'atacarejo', 'material de construção', 'academia'] };
+const NEGOCIOS = { loja: ['farmácia', 'mercado', 'restaurante', 'loja de roupas'], galpao: ['logística', 'atacarejo', 'material de construção', 'academia'], sala: ['consultório', 'escritório', 'estética', 'curso'] };
 
 const rs = (v) => `R$ ${n0(v)}`;
 const pc = (v, casas = 1) => `${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: casas })}%`;
@@ -86,6 +86,8 @@ function contraPedido(pedido, p) {
 /** Loja, prédio e galpão são comerciais. Casa, apartamento e lote ficam no residencial. */
 const classeDe = (im) => (!im.residencial && (im.partes || []).length ? 'comercial' : 'residencial');
 const galpao = (im) => { const de = (g) => (im.partes || []).filter((p) => g === (p.uso === 'galpao')).reduce((t, p) => t + num(p.area), 0); return de(true) > de(false); };
+
+const soSala = (im) => (im.partes || []).length > 0 && im.partes.every((p) => p.uso === 'sala');
 
 /** O aluguel que entra na comparação: o que o cliente informou vale mais que o dos anúncios. */
 function aluguelDe(informado, a, de = 'informado por você') {
@@ -186,7 +188,7 @@ function rendimento(v, aluguel, d) {
 function quemPaga(a, im) {
   return {
     id: 'quem', titulo: 'Que negócio consegue pagar',
-    linhas: NEGOCIOS[galpao(im) ? 'galpao' : 'loja'].map((n) => { const g = reguaDoRamo(n); return linha(g.label, Math.round(a.ref / g.teto * 100), `Precisa faturar isso por mês, para o aluguel pesar até ${g.teto}%.`); }),
+    linhas: NEGOCIOS[soSala(im) ? 'sala' : galpao(im) ? 'galpao' : 'loja'].map((n) => { const g = reguaDoRamo(n); return linha(g.label, Math.round(a.ref / g.teto * 100), `Precisa faturar isso por mês, para o aluguel pesar até ${g.teto}%.`); }),
     nota: `Os percentuais são uma régua de mercado, não uma medida de ${im.cidade || 'Anápolis'}. Peça o faturamento do interessado antes de aceitar.`,
   };
 }
@@ -199,7 +201,7 @@ function alugarDono(v, a, d, pf, im, comercial) {
   const [resposta, tom] = c ? ALUGA[c.vende] : ['Quanto pedir e quanto sobra', 'depende'];
   return {
     principal: a, pergunta: 'Vale a pena alugar?', assunto: 'preço de venda',
-    veredito: { resposta, tom, frase: !c ? 'Falta o preço de venda para dizer se vender rende mais.' : c.vende === 'sim' ? 'O dinheiro da venda aplicado rende mais que este aluguel. Alugar compensa se você não quer se desfazer dele.' : c.vende === 'nao' ? 'O aluguel, com uma valorização comum, rende mais que vender e aplicar.' : 'As duas contas ficam perto. Aluga quem quer manter o imóvel.' },
+    veredito: { resposta, tom, frase: !c ? (soSala(im) ? 'Ainda não temos preço de venda de sala, por isso o estudo não compara com vender.' : 'Falta o preço de venda para dizer se vender rende mais.') : c.vende === 'sim' ? 'O dinheiro da venda aplicado rende mais que este aluguel. Alugar compensa se você não quer se desfazer dele.' : c.vende === 'nao' ? 'O aluguel, com uma valorização comum, rende mais que vender e aplicar.' : 'As duas contas ficam perto. Aluga quem quer manter o imóvel.' },
     resposta: { rotulo: 'Peça por mês', valor: a.anunciar, frase: `É a referência de ${rs(a.ref)} com ${pc(a.desc * 100, 0)} de margem para negociar.` },
     numeros: [['Fechar perto de', a.ref, 'a referência da pesquisa'], ['Não baixar de', a.min, 'o mínimo da faixa']],
     secoes: [{ id: 'sobra', titulo: 'Quanto sobra em um ano', linhas, nota: pf ? 'O aluguel entra na tabela mensal do imposto de renda. Quem aluga quatro imóveis ou mais, com receita anual alta, pode pagar também o novo imposto sobre consumo a partir de 2027. Confirme com o contador.'

@@ -1572,7 +1572,7 @@
           <fieldset class="field full"><legend>O cliente quer saber se vale</legend><div class="seg">
             <label id="es-op-comprar"><input type="radio" name="es-objetivo" value="comprar" onchange="ESTUDO.tela()" /><span>Comprar</span></label>
             <label id="es-op-ponto" hidden><input type="radio" name="es-objetivo" value="ponto" onchange="ESTUDO.tela()" /><span>Comprar ou alugar</span></label>
-            <label><input type="radio" name="es-objetivo" value="vender" checked onchange="ESTUDO.tela()" /><span>Vender</span></label>
+            <label id="es-op-vender"><input type="radio" name="es-objetivo" value="vender" checked onchange="ESTUDO.tela()" /><span>Vender</span></label>
             <label><input type="radio" name="es-objetivo" value="alugar" onchange="ESTUDO.tela()" /><span id="es-alugar-nome">Alugar</span></label></div></fieldset>
           <fieldset class="field full" id="es-lado-campo" hidden><legend>Nesse aluguel, ele é</legend><div class="seg">
             <label><input type="radio" name="es-lado" value="inquilino" checked onchange="ESTUDO.tela()" /><span>Quem vai morar</span></label>
@@ -1582,7 +1582,7 @@
             <label><input type="radio" name="es-pessoa" value="pj" onchange="ESTUDO.tela()" /><span>Empresa</span></label></div></fieldset>
           <div class="row">
             <div class="field"><label for="es-tipo">Tipo</label>
-              <select id="es-tipo" onchange="ESTUDO.tela()"><option value="casa">Casa</option><option value="apartamento">Apartamento</option><option value="terreno">Lote</option><option value="comercial">Loja</option><option value="galpao">Galpão</option></select></div>
+              <select id="es-tipo" onchange="ESTUDO.tela()"><option value="casa">Casa</option><option value="apartamento">Apartamento</option><option value="terreno">Lote</option><option value="comercial">Loja</option><option value="galpao">Galpão</option><option value="sala">Sala</option></select></div>
             <div class="field"><label for="es-area" id="es-area-rotulo">Área construída (m²)</label><input id="es-area" inputmode="decimal" autocomplete="off" /></div>
           </div>
           <div class="field full"><label for="es-bairro"><span id="es-bairro-rotulo">Bairro</span> <span class="opt" id="es-bairro-nota" hidden>Até quatro, separados por vírgula.</span></label><input id="es-bairro" placeholder="Ex: Jardim Europa" autocomplete="off" /></div>

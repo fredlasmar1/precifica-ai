@@ -27,6 +27,9 @@ const numero = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) :
 const dia = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !Number.isNaN(Date.parse(v)) ? String(v) : null);
 const assinaturaDe = (arquivo) => crypto.createHash('sha256').update(JSON.stringify(arquivo)).digest('hex');
 
+// "JK" e "JK Nova Capital" são o mesmo bairro. A troca vale só para a lista: em normBairro ela mudaria preço de venda.
+const bairroDe = (b) => normBairro(b).replace(/^jk$/, 'jk nova capital');
+
 /** Confere o arquivo inteiro antes de guardar: uma linha errada recusa tudo, para nunca entrar pela metade. */
 function ler(arquivo, hoje = new Date()) {
   const a = arquivo && typeof arquivo === 'object' ? arquivo : {}, linhas = Array.isArray(a.anuncios) ? a.anuncios : [];
@@ -44,8 +47,8 @@ function ler(arquivo, hoje = new Date()) {
   return { assinatura, nome: texto(a.nome, 120) || 'Levantamento de aluguéis', cidade: texto(a.cidade, 80) || 'Anápolis', lidoEm: anuncios.map((x) => x.visto).sort().pop(), anuncios };
 }
 
-/** Sem senha no app, só a lista conferida. Com senha, quem entrou é da equipe. */
-const podeEntrar = (assinatura, temSenha, conhecidos = CONHECIDOS) => temSenha || conhecidos.has(assinatura);
+/** Quem entrou com a senha manda qualquer lista. Sem senha no app, só entra a conferida. */
+const podeEntrar = (assinatura, daEquipe, conhecidos = CONHECIDOS) => daEquipe || conhecidos.has(assinatura);
 
 /**
  * @param levantamentos  linhas do banco, com `anuncios`
@@ -55,13 +58,14 @@ const podeEntrar = (assinatura, temSenha, conhecidos = CONHECIDOS) => temSenha |
 function paraConta(levantamentos, im, grupo, hoje = new Date()) {
   // Na venda comercial o aluguel é a segunda conta, medida só com as buscas: o levantamento não entra nela.
   if (grupo !== 'aluguel' || im.finalidade !== 'aluguel') return [];
-  const uso = im.residencial || (im.soSala ? 'sala' : im.soGalpao ? 'galpao' : 'loja'), aqui = normBairro(im.bairro), vizinhos = new Set(getBairrosVizinhos(im.cidade, im.bairro, 12).map(normBairro));
+  const uso = im.residencial || (im.soSala ? 'sala' : im.soGalpao ? 'galpao' : 'loja'), aqui = bairroDe(im.bairro), vizinhos = new Set(getBairrosVizinhos(im.cidade, im.bairro, 12).map(bairroDe));
   // Casa e apartamento só se comparam no bairro e nos vizinhos. Comercial é pouco: a conta decide se precisa da cidade.
-  const nivel = (a) => { const b = normBairro(a.bairro); return b === aqui ? 0 : vizinhos.has(b) ? 1 : 2; };
+  const nivel = (a) => { const b = bairroDe(a.bairro); return b === aqui ? 0 : vizinhos.has(b) ? 1 : 2; };
   const longe = (a) => nivel(a) * 10 + Math.abs(Math.log((a.construida || a.area) / (im.bruta || 1)));
   return (levantamentos || []).flatMap((l) => (Array.isArray(l.anuncios) ? l.anuncios : []))
     .filter((a) => a.uso === uso && (hoje - new Date(a.visto)) / 864e5 <= DIAS && (nivel(a) < 2 || !im.residencial))
-    .sort((a, b) => longe(a) - longe(b)).slice(0, MAX_CONTA);
+    .sort((a, b) => longe(a) - longe(b)).slice(0, MAX_CONTA)
+    .map((a) => (nivel(a) === 0 && normBairro(a.bairro) !== normBairro(im.bairro) ? { ...a, bairro: im.bairro } : a));
 }
 
 module.exports = { DIAS, USO, CONHECIDOS, assinaturaDe, ler, podeEntrar, paraConta };

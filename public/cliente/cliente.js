@@ -37,10 +37,10 @@
   }
   const seg = (nome, legenda, ops, sel) => `<fieldset><legend>${legenda}</legend><div class="seg">${ops.map(([v, t]) => `<label><input type="radio" name="${nome}" value="${v}"${v === sel ? ' checked' : ''} /><span>${t}</span></label>`).join('')}</div></fieldset>`;
   const campo = (id, rotulo, x = {}) => `<div data-c="${id}"><label for="${id}">${rotulo}${x.op ? ' <span class="op">Opcional</span>' : ''}</label><input id="${id}" ${x.texto ? '' : 'inputmode="decimal"'} autocomplete="${x.auto || 'off'}" maxlength="${x.max || 120}" placeholder="${x.ex || ''}" /></div>`;
-  const TIPOS = [['casa', 'Casa'], ['apartamento', 'Apartamento'], ['terreno', 'Lote'], ['comercial', 'Loja'], ['galpao', 'Galpão']];
+  const TIPOS = [['casa', 'Casa'], ['apartamento', 'Apartamento'], ['terreno', 'Lote'], ['comercial', 'Loja'], ['galpao', 'Galpão'], ['sala', 'Sala']], COMERCIAL = ['comercial', 'galpao', 'sala'];
   const selecao = (id, rotulo, ops, sel) => `<div data-c="${id}"><label for="${id}">${rotulo}</label><select id="${id}">${ops.map(([v, t]) => `<option value="${v}"${v === sel ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
-  const ACABA = [['simples', 'Simples'], ['medio', 'Médio'], ['alto', 'Alto padrão']], rotuloArea = (t) => (t === 'terreno' ? 'Área do lote (m²)' : t === 'apartamento' ? 'Área privativa (m²)' : 'Área construída (m²)');
-  const levaEstudo = (tipo) => { const com = ['comercial', 'galpao'].includes(tipo), preco = reais(EU.precos[com ? 'comercial' : 'residencial']); return (com ? [['ponto', 'Comprar ou alugar o ponto?', 'Custo por mês, faturamento e concorrentes'], ['vender', 'Vale a pena vender?', 'Quanto sobra e quanto rende']] : [['comprar', 'Vale a pena comprar?', 'Preço, parcela e aluguel'], ['vender', 'Vale a pena vender?', 'Por quanto anunciar e quanto sobra']]).map(([o, t, s]) => `<a class="leva" href="#/estudo/${tipo}/${o}"><span><b>${t}</b><small>${s}</small></span><strong>${preco}</strong></a>`).join(''); };
+  const ACABA = [['simples', 'Simples'], ['medio', 'Médio'], ['alto', 'Alto padrão']], rotuloArea = (t) => (t === 'terreno' ? 'Área do lote (m²)' : t === 'apartamento' ? 'Área privativa (m²)' : t === 'sala' ? 'Área da sala (m²)' : 'Área construída (m²)');
+  const levaEstudo = (tipo) => { const com = COMERCIAL.includes(tipo), preco = reais(EU.precos[com ? 'comercial' : 'residencial']); return (com ? [['ponto', 'Comprar ou alugar o ponto?', 'Custo por mês, faturamento e concorrentes'], tipo === 'sala' ? ['alugar', 'Vale a pena alugar?', 'Quanto pedir e quanto sobra'] : ['vender', 'Vale a pena vender?', 'Quanto sobra e quanto rende']] : [['comprar', 'Vale a pena comprar?', 'Preço, parcela e aluguel'], ['vender', 'Vale a pena vender?', 'Por quanto anunciar e quanto sobra']]).map(([o, t, s]) => `<a class="leva" href="#/estudo/${tipo}/${o}"><span><b>${t}</b><small>${s}</small></span><strong>${preco}</strong></a>`).join(''); };
 
   // ── Início: a consulta do m² ──
   function inicio() {
@@ -52,8 +52,8 @@
         <div class="erro" role="alert"></div><button type="submit">Consultar</button></form>
       <h2>Precisa decidir?</h2><p class="nota" style="margin:-4px 0 12px">O estudo responde com a conta inteira, conferida por um corretor da Bens.</p>
       <a class="leva" href="#/estudo/casa/comprar"><span><b>Estudo residencial</b><small>Comprar, vender ou alugar casa, apartamento ou lote</small></span><strong>${reais(EU.precos.residencial)}</strong></a>
-      <a class="leva" href="#/estudo/comercial/ponto"><span><b>Estudo comercial</b><small>Comprar, vender ou alugar loja ou galpão</small></span><strong>${reais(EU.precos.comercial)}</strong></a>`);
-    const f = $('f'), ajusta = () => { const t = $('tipo').value, lote = $('tipo').querySelector('[value=terreno]'), aluga = marcado(f, 'fin') === 'aluguel'; lote.hidden = lote.disabled = aluga; if (aluga && t === 'terreno') $('tipo').value = 'casa'; f.querySelector('[data-c=acabamento]').hidden = !['casa', 'apartamento'].includes($('tipo').value); f.querySelector('[data-c=predio]').hidden = $('tipo').value !== 'apartamento'; f.querySelector('[for=area]').textContent = rotuloArea($('tipo').value); };
+      <a class="leva" href="#/estudo/comercial/ponto"><span><b>Estudo comercial</b><small>Comprar, vender ou alugar loja, sala ou galpão</small></span><strong>${reais(EU.precos.comercial)}</strong></a>`);
+    const f = $('f'), ajusta = () => { const t = $('tipo').value, lote = $('tipo').querySelector('[value=terreno]'), sala = $('tipo').querySelector('[value=sala]'), aluga = marcado(f, 'fin') === 'aluguel'; lote.hidden = lote.disabled = aluga; sala.disabled = !aluga; sala.textContent = aluga ? 'Sala' : 'Sala (só aluguel)'; if (aluga && t === 'terreno') $('tipo').value = 'casa'; if (!aluga && t === 'sala') $('tipo').value = 'comercial'; f.querySelector('[data-c=acabamento]').hidden = !['casa', 'apartamento'].includes($('tipo').value); f.querySelector('[data-c=predio]').hidden = $('tipo').value !== 'apartamento'; f.querySelector('[for=area]').textContent = rotuloArea($('tipo').value); };
     $('bairro').value = a.bairro || ''; $('predio').value = a.predio || ''; $('area').value = a.area ? String(a.area).replace('.', ',') : '';
     f.addEventListener('change', ajusta); ajusta();
     ligar(f, 'Consultando', () => pedir({ servico: 'm2', finalidade: marcado(f, 'fin'), tipo: $('tipo').value, bairro: $('bairro').value.trim(), area: numero($('area').value), acabamento: $('acabamento').value, predio: $('tipo').value === 'apartamento' ? $('predio').value.trim() : '' }));
@@ -75,21 +75,21 @@
   const PEDE = { comprar: [['pedido'], ['renda', 'entrada', 'taxa', 'prazo', 'aluguelHoje', 'condominio', 'iptu']], vender: [[], ['pagou', 'aluguelHoje', 'proposta']], dono: [[], ['pagou']], inquilino: [[], ['orcamento']], ponto: [['pedido', 'aluguelPedido', 'ramo'], ['endereco', 'faturamento', 'ticket', 'entrada', 'taxa', 'prazo', 'condominio', 'iptu']] };
   const CAMPO = { pedido: ['Pedem pela compra (R$)'], aluguelPedido: ['Pedem de aluguel (R$)'], ramo: ['Ramo do negócio', 'Ex: farmácia'], renda: ['Renda da família por mês (R$)'], entrada: ['Entrada (R$)'], taxa: ['Juros do banco (% ao ano)', 'Da proposta'], prazo: ['Prazo (anos)', 'Da proposta'], aluguelHoje: ['Aluguel que você paga hoje (R$)'], condominio: ['Condomínio por mês (R$)'], iptu: ['IPTU por ano (R$)'], pagou: ['Quanto pagou por ele (R$)'], proposta: ['Proposta que recebeu (R$)'], orcamento: ['Pode pagar por mês (R$)'], endereco: ['Rua e número', 'Para olhar os concorrentes'], faturamento: ['Fatura por mês (R$)'], ticket: ['Venda média por cliente (R$)'] };
   function estudo(tipoIni, objIni) {
-    const a = rascunho.servico === 'estudo' && rascunho.tipo === tipoIni ? rascunho : {}, tipo0 = a.tipo || (TIPOS.some(([t]) => t === tipoIni) ? tipoIni : 'casa'), com = ['comercial', 'galpao'].includes(tipo0), classe = com ? 'comercial' : 'residencial', objetivos = PERGUNTAS[classe].filter(([o]) => !(tipo0 === 'terreno' && o === 'alugar')), obj0 = (objetivos.some(([o]) => o === objIni) ? objIni : objetivos[0][0]);
-    const tipos = TIPOS.filter(([t]) => ['comercial', 'galpao'].includes(t) === com);
+    const a = rascunho.servico === 'estudo' && rascunho.tipo === tipoIni ? rascunho : {}, tipo0 = a.tipo || (TIPOS.some(([t]) => t === tipoIni) ? tipoIni : 'casa'), com = COMERCIAL.includes(tipo0), classe = com ? 'comercial' : 'residencial', objetivos = PERGUNTAS[classe].filter(([o]) => !(tipo0 === 'terreno' && o === 'alugar') && !(tipo0 === 'sala' && o === 'vender')), obj0 = (objetivos.some(([o]) => o === objIni) ? objIni : objetivos[0][0]);
+    const tipos = TIPOS.filter(([t]) => COMERCIAL.includes(t) === com);
     tela(`<h1 tabindex="-1">Estudo ${classe}</h1><p class="sub">${reais(EU.precos[classe])}. Você só paga se os preços forem firmes.</p>`,
       `<form id="f" novalidate>${selecao('tipo', 'O imóvel é', tipos, tipo0)}${seg('obj', 'Quero saber se vale', objetivos, obj0)}
         <div data-c="lado">${seg('lado', 'Nesse aluguel, eu sou', [['inquilino', 'Quem vai morar'], ['dono', 'O dono']], a.lado || 'inquilino')}</div>
         ${seg('pessoa', 'O estudo é para', [['pf', 'Mim'], ['pj', 'Minha empresa']], a.pessoa || (com ? 'pj' : 'pf'))}
         ${campo('bairro', 'Bairro em Anápolis', { texto: 1, max: 260, ex: 'Ex: ' + (com ? 'Centro' : 'Jardim Europa') })}${campo('predio', 'Prédio ou rua', { op: 1, texto: 1, max: 80, ex: 'Nome do prédio' })}
         <div class="dois">${campo('area', 'Área (m²)')}${selecao('acabamento', 'Acabamento', ACABA, a.acabamento || 'medio')}${campo('terreno', 'Terreno (m²)', { ex: 'Se souber' })}</div>
-        <div id="mais"></div><div class="erro" role="alert"></div><button type="submit">Procurar os preços</button></form>
+        ${tipo0 === 'sala' ? '<p class="nota">Para sala, ainda só temos preço de aluguel.</p>' : ''}<div id="mais"></div><div class="erro" role="alert"></div><button type="submit">Procurar os preços</button></form>
       <p class="nota">Primeiro o app procura os preços. Se forem firmes, aparece o Pix. Depois um corretor confere e o estudo chega aqui, com o PDF.</p>`);
     const f = $('f'), valores = { ...(a.dados || {}), endereco: a.endereco };
     let ultimo = '';
     const caso = () => { const o = marcado(f, 'obj'); return o !== 'alugar' ? o : !com && marcado(f, 'lado') === 'inquilino' ? 'inquilino' : 'dono'; };
     const ajusta = (e) => {
-      if (e && e.target.id === 'tipo' && (e.target.value === 'terreno') !== (objetivos.length === 2)) { rascunho = ler(); location.hash = `#/estudo/${rascunho.tipo}/${rascunho.objetivo}`; return; }
+      if (e && e.target.id === 'tipo' && ['terreno', 'sala'].includes(e.target.value) !== (objetivos.length === 2)) { rascunho = ler(); location.hash = `#/estudo/${rascunho.tipo}/${rascunho.objetivo}`; return; }
       const c = caso(), t = $('tipo').value;
       f.querySelector('[data-c=lado]').hidden = com || marcado(f, 'obj') !== 'alugar';
       f.querySelector('[data-c=acabamento]').hidden = !['casa', 'apartamento'].includes(t); f.querySelector('[data-c=terreno]').hidden = t !== 'casa' || c === 'inquilino'; f.querySelector('[data-c=predio]').hidden = t !== 'apartamento' || c === 'inquilino';
@@ -190,7 +190,7 @@
     relogio = setTimeout(() => esperarPix(id), 5000);
   }
   function valor(p) {
-    const r = p.m2, mes = r.mensal ? ' por mês' : '', tipo = /^Lote/.test(p.titulo) ? 'terreno' : /^Loja/.test(p.titulo) ? 'comercial' : /^Galpão/.test(p.titulo) ? 'galpao' : /^Apart/.test(p.titulo) ? 'apartamento' : 'casa';
+    const r = p.m2, mes = r.mensal ? ' por mês' : '', tipo = /^Lote/.test(p.titulo) ? 'terreno' : /^Loja/.test(p.titulo) ? 'comercial' : /^Galpão/.test(p.titulo) ? 'galpao' : /^Sala/.test(p.titulo) ? 'sala' : /^Apart/.test(p.titulo) ? 'apartamento' : 'casa';
     tela(`<p class="sub">${h(p.titulo)}</p><div class="preco" tabindex="-1">${m2(r.porM2)}</div><p class="sub">por m² ${h(r.de)}${mes}, de ${m2(r.min)} a ${m2(r.max)}</p>`,
       `<div class="firme">${icone(CERTO)}<div><b>Preço firme</b><p>${n0(r.n)} anúncios parecidos, e o preço quase não muda sem um deles.</p></div></div>
       <div class="linha tot" style="margin-top:8px"><span>Para os seus ${n0(r.area)} m²</span><span class="v">${rs(r.total)}${mes}</span></div>

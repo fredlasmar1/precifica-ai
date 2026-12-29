@@ -72,7 +72,7 @@ function normBairro(b) {
   const s = String(b || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^a-z0-9 ]/g, ' ').replace(/\b(bairro|setor|st)\b/g, '').replace(/ i e ii( e iii)?\s*$/, '').replace(/\s+/g, ' ').trim();
   // "Polocentro l", "Polocentro 1ª Etapa" e "Polocentro l (2ª Etapa)": o mesmo galpão sai com os três.
-  return s === 'central' ? 'centro' : /^polocentro\b/.test(s) ? 'polocentro' : s.replace(/\bjayara\b/, 'jaiara').replace(/^jaiara$/, 'vila jaiara').replace(/^jk$/, 'jk nova capital');
+  return s === 'central' ? 'centro' : /^polocentro\b/.test(s) ? 'polocentro' : s.replace(/\bjayara\b/, 'jaiara').replace(/^jaiara$/, 'vila jaiara');
 }
 // Nome do bairro como a planta da Prefeitura escreve. Sem isso, "Vila Jaiara" caía em Nova Jaiara e "DAIA" em Jandaia.
 const OFICIAL = [[/^centro$/, 'Centro'], [/^(vila )?jaiara\b/, 'Vila Jayara'], [/^(daia|distrito agroindustrial)\b/, 'D.A.I.A'],

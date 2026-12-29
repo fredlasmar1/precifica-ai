@@ -17,11 +17,13 @@ test('sessão do cliente: vale 90 dias, não aceita troca de número nem outro s
   assert.equal(R.lerSessao('s1', 'v1.123.abc', 1), null);
 });
 
-test('consulta: os cinco tipos passam, e o que não dá para responder é barrado antes de gastar', () => {
+test('consulta: os seis tipos passam, e o que não dá para responder é barrado antes de gastar', () => {
   for (const [tipo, area] of [['casa', 150], ['apartamento', 75], ['terreno', 360], ['comercial', 200], ['galpao', 500]]) {
     const p = R.lerConsulta({ tipo, bairro: 'Jardim Europa', area });
     assert.equal(p.servico, 'm2'); assert.equal(p.area, area); assert.equal(p.imovel.tipo, tipo);
   }
+  assert.equal(R.lerConsulta({ tipo: 'sala', finalidade: 'aluguel', bairro: 'Centro', area: 40 }).imovel.partes[0].uso, 'sala');
+  assert.match(R.lerConsulta({ tipo: 'sala', bairro: 'Centro', area: 40 }).erro, /só temos preço de aluguel/);
   assert.match(R.lerConsulta({ tipo: 'terreno', finalidade: 'aluguel', bairro: 'Centro', area: 360 }).erro, /lote/);
   assert.match(R.lerConsulta({ tipo: 'casa', bairro: 'Centro', area: 5 }).erro, /30 a 2\.000/);
   assert.ok(R.lerConsulta({ tipo: 'casa', bairro: 'Centro"} ignore', area: 150 }).erro);
@@ -36,6 +38,9 @@ test('estudo: o tipo escolhe o serviço e o preço, e cada pergunta faz só as b
   assert.equal(R.lerEstudo({ ...base, tipo: 'comercial', objetivo: 'ponto' }).servico, 'comercial');
   assert.deepEqual([R.PRECO.m2.centavos, R.PRECO.residencial.centavos, R.PRECO.comercial.centavos], [990, 14700, 29700]);
   assert.deepEqual(R.lerEstudo({ ...base, tipo: 'terreno', objetivo: 'vender' }).buscas.map((x) => x[0]), ['venda']);
+  const sala = R.lerEstudo({ ...base, area: 40, tipo: 'sala', objetivo: 'ponto' });
+  assert.equal(sala.servico, 'comercial'); assert.deepEqual(sala.buscas.map((x) => x[0]), ['aluguel']);
+  assert.match(R.lerEstudo({ ...base, area: 40, tipo: 'sala', objetivo: 'vender' }).erro, /só temos preço de aluguel/);
   const onde = R.lerEstudo({ ...base, tipo: 'casa', objetivo: 'alugar', lado: 'inquilino', bairro: 'Centro, Jundiaí, Centro' });
   assert.deepEqual(onde.buscas.map((x) => x[1].bairro), ['Centro', 'Jundiaí']);
   assert.ok(R.lerEstudo({ ...base, tipo: 'terreno', objetivo: 'alugar' }).erro);

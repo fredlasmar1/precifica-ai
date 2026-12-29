@@ -21,7 +21,7 @@ const { refazer, imovelDe, TIPO, paraHistorico } = require('../src/data/estudar'
 const { calcular } = require('../src/data/amostragem');
 
 // Anúncios inventados, só para exercitar o código.
-const M2 = { casa: [3900, 19], apartamento: [4200, 27], terreno: [650, 0], comercial: [2300, 19], galpao: [1500, 15] };
+const M2 = { casa: [3900, 19], apartamento: [4200, 27], terreno: [650, 0], comercial: [2300, 19], galpao: [1500, 15], sala: [0, 32] };
 const anuncios = (tipo, finalidade, n = 16) => Array.from({ length: n }, (_, i) => {
   const a = Math.round(TIPO[tipo].area * (0.8 + i * 0.03)), preco = Math.round(a * M2[tipo][finalidade === 'aluguel' ? 1 : 0] * (0.92 + ((i * 7) % 10) * 0.018));
   return { id: finalidade + i, fonte: 'exemplo.com', url: `https://exemplo.com/${i}`, bairro: 'Centro', cidade: 'Anápolis', data: '2026-12-20', negocio: finalidade, preco, ...(tipo === 'terreno' ? { area: a } : { uso: TIPO[tipo].uso, construida: a }) };
@@ -30,9 +30,9 @@ const lado = (tipo, finalidade) => ({ imovel: imovelDe({ tipo, bairro: 'Centro',
 const texto = () => Caderno.ultimo.paginas.map((p) => p.join(' ')).join('\n');
 const MAPA = { em500m: { total: 3, top: [{ nome: 'NomeDoGoogle', nota: 4.5 }] }, em1km: { total: 12, top: [] } };
 
-test('os cinco tipos geram o PDF da equipe em todas as perguntas que fazem sentido', async () => {
-  for (const tipo of Object.keys(TIPO)) for (const objetivo of tipo === 'terreno' ? ['comprar', 'vender'] : ['comercial', 'galpao'].includes(tipo) ? ['ponto', 'vender', 'alugar'] : ['comprar', 'vender', 'alugar']) {
-    const r = await refazer({ objetivo, venda: lado(tipo, 'venda'), aluguel: tipo === 'terreno' ? null : lado(tipo, 'aluguel'), dados: { pedido: 400000, ramo: 'farmácia' } }, { selic: 13.75 });
+test('os seis tipos geram o PDF da equipe em todas as perguntas que fazem sentido', async () => {
+  for (const tipo of Object.keys(TIPO)) for (const objetivo of tipo === 'sala' ? ['ponto', 'alugar'] : tipo === 'terreno' ? ['comprar', 'vender'] : ['comercial', 'galpao'].includes(tipo) ? ['ponto', 'vender', 'alugar'] : ['comprar', 'vender', 'alugar']) {
+    const r = await refazer({ objetivo, venda: tipo === 'sala' ? null : lado(tipo, 'venda'), aluguel: tipo === 'terreno' ? null : lado(tipo, 'aluguel'), dados: { pedido: 400000, ramo: 'farmácia' } }, { selic: 13.75 });
     assert.ok(r.estudo.resposta, `${tipo} ${objetivo}`);
     await gerarEstudoPdf({ ...r, versao: 'equipe' });
     const t = texto(); assert.match(t, /SÓ PARA A EQUIPE/); assert.doesNotMatch(t, /undefined|NaN|null/, `${tipo} ${objetivo}`);
@@ -63,6 +63,14 @@ test('concorrentes: os nomes da visita vão ao papel; os do Google, nem ao papel
   assert.equal(volta.estudo.secoes.find((s) => s.id === 'entorno').linhas[0].numero, 'de 1 a 4');
   // Faixa inventada na chamada não entra.
   assert.equal((await refazer({ ...base, faixas: { em500m: 'uns 40' } }, { selic: 13.75 })).corpo.faixas, null);
+});
+
+test('sala: só aluguel; preço de venda que chegue pela tela não entra na conta', async () => {
+  const falsa = { imovel: imovelDe({ tipo: 'sala', bairro: 'Centro', area: 40, finalidade: 'venda' }), amostras: anuncios('comercial', 'venda') };
+  for (const objetivo of ['vender', 'comprar']) assert.match((await refazer({ objetivo, venda: falsa, aluguel: lado('sala', 'aluguel') }, { selic: 13.75 })).erro, /só temos preço de aluguel/);
+  const r = await refazer({ objetivo: 'alugar', venda: falsa, aluguel: lado('sala', 'aluguel') }, { selic: 13.75 }), t = JSON.stringify(r.estudo);
+  assert.equal(r.corpo.venda, null); assert.equal(r.estudo.pode, false); assert.equal(r.titulo, 'Estudo para alugar: sala de 40 m²');
+  assert.match(t, /consultório/); assert.doesNotMatch(t, /Farmácia|"compara"/);
 });
 
 test('o nome do prédio chega à conta do apartamento', () => {

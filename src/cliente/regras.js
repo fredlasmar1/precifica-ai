@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { TIPO, MORAR, imovelDe, numero, frase } = require('../data/estudar');
+const { TIPO, MORAR, SALA_SO_ALUGUEL, imovelDe, numero, frase } = require('../data/estudar');
 
 /**
  * Regras da área do cliente. Módulo puro: não acessa rede nem banco.
@@ -52,7 +52,7 @@ function lerSessao(segredo, token, agora = Date.now()) {
 // ── O que o cliente pede ───────────────────────────────────────────────────
 // O bairro vai para a pergunta da busca: só letra, número e pontuação de nome.
 const lerBairro = (t) => { const b = frase(t, 60); return /^[\p{L}\d][\p{L}\d .'ªº-]+$/u.test(b) ? b : null; };
-const AREA = { casa: [30, 2000], apartamento: [18, 1000], terreno: [100, 20000], comercial: [15, 10000], galpao: [50, 50000] };
+const AREA = { casa: [30, 2000], apartamento: [18, 1000], terreno: [100, 20000], comercial: [15, 10000], galpao: [50, 50000], sala: [10, 1000] };
 function lerArea(v, tipo) { const a = numero(v), [min, max] = AREA[tipo]; return a >= min && a <= max ? a : null; }
 const foraDaArea = (tipo) => `A área de ${TIPO[tipo].um} vai de ${AREA[tipo].map((x) => x.toLocaleString('pt-BR')).join(' a ')} m². Confira o número.`;
 
@@ -61,6 +61,7 @@ function lerConsulta(b = {}) {
   const tipo = b.tipo in TIPO ? b.tipo : null, finalidade = b.finalidade === 'aluguel' ? 'aluguel' : 'venda', bairro = lerBairro(b.bairro);
   if (!tipo) return { erro: 'Escolha o tipo do imóvel.' };
   if (tipo === 'terreno' && finalidade === 'aluguel') return { erro: 'Para lote, só temos o preço de venda.' };
+  if (tipo === 'sala' && finalidade === 'venda') return { erro: SALA_SO_ALUGUEL };
   if (!bairro) return { erro: 'Escreva o nome do bairro.' };
   const area = lerArea(b.area, tipo);
   if (!area) return { erro: numero(b.area) ? foraDaArea(tipo) : 'Escreva a área em m². Pode ser aproximada.' };
@@ -72,6 +73,7 @@ function lerEstudo(b = {}) {
   const tipo = b.tipo in TIPO ? b.tipo : null;
   if (!tipo) return { erro: 'Escolha o tipo do imóvel.' };
   const comercial = !MORAR.includes(tipo) && tipo !== 'terreno', servico = comercial ? 'comercial' : 'residencial', objetivos = comercial ? ['ponto', 'vender', 'alugar'] : tipo === 'terreno' ? ['comprar', 'vender'] : ['comprar', 'vender', 'alugar'];
+  if (tipo === 'sala' && b.objetivo === 'vender') return { erro: SALA_SO_ALUGUEL };
   if (!objetivos.includes(b.objetivo)) return { erro: 'Escolha o que você quer saber.' };
   const onde = b.objetivo === 'alugar' && !comercial && b.lado === 'inquilino', nomes = [...new Set((onde ? String(b.bairro || '').split(',') : [b.bairro]).map((x) => String(x || '').trim()).filter(Boolean))], bairros = nomes.map(lerBairro);
   if (!bairros.length || bairros.includes(null)) return { erro: onde ? 'Escreva os bairros, separados por vírgula.' : 'Escreva o nome do bairro.' };
@@ -82,7 +84,7 @@ function lerEstudo(b = {}) {
   if (b.objetivo === 'ponto' && !(numero(dados.pedido) && numero(dados.aluguelPedido))) return { erro: 'Escreva quanto pedem pela compra e pelo aluguel.' };
   if (b.objetivo === 'ponto' && !frase(dados.ramo, 60)) return { erro: 'Escreva o ramo do negócio.' };
   const im = (finalidade, bairro) => imovelDe({ tipo, bairro, area, terreno: tipo === 'casa' ? numero(b.terreno) : 0, acabamento: b.acabamento, finalidade, predio: onde ? '' : b.predio });
-  const buscas = onde ? bairros.map((x, i) => [i, im('aluguel', x)]) : tipo === 'terreno' ? [['venda', im('venda', bairros[0])]] : [['venda', im('venda', bairros[0])], ['aluguel', im('aluguel', bairros[0])]];
+  const buscas = onde ? bairros.map((x, i) => [i, im('aluguel', x)]) : tipo === 'terreno' ? [['venda', im('venda', bairros[0])]] : tipo === 'sala' ? [['aluguel', im('aluguel', bairros[0])]] : [['venda', im('venda', bairros[0])], ['aluguel', im('aluguel', bairros[0])]];
   const nome = { comprar: 'Vale a pena comprar?', vender: 'Vale a pena vender?', ponto: 'Comprar ou alugar o ponto?', alugar: onde ? 'Onde alugar?' : 'Vale a pena alugar?' }[b.objetivo];
   return { servico, bairro: bairros.join(', '), titulo: nome, detalhe: `${TIPO[tipo].nome} de ${area.toLocaleString('pt-BR')} m², ${bairros.join(', ')}`, onde, buscas,
     corpo: { objetivo: b.objetivo, lado: onde ? 'inquilino' : 'dono', pessoa: b.pessoa === 'pj' ? 'pj' : 'pf', endereco: frase(b.endereco, 120), dados } };

@@ -17,9 +17,9 @@
   const TIPO = {
     casa: { nome: 'Casa', um: 'uma casa', uso: 'casa', area: 150, de: 'construído' }, apartamento: { nome: 'Apartamento', um: 'um apartamento', uso: 'apartamento', area: 75, de: 'privativo' },
     terreno: { nome: 'Lote', um: 'um lote', area: 360, de: 'de terreno' }, comercial: { nome: 'Loja', um: 'uma loja', uso: 'loja', area: 200, de: 'construído' }, galpao: { nome: 'Galpão', um: 'um galpão', uso: 'galpao', area: 500, de: 'construído' },
-    sala: { nome: 'Sala', um: 'uma sala', uso: 'sala', area: 40, de: 'da sala' },   // só no aluguel: não há conta de venda
+    sala: { nome: 'Sala', um: 'uma sala', uso: 'sala', area: 40, de: 'da sala' },   // só aluguel: não há conta de venda
   };
-  const MORAR = ['casa', 'apartamento'];
+  const MORAR = ['casa', 'apartamento'], COMERCIAL = ['comercial', 'galpao', 'sala'];
   function imovelDe({ tipo, bairro, area, terreno, acabamento, finalidade, predio }) {
     const t = TIPO[tipo];
     return { cidade: 'Anápolis', bairro, tipo, finalidade, area: tipo === 'terreno' ? area : tipo === 'apartamento' || finalidade === 'aluguel' ? 0 : terreno || 0, frentes: [], endereco: '',
@@ -56,7 +56,7 @@
     lote.hidden = lote.disabled = aluga;
     if (aluga && s.value === 'terreno') s.value = 'casa';
     const sala = s.querySelector('[value=sala]');
-    sala.hidden = sala.disabled = !aluga;
+    sala.disabled = !aluga; sala.textContent = aluga ? 'Sala' : 'Sala (só aluguel)';
     if (!aluga && s.value === 'sala') s.value = 'comercial';
     $('m2-predio-campo').hidden = s.value !== 'apartamento';
     $('m2-area').placeholder = `Em branco, uso ${n0(TIPO[s.value].area)} m²`;
@@ -93,7 +93,7 @@
       ${cliente.pode ? '<button type="button" class="btn-primary am-ir-pdf" onclick="VALOR_M2.copiar(this)">Enviar o texto pronto</button>' : ''}
       <p class="am-base">Conta feita com <b>${n} anúncios</b>${noBairro != null && noBairro < n ? `, ${noBairro} do bairro` : ''}, para ${t.um} de ${n0(area)} m²${medio}. ${tipoSemPredio(im) ? 'Com o nome do prédio ou a rua, o valor fica mais certo.' : informada ? '' : 'Com a área do imóvel, o valor fica mais certo.'}</p>
       ${ver}
-      ${im.tipo === 'sala' ? '' : '<button type="button" class="sv-subir" onclick="ESTUDO.doM2()"><span><b>Fazer o estudo detalhado</b><small>Para quem vai comprar, vender ou alugar este imóvel</small></span><i aria-hidden="true">›</i></button>'}`);
+      <button type="button" class="sv-subir" onclick="ESTUDO.doM2()"><span><b>Fazer o estudo detalhado</b><small>Para quem vai comprar, vender ou alugar este imóvel</small></span><i aria-hidden="true">›</i></button>`);
   }
 
   // ── Estudo detalhado ─────────────────────────────────────────────────────
@@ -112,21 +112,25 @@
     $('es-op-ponto').hidden = !comercial; $('es-op-comprar').hidden = comercial;
     if (comercial && marcado('es-objetivo') === 'comprar') marcar('es-objetivo', 'ponto');
     if (!comercial && marcado('es-objetivo') === 'ponto') marcar('es-objetivo', 'comprar');
-    const c = caso(), aluga = marcado('es-objetivo') === 'alugar', s = $('es-tipo');
+    const s = $('es-tipo'), sala = comercial && s.value === 'sala';
+    // Sala não tem preço de venda: a pergunta de vender sai da tela.
+    $('es-op-vender').hidden = sala;
+    if (sala && marcado('es-objetivo') === 'vender') marcar('es-objetivo', 'alugar');
+    const c = caso(), aluga = marcado('es-objetivo') === 'alugar';
     $('es-lado-campo').hidden = !aluga || comercial;
     $('es-alugar-nome').textContent = comercial ? 'Pôr para alugar' : 'Alugar';
     // Só os tipos da classe escolhida; lote não tem aluguel.
-    for (const o of s.options) o.hidden = o.disabled = comercial !== ['comercial', 'galpao'].includes(o.value) || (o.value === 'terreno' && aluga);
+    for (const o of s.options) o.hidden = o.disabled = comercial !== COMERCIAL.includes(o.value) || (o.value === 'terreno' && aluga);
     if (s.selectedOptions[0].disabled) s.value = comercial ? 'comercial' : 'casa';
     const t = s.value;
     document.querySelectorAll('.es-campos [data-es]').forEach((x) => { x.hidden = !x.dataset.es.split(' ').includes(c) || (t === 'terreno' && x.querySelector('#es-aluguelHoje') && c === 'vender'); });
     $('es-pagou').closest('.field').hidden = !['vender', 'dono'].includes(c) || marcado('es-pessoa') === 'pj';
     $('es-aluguelHoje-rotulo').textContent = c === 'vender' ? 'Aluguel que ele rende (R$)' : 'Aluguel que paga hoje (R$)';
-    $('es-conte').textContent = CONTE[c];
+    $('es-conte').textContent = sala && c === 'dono' ? 'Para sala, ainda só temos preço de aluguel. O estudo não compara com a venda.' : CONTE[c];
     document.querySelector('.sv-conte').hidden = !document.querySelector('.es-campos [data-es]:not([hidden])');
     $('es-bairro-rotulo').textContent = c === 'inquilino' ? 'Bairros' : 'Bairro'; $('es-bairro-nota').hidden = c !== 'inquilino';
     $('es-bairro').placeholder = c === 'inquilino' ? 'Ex: Jundiaí, Maracanã, Vila Jaiara' : 'Ex: Jardim Europa';
-    $('es-area-rotulo').textContent = t === 'terreno' ? 'Área do lote (m²)' : t === 'apartamento' ? 'Área privativa (m²)' : 'Área construída (m²)';
+    $('es-area-rotulo').textContent = t === 'terreno' ? 'Área do lote (m²)' : t === 'apartamento' ? 'Área privativa (m²)' : t === 'sala' ? 'Área da sala (m²)' : 'Área construída (m²)';
     $('es-acab-campo').hidden = !MORAR.includes(t);
     $('es-terreno-campo').hidden = t !== 'casa' || c === 'inquilino';
     $('es-endereco-campo').hidden = c !== 'ponto'; $('es-predio-campo').hidden = t !== 'apartamento' || c === 'inquilino';
@@ -149,9 +153,9 @@
     const dados = Object.fromEntries(DADOS.filter((k) => !$('es-' + k).closest('.field').hidden).map((k) => [k, numero($('es-' + k).value)]).filter(([, v]) => v));
     if (c === 'ponto') dados.ramo = $('es-ramo').value.trim();
     // Quem vai morar não precisa do preço de venda; lote não tem aluguel. O resto usa os dois.
-    const quais = c === 'inquilino' ? bairros : tipo === 'terreno' ? ['venda'] : ['venda', 'aluguel'], principal = objetivo === 'alugar' ? 'aluguel' : 'venda';
+    const quais = c === 'inquilino' ? bairros : tipo === 'terreno' ? ['venda'] : tipo === 'sala' ? ['aluguel'] : ['venda', 'aluguel'], principal = objetivo === 'alugar' ? 'aluguel' : 'venda';
     busy = true; $('btn-es').disabled = true;
-    showSpinner(c === 'inquilino' ? `Procurando o mesmo imóvel para alugar em ${bairros.length === 1 ? h(bairro) : `${bairros.length} bairros`}…` : quais.length > 1 ? 'Procurando imóveis parecidos à venda e para alugar…' : 'Procurando lotes à venda…');
+    showSpinner(c === 'inquilino' ? `Procurando o mesmo imóvel para alugar em ${bairros.length === 1 ? h(bairro) : `${bairros.length} bairros`}…` : quais.length > 1 ? 'Procurando imóveis parecidos à venda e para alugar…' : tipo === 'sala' ? 'Procurando salas para alugar…' : 'Procurando lotes à venda…');
     try {
       const achados = {};
       const r = await Promise.allSettled(quais.map(async (f) => {
@@ -321,7 +325,7 @@
     trazido = { imovel: { ...im, finalidade: im.finalidade || 'venda' }, amostras: x.amostras };
     $('es-tipo').value = tipo; $('es-bairro').value = im.bairro || ''; $('es-area').value = area ? String(area).replace('.', ',') : '';
     $('es-terreno').value = tipo === 'casa' && im.area ? String(im.area).replace('.', ',') : ''; $('es-acabamento').value = im.acabamento || 'medio'; $('es-predio').value = tipo === 'apartamento' ? im.predio || im.endereco || '' : '';
-    marcar('es-classe', ['comercial', 'galpao'].includes(tipo) ? 'comercial' : 'residencial'); marcar('es-lado', 'dono');
+    marcar('es-classe', COMERCIAL.includes(tipo) ? 'comercial' : 'residencial'); marcar('es-lado', 'dono');
     marcar('es-objetivo', im.finalidade === 'aluguel' ? 'alugar' : 'vender');
     telaEstudo();
   }

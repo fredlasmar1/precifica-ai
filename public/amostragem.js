@@ -50,7 +50,7 @@
     lote.hidden = lote.disabled = aluga;
     if (aluga && $('am-tipo').value === 'terreno') $('am-tipo').value = 'casa';
     const sala = $('am-tipo').querySelector('[value=sala]');
-    sala.hidden = sala.disabled = !aluga;
+    sala.disabled = !aluga; sala.textContent = aluga ? 'Sala' : 'Sala (só aluguel)';
     if (!aluga && $('am-tipo').value === 'sala') $('am-tipo').value = 'comercial';
     $('btn-am').textContent = aluga ? 'Calcular o aluguel' : 'Calcular o valor';
     const t = $('am-tipo').value, terreno = t === 'terreno', modo = terreno ? 'terreno' : MORAR[t] ? 'morar' : 'construido';
@@ -425,7 +425,7 @@
       ${r.falta.length ? `<div class="px-aviso"><b>Para melhorar</b><ul class="px-list">${r.falta.map((f) => `<li>${h(f)}</li>`).join('')}</ul></div>` : ''}
       ${fora.length ? `<div class="am-fontes">${fora.map((f) => `${h(f.nome)}: ${h(f.motivo)}.`).join('<br>')}<br><button class="link" type="button" onclick="switchTab('fontes')">Ver fontes</button></div>` : ''}
       ${reuso()}
-      ${r.valor && r.valor.sugerido && im.partes.length < 2 && !(k && k.alvo === 'sala') ? '<button type="button" class="btn btn-sec am-salvar" onclick="ESTUDO.doPreco()">Fazer o estudo detalhado</button>' : ''}
+      ${r.valor && r.valor.sugerido && im.partes.length < 2 ? '<button type="button" class="btn btn-sec am-salvar" onclick="ESTUDO.doPreco()">Fazer o estudo detalhado</button>' : ''}
       ${contas(r)}
       ${papel(r)}
       ${formAberto ? formNovo() : `<button type="button" class="${r.cliente && r.cliente.pode ? 'btn btn-sec am-salvar' : 'btn-primary'} am-mais" onclick="AMOSTRAGEM.novo()">Incluir amostra à mão</button>`}
