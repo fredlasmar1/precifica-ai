@@ -72,7 +72,7 @@ function normBairro(b) {
   const s = String(b || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^a-z0-9 ]/g, ' ').replace(/\b(bairro|setor|st)\b/g, '').replace(/ i e ii( e iii)?\s*$/, '').replace(/\s+/g, ' ').trim();
   // "Polocentro l", "Polocentro 1ª Etapa" e "Polocentro l (2ª Etapa)": o mesmo galpão sai com os três.
-  return s === 'central' ? 'centro' : /^polocentro\b/.test(s) ? 'polocentro' : s.replace(/\bjayara\b/, 'jaiara').replace(/^jaiara$/, 'vila jaiara');
+  return s === 'central' ? 'centro' : /^polocentro\b/.test(s) ? 'polocentro' : s.replace(/\bjayara\b/, 'jaiara').replace(/^jaiara$/, 'vila jaiara').replace(/^jk$/, 'jk nova capital');
 }
 // Nome do bairro como a planta da Prefeitura escreve. Sem isso, "Vila Jaiara" caía em Nova Jaiara e "DAIA" em Jandaia.
 const OFICIAL = [[/^centro$/, 'Centro'], [/^(vila )?jaiara\b/, 'Vila Jayara'], [/^(daia|distrito agroindustrial)\b/, 'D.A.I.A'],
@@ -108,13 +108,13 @@ function limparAmostra(a, i, imovel) {
   const url = String(a.url || '').trim();
   return {
     id: String(a.id || `a${i + 1}`).slice(0, 40),
-    origem: ['manual', 'busca', 'portal', 'fechamento'].includes(a.origem) ? a.origem : 'manual',
+    origem: ['manual', 'busca', 'portal', 'fechamento', 'levantamento'].includes(a.origem) ? a.origem : 'manual',
     fonte: String(a.fonte || '').trim().slice(0, 80) || 'fonte não informada',
     url: /^https?:\/\//i.test(url) ? url.slice(0, 500) : null,
     data: a.data ? String(a.data).slice(0, 10) : null,
     titulo: String(a.titulo || '').trim().slice(0, 160),
     endereco: String(a.endereco || '').trim().slice(0, 160),
-    bairro: String(a.bairro || '').trim().slice(0, 80) || (a.origem === 'busca' ? '' : imovel.bairro),
+    bairro: String(a.bairro || '').trim().slice(0, 80) || (['busca', 'levantamento'].includes(a.origem) ? '' : imovel.bairro),
     cidade: String(a.cidade || '').trim().slice(0, 80) || imovel.cidade,
     // Um anúncio pode ser de venda ou aluguel, de terreno, de imóvel pronto ou dos dois.
     negocio: a.negocio === 'aluguel' ? 'aluguel' : 'venda',
@@ -392,7 +392,7 @@ function lerFrentes(b, im) {
 function lerPartes(b, folga) {
   return (Array.isArray(b.partes) ? b.partes : []).slice(0, 40).map((p) => {
     p = p && typeof p === 'object' ? p : {};
-    const uso = PESO[p.uso] || TIPOS[p.uso] ? p.uso : 'loja', area = num(p.area);
+    const uso = PESO[p.uso] || TIPOS[p.uso] || p.uso === 'sala' ? p.uso : 'loja', area = num(p.area);
     return {
       uso, area, nome: String(p.nome || '').trim().slice(0, 60) || NOME[uso],
       min: num(p.min) || area * (1 - folga), max: num(p.max) || area * (1 + folga),
@@ -424,6 +424,8 @@ function lerImovel(b = {}) {
   im.finalidade = b.finalidade === 'aluguel' ? 'aluguel' : 'venda';
   // Casa e apartamento têm a conta deles; o resto é imóvel comercial.
   im.residencial = (im.partes.find((p) => TIPOS[p.uso]) || {}).uso || null;
+  // Sala só tem conta de aluguel, e sozinha. Junto com loja, ela é andar.
+  if (im.partes.some((p) => p.uso === 'sala') && !(im.finalidade === 'aluguel' && im.partes.every((p) => p.uso === 'sala'))) im.partes.forEach((p) => { if (p.uso === 'sala') p.uso = im.finalidade === 'aluguel' ? 'andar' : 'loja'; });
   if (im.residencial) im.partes = im.partes.filter((p) => p.uso === im.residencial);
   if (im.residencial === 'apartamento') im.area = 0;
   im.acabamento = POSICAO[b.acabamento] ? b.acabamento : 'medio';

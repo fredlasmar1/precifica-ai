@@ -41,7 +41,7 @@ const ALUGUEL_ESPALHADO = 0.20;               // acima disso o valor do meio mud
 const ESPERA = { meses: 24, taxa: 0.12 };     // vender em partes demora: em média um ano, a 12%
 // CUB de Goiás, setembro de 2026 (Sinduscon-GO): CSL-8 normal e galpão industrial; cobertura leve é meio galpão.
 const CUSTO = { loja: 2219.73, andar: 2219.73, galpao: 1259.12, cobertura: 629.56 };
-const NOME = { casa: 'Casa', apartamento: 'Apartamento', loja: 'Loja térrea', andar: 'Andar de cima', galpao: 'Galpão', cobertura: 'Cobertura de carros' };
+const NOME = { casa: 'Casa', apartamento: 'Apartamento', loja: 'Loja térrea', sala: 'Sala', andar: 'Andar de cima', galpao: 'Galpão', cobertura: 'Cobertura de carros' };
 
 const passoDe = (v) => (v >= 5e6 ? 5e5 : v >= 1e6 ? 1e5 : 1e4);
 const redondo = (v) => Math.round(v / passoDe(v)) * passoDe(v);

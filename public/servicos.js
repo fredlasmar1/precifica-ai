@@ -17,6 +17,7 @@
   const TIPO = {
     casa: { nome: 'Casa', um: 'uma casa', uso: 'casa', area: 150, de: 'construído' }, apartamento: { nome: 'Apartamento', um: 'um apartamento', uso: 'apartamento', area: 75, de: 'privativo' },
     terreno: { nome: 'Lote', um: 'um lote', area: 360, de: 'de terreno' }, comercial: { nome: 'Loja', um: 'uma loja', uso: 'loja', area: 200, de: 'construído' }, galpao: { nome: 'Galpão', um: 'um galpão', uso: 'galpao', area: 500, de: 'construído' },
+    sala: { nome: 'Sala', um: 'uma sala', uso: 'sala', area: 40, de: 'da sala' },   // só no aluguel: não há conta de venda
   };
   const MORAR = ['casa', 'apartamento'];
   function imovelDe({ tipo, bairro, area, terreno, acabamento, finalidade, predio }) {
@@ -54,6 +55,9 @@
     const aluga = marcado('m2-finalidade') === 'aluguel', s = $('m2-tipo'), lote = s.querySelector('[value=terreno]');
     lote.hidden = lote.disabled = aluga;
     if (aluga && s.value === 'terreno') s.value = 'casa';
+    const sala = s.querySelector('[value=sala]');
+    sala.hidden = sala.disabled = !aluga;
+    if (!aluga && s.value === 'sala') s.value = 'comercial';
     $('m2-predio-campo').hidden = s.value !== 'apartamento';
     $('m2-area').placeholder = `Em branco, uso ${n0(TIPO[s.value].area)} m²`;
   }
@@ -64,7 +68,7 @@
     if (!bairro) { showError('Preencha o *bairro*.'); return; }
     const pedido = imovelDe({ tipo, bairro, area: informada || TIPO[tipo].area, finalidade, predio: $('m2-predio').value.trim() });
     busy = true; $('btn-m2').disabled = true;
-    showSpinner(`Procurando ${{ casa: 'casas', apartamento: 'apartamentos', terreno: 'lotes', comercial: 'lojas', galpao: 'galpões' }[tipo]} ${finalidade === 'aluguel' ? 'para alugar' : 'à venda'} em ${h(bairro)}…`);
+    showSpinner(`Procurando ${{ casa: 'casas', apartamento: 'apartamentos', terreno: 'lotes', comercial: 'lojas', galpao: 'galpões', sala: 'salas' }[tipo]} ${finalidade === 'aluguel' ? 'para alugar' : 'à venda'} em ${h(bairro)}…`);
     try {
       const { imovel: im, amostras } = await buscar(pedido), { resultado } = await chamar('/api/amostragem', { imovel: im, amostras });
       M = { im, amostras, r: resultado, informada };
@@ -89,7 +93,7 @@
       ${cliente.pode ? '<button type="button" class="btn-primary am-ir-pdf" onclick="VALOR_M2.copiar(this)">Enviar o texto pronto</button>' : ''}
       <p class="am-base">Conta feita com <b>${n} anúncios</b>${noBairro != null && noBairro < n ? `, ${noBairro} do bairro` : ''}, para ${t.um} de ${n0(area)} m²${medio}. ${tipoSemPredio(im) ? 'Com o nome do prédio ou a rua, o valor fica mais certo.' : informada ? '' : 'Com a área do imóvel, o valor fica mais certo.'}</p>
       ${ver}
-      <button type="button" class="sv-subir" onclick="ESTUDO.doM2()"><span><b>Fazer o estudo detalhado</b><small>Para quem vai comprar, vender ou alugar este imóvel</small></span><i aria-hidden="true">›</i></button>`);
+      ${im.tipo === 'sala' ? '' : '<button type="button" class="sv-subir" onclick="ESTUDO.doM2()"><span><b>Fazer o estudo detalhado</b><small>Para quem vai comprar, vender ou alugar este imóvel</small></span><i aria-hidden="true">›</i></button>'}`);
   }
 
   // ── Estudo detalhado ─────────────────────────────────────────────────────

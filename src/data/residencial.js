@@ -15,6 +15,7 @@
  * anúncios de lá. Em 29/12/2026, tirando um anúncio guardado de cada vez e tentando acertar o
  * preço dele pelos outros, o erro do meio caiu de 23% para 11% no aluguel de apartamento e de
  * 25% para 11% no de casa. No de loja ficou em 49%: nenhuma conta firma com tão poucos anúncios.
+ * Com o levantamento de aluguéis (levantamento.js) o de loja caiu para perto de um terço, e a sala ganhou conta própria.
  *
  * Módulo puro: não acessa rede nem banco.
  */
@@ -30,6 +31,7 @@ const TIPOS = {
 const ALVOS = {
   ...TIPOS,
   loja: { nome: 'Loja', um: 'loja', varios: 'lojas', artigo: 'as', min: 20 },
+  sala: { nome: 'Sala', um: 'sala', varios: 'salas', artigo: 'as', min: 10 },
   galpao: { nome: 'Galpão', um: 'galpão', varios: 'galpões', artigo: 'os', min: 60 },
 };
 const ALUGUEL_M2 = [2, 200];      // R$/m² por mês fora disso é erro de leitura
@@ -46,6 +48,7 @@ const LOTE = 1 / 4, LOTE_LIMITES = [0.8, 1.25];   // terreno maior vale mais, ma
 // Medido em 29/12/2026 nos anúncios guardados: casa e loja com o dobro da área pedem perto de 1,4 vez o aluguel, e não o dobro.
 const TAMANHO_ALUGUEL = { casa: 1 / 2, loja: 1 / 2 };
 const MIN_LUGAR = 3, PESO_BAIRRO = 1;             // apartamento: com três do mesmo prédio ou rua, eles dão o preço, e o bairro pesa como um a mais
+const PESO_CIDADE = 3;                            // comercial com três a sete do bairro: todos os de fora juntos pesam como três
 const VIZINHOS_LARGA = 0.35;                      // apartamento sem o prédio, loja e galpão variam mais: a faixa vai de 35 pontos abaixo a 35 acima
 const FOLGA_MIN = 0.10, FIRME = 0.15;             // faixa de até 15% para cada lado é preço firme
 const CASAS_PARA_CLIENTE = 12, TROCA = 0.08;      // para o preço de casa ir ao cliente
@@ -115,6 +118,7 @@ const alvoComRua = (im, lista) => !im.residencial && !im.pgv.porRua && lista.som
 /** O que comparar: o tipo de morar ou, no aluguel comercial, loja ou galpão, o que pesar mais. */
 function alvoDe(im) {
   if (im.residencial) return im.residencial;
+  if (im.partes.length && im.partes.every((p) => p.uso === 'sala')) return 'sala';
   const peso = { loja: 1, ...im.pesos }, de = (us) => im.partes.filter((p) => us.includes(p.uso)).reduce((s, p) => s + p.area * peso[p.uso], 0);
   return de(['galpao']) > de(['loja', 'andar']) ? 'galpao' : 'loja';
 }
@@ -128,7 +132,7 @@ function alvoDe(im) {
 function valorarResidencial(im, vendas, terreno) {
   const tipo = alvoDe(im), t = ALVOS[tipo], comercial = !TIPOS[tipo], alugar = im.finalidade === 'aluguel', bruta = im.partes.reduce((s, p) => s + p.area, 0);
   // No comercial, andar de cima e galpão valem menos que loja: a conta usa a área equivalente.
-  const peso = { loja: 1, ...im.pesos }, pesoDe = (p) => (comercial ? peso[p.uso] / peso[tipo] : 1), equivalente = im.partes.reduce((s, p) => s + p.area * pesoDe(p), 0);
+  const peso = { loja: 1, sala: 1, ...im.pesos }, pesoDe = (p) => (comercial ? peso[p.uso] / peso[tipo] : 1), equivalente = im.partes.reduce((s, p) => s + p.area * pesoDe(p), 0);
   const redondo = alugar ? arredondarAluguel : arredondar, m2Redondo = (v) => (alugar ? Math.round(v * 100) / 100 : Math.round(v));
   const alvo = { ...im, bruta, equivalente }, fora = [], servem = [];
   for (const a of vendas) {
@@ -162,10 +166,16 @@ function valorarResidencial(im, vendas, terreno) {
     dentro.sort((x, y) => x.exato - y.exato);
     fora.splice(0, fora.length, ...fora.filter((a) => !lugar.some((x) => x.id === a.id)));
   }
+  // Comercial com poucas ofertas no bairro usa a cidade, mas dezenas de fora não podem calar as de lá: juntas, valem por PESO_CIDADE anúncios.
+  const daqui = comercial ? dentro.filter((a) => a.nivel === 0) : [];
+  if (daqui.length >= MIN_LUGAR && daqui.length < dentro.length) {
+    const v = daqui.map((a) => a.exato).sort((x, y) => x - y), m2 = (mediana(v) * v.length + c.m2 * PESO_CIDADE) / (v.length + PESO_CIDADE), baixo = Math.min(c.baixo * m2 / c.m2, naFila(v, 0.25)), alto = Math.max(c.alto * m2 / c.m2, naFila(v, 0.75));
+    Object.assign(c, { m2, baixo, alto, folga: Math.max(1 - baixo / m2, alto / m2 - 1), doBairro: v.length });
+  }
   const n = dentro.length, noBairro = dentro.filter((a) => a.nivel === 0).length;
   const proximas = dentro.filter((a) => a.nivel === 0 && a.construida >= equivalente / PORTE_PROXIMO && a.construida <= equivalente * PORTE_PROXIMO), so = conta(proximas, im.acabamento);
   const saida = {
-    residencial: im.residencial, alvo: tipo, nomes: t, acabamento: im.acabamento, lugar: { n: lugar.length, achados: achados.length, digitou }, bruta, usoBase: tipo, n, noBairro, k: 1, amostras: dentro, alargou: dentro.some((a) => a.nivel) ? 1 : 0,
+    residencial: im.residencial, alvo: tipo, nomes: t, acabamento: im.acabamento, lugar: { n: lugar.length, achados: achados.length, digitou }, doBairro: (c && c.doBairro) || 0, bruta, usoBase: tipo, n, noBairro, k: 1, amostras: dentro, alargou: dentro.some((a) => a.nivel) ? 1 : 0,
     partes: im.partes.map((p) => ({ ...p, equivalente: p.area * pesoDe(p), peso: pesoDe(p), aluguel: null })),
     prontos: c && n >= MIN_FAIXA ? { m2: c.m2, valor: c.m2 * equivalente, equivalente, margem: c.folga } : null,
     aluguel: null, alugueisLidos: [], aluguelSolto: null, sobraM2: 0, sobra: 0, custo: null, terrenoManda: false, porParte: null, maisArea: null, dif: null, fora,
@@ -203,7 +213,7 @@ function valorarResidencial(im, vendas, terreno) {
 function passosResidencial(c, im) {
   if (!c.prontos) return [];
   const t = c.nomes, alugar = im.finalidade === 'aluguel', plural = t.varios.replace(/^./, (x) => x.toUpperCase()), eq = c.prontos.equivalente, onde = { simples: 'no quarto mais barato', medio: 'no meio', alto: 'no quarto mais caro' }[c.acabamento];
-  const l = [{ nome: `${plural} ${alugar ? 'para alugar' : 'à venda'}`, valor: c.prontos.valor, como: `${c.n} ofertas de tamanho parecido, ajustadas para negociação${c.residencial || c.alvo === 'galpao' ? '' : ', local'} e tamanho. ${c.lugar.n ? `Valor do meio dos ${c.lugar.n} do mesmo prédio ou rua, com peso pequeno do bairro:` : `${c.residencial ? `Acabamento ${NOME_ACABAMENTO[c.acabamento]}, ${onde}` : 'Valor do meio'} da fila:`} R$ ${porM2(c.prontos.m2)} por m², vezes ${n0(eq)} m²${Math.round(eq) === Math.round(c.bruta) ? '' : ' equivalentes'}.` }];
+  const l = [{ nome: `${plural} ${alugar ? 'para alugar' : 'à venda'}`, valor: c.prontos.valor, como: `${c.n} ofertas de tamanho parecido, ajustadas para negociação${c.residencial || c.alvo === 'galpao' ? '' : ', local'} e tamanho. ${c.lugar.n ? `Valor do meio dos ${c.lugar.n} do mesmo prédio ou rua, com peso pequeno do bairro:` : `${c.residencial ? `Acabamento ${NOME_ACABAMENTO[c.acabamento]}, ${onde}` : 'Valor do meio'} da fila${c.doBairro ? `, com mais peso para ${t.artigo} ${c.doBairro} do bairro` : ''}:`} R$ ${porM2(c.prontos.m2)} por m², vezes ${n0(eq)} m²${Math.round(eq) === Math.round(c.bruta) ? '' : ' equivalentes'}.` }];
   if (c.valor && c.valor.sugerido) l.push({ nome: alugar ? 'Aluguel de referência' : 'Preço de referência', valor: c.valor.sugerido, fim: true, como: c.terrenoManda ? 'O terreno vazio vale mais que a casa como está. Então o valor é o do terreno.' : `Sai das ofertas de ${t.um}${c.alargou ? ' do bairro e dos vizinhos' : ' do bairro'}.` });
   return l;
 }

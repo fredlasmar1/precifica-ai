@@ -46,6 +46,30 @@ router.get('/amostragem/buscas/:id', async (req, res) => {
   } catch (err) { console.error('[Amostragem] busca guardada:', err.message); res.status(500).json({ error: 'Não consegui abrir essa busca.' }); }
 });
 
+/** Levantamentos de aluguel: pôr no app, ver e tirar. A tela é /levantamentos.html. */
+router.get('/levantamentos', async (req, res) => {
+  try { res.json({ dias: require('../data/levantamento').DIAS, lista: await require('../data/database').listarLevantamentos() }); }
+  catch (err) { console.error('[Levantamento] lista:', err.message); res.status(500).json({ error: 'Não consegui abrir os levantamentos.' }); }
+});
+router.post('/levantamentos', async (req, res) => {
+  const { ler, podeEntrar } = require('../data/levantamento'), l = ler((req.body || {}).arquivo);
+  if (l.erro) return res.status(400).json({ error: l.erro });
+  if (!podeEntrar(l.assinatura, require('../auth').temSenha())) return res.status(403).json({ error: 'Sem senha no app, só entra o arquivo conferido na publicação. Crie a senha para enviar outra lista.' });
+  try {
+    const novo = await require('../data/database').salvarLevantamento(l);
+    res.json({ ok: true, novo: !!novo, anuncios: l.anuncios.length });
+  } catch (err) { console.error('[Levantamento] guardar:', err.message); res.status(500).json({ error: 'Não consegui guardar. Nada entrou no app.' }); }
+});
+router.delete('/levantamentos/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647) return res.status(400).json({ error: 'Levantamento inválido.' });
+  try {
+    const r = await require('../data/database').apagarLevantamento(id);
+    if (!r) return res.status(404).json({ error: 'Esse levantamento já não está no app.' });
+    res.json({ ok: true });
+  } catch (err) { console.error('[Levantamento] tirar:', err.message); res.status(500).json({ error: 'Não consegui tirar agora.' }); }
+});
+
 /** Calcula com a lista que está na tela. `salvar: true` guarda no Histórico. */
 router.post('/amostragem', async (req, res) => {
   const b = req.body || {};

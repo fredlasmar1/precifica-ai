@@ -302,6 +302,20 @@ async function inicializar() {
       )
     `);
     await pool.query(`CREATE INDEX IF NOT EXISTS amostragem_buscas_data ON amostragem_buscas (criado_em DESC)`);
+
+    // ─── levantamentos: listas de aluguéis lidas fora do app (levantamento.js) ──
+    // Uma linha por arquivo. Apagar a linha tira todos os anúncios dela da conta.
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS levantamentos (
+        id SERIAL PRIMARY KEY,
+        criado_em TIMESTAMP DEFAULT NOW(),
+        assinatura TEXT NOT NULL UNIQUE,
+        nome TEXT NOT NULL,
+        cidade TEXT NOT NULL,
+        lido_em DATE NOT NULL,
+        anuncios JSONB NOT NULL
+      )
+    `);
     console.log('[DB] Tabelas inicializadas com sucesso');
   } catch (err) {
     console.error('[DB] Erro ao inicializar:', err.message);
@@ -814,12 +828,32 @@ async function buscasRecentes(cidade, dias = 30, limite = 80) {
      WHERE LOWER(cidade) = LOWER($1) AND custo_usd IS DISTINCT FROM 0 AND criado_em > NOW() - ($2 || ' days')::INTERVAL ORDER BY criado_em DESC LIMIT $3`, [cidade, String(dias), limite]);
   return r.rows;
 }
+/** Levantamentos de aluguel. O mesmo arquivo enviado duas vezes não entra de novo: volta null. */
+async function salvarLevantamento({ assinatura, nome, cidade, lidoEm, anuncios }) {
+  const r = await pool.query(
+    `INSERT INTO levantamentos (assinatura, nome, cidade, lido_em, anuncios) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (assinatura) DO NOTHING RETURNING id`,
+    [assinatura, nome, cidade, lidoEm, JSON.stringify(anuncios)]);
+  return r.rows[0] || null;
+}
+async function listarLevantamentos() {
+  const r = await pool.query(`SELECT id, nome, cidade, to_char(lido_em, 'YYYY-MM-DD') AS lido_em, jsonb_array_length(anuncios) AS anuncios FROM levantamentos ORDER BY lido_em DESC, id DESC`);
+  return r.rows;
+}
+async function levantamentosAtivos(cidade, dias = 30) {
+  const r = await pool.query(`SELECT anuncios FROM levantamentos WHERE LOWER(cidade) = LOWER($1) AND lido_em >= CURRENT_DATE - $2::int ORDER BY lido_em DESC, id DESC LIMIT 5`, [cidade, dias]);
+  return r.rows;
+}
+async function apagarLevantamento(id) {
+  const r = await pool.query(`DELETE FROM levantamentos WHERE id = $1 RETURNING id, nome`, [id]);
+  return r.rows[0] || null;
+}
 async function abrirBuscaAmostras(id) {
   const r = await pool.query(`SELECT id, criado_em, imovel, amostras, fontes FROM amostragem_buscas WHERE id = $1`, [id]);
   return r.rows[0] || null;
 }
 
 module.exports = {
+  salvarLevantamento, listarLevantamentos, levantamentosAtivos, apagarLevantamento,
   salvarBuscaAmostras, listarBuscasAmostras, abrirBuscaAmostras, buscasRecentes,
   salvarFechamento, buscarFechamentos, listarFechamentos, placarFechamentos, apagarFechamento,
   buscarPontosVagos, marcarPontoContatado,

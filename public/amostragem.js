@@ -20,7 +20,7 @@
   const MORAR = { casa: ['casa', 'casas'], apartamento: ['apartamento', 'apartamentos'] };
   // Todo aluguel, e a venda de casa e apartamento, saem da fila de anúncios do mesmo tipo.
   const alugando = (im) => im.finalidade === 'aluguel';
-  const conjunto = (tipo) => (tipo === 'galpao' ? 'comercial' : tipo);
+  const conjunto = (tipo) => (tipo === 'galpao' || tipo === 'sala' ? 'comercial' : tipo);
 
   // Aceita "4.900,50", "4900.5" e "4900".
   function numero(t) {
@@ -42,12 +42,16 @@
     ['am-desconto', 'descontoOferta', 'pct'], ['am-ajuste', 'ajusteImovel', 'pct'], ['am-ajuste-motivo', 'ajusteMotivo', 'texto'], ['am-sem-rua', 'pgvSemRua', 'num'],
     ['am-c-resta', 'restaConstrucao', 'pct'], ['am-aluguel', 'aluguel', 'num'], ['am-vacancia', 'vacancia', 'pct'], ['am-taxa', 'taxa', 'pct'],
     ['am-folga', 'folga', 'pct'], ['am-p-andar', 'pesoAndar', 'pct'], ['am-p-galpao', 'pesoGalpao', 'pct'], ['am-p-cobertura', 'pesoCobertura', 'pct']];
-  const USOS = [['loja', 'Loja ou térreo'], ['andar', 'Andar de cima'], ['galpao', 'Galpão ou ginásio'], ['cobertura', 'Cobertura de carros']];
+  // Sala só tem conta de aluguel.
+  const USOS = [['loja', 'Loja ou térreo'], ['sala', 'Sala'], ['andar', 'Andar de cima'], ['galpao', 'Galpão ou ginásio'], ['cobertura', 'Cobertura de carros']];
 
   function tipoTela(trocou) {
     const aluga = $('am-finalidade').value === 'aluguel', lote = $('am-tipo').querySelector('[value=terreno]');
     lote.hidden = lote.disabled = aluga;
     if (aluga && $('am-tipo').value === 'terreno') $('am-tipo').value = 'casa';
+    const sala = $('am-tipo').querySelector('[value=sala]');
+    sala.hidden = sala.disabled = !aluga;
+    if (!aluga && $('am-tipo').value === 'sala') $('am-tipo').value = 'comercial';
     $('btn-am').textContent = aluga ? 'Calcular o aluguel' : 'Calcular o valor';
     const t = $('am-tipo').value, terreno = t === 'terreno', modo = terreno ? 'terreno' : MORAR[t] ? 'morar' : 'construido';
     $('am-pred').hidden = modo !== 'construido';
@@ -61,7 +65,8 @@
     $('am-frentes').querySelectorAll('[data-rua]').forEach((l) => { l.textContent = rotuloRua(); });
     // A primeira parte acompanha o tipo enquanto for a única.
     const us = $('am-partes').querySelectorAll('[data-p=uso]');
-    if (trocou === true && modo === 'construido' && us.length === 1) us[0].value = t === 'galpao' ? 'galpao' : 'loja';
+    if (trocou === true && modo === 'construido' && us.length === 1) us[0].value = t === 'galpao' || t === 'sala' ? t : 'loja';
+    $('am-partes').querySelectorAll('[value=sala]').forEach((o) => { o.hidden = o.disabled = t !== 'sala'; if (o.disabled && o.selected) o.parentNode.value = 'loja'; });
   }
 
   const dec = (v) => (v ? h(String(v).replace('.', ',')) : '');
@@ -82,7 +87,7 @@
     return d;
   }
   const porFrentes = (lista) => $('am-frentes').replaceChildren(...(lista && lista.length ? lista : [{}]).map(linhaFrente));
-  const porPartes = (lista) => $('am-partes').replaceChildren(...(lista && lista.length ? lista : [{ uso: $('am-tipo').value === 'galpao' ? 'galpao' : 'loja' }]).map(linhaParte));
+  const porPartes = (lista) => $('am-partes').replaceChildren(...(lista && lista.length ? lista : [{ uso: ['galpao', 'sala'].includes($('am-tipo').value) ? $('am-tipo').value : 'loja' }]).map(linhaParte));
   const lerFrentes = () => [...$('am-frentes').children].map((d) => ({
     rua: d.querySelector('[data-f=rua]').value.trim(), medida: numero(d.querySelector('[data-f=medida]').value),
   })).filter((f) => f.rua);
@@ -242,7 +247,7 @@
     // Pontos que se cobririam sobem ou descem uma linha. 3,6% é a largura de um ponto na tela do celular.
     const linhas = [], pts = l.map((m) => { const p = x(m); let i = linhas.findIndex((u) => p - u >= 3.6); if (i < 0) i = linhas.length; linhas[i] = p; return [p, i]; });
     const alto = Math.max(34, linhas.length * 12 + 12), y = (i) => alto / 2 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 12;
-    const nome = k ? { casa: 'uma casa', apartamento: 'um apartamento', loja: 'uma loja', galpao: 'um galpão' }[k.alvo] : 'um terreno', aluga = alugando(im), p = (n) => n.toFixed(1) + '%';
+    const nome = k ? { casa: 'uma casa', apartamento: 'um apartamento', loja: 'uma loja', sala: 'uma sala', galpao: 'um galpão' }[k.alvo] : 'um terreno', aluga = alugando(im), p = (n) => n.toFixed(1) + '%';
     return `<div class="am-fila" role="img" aria-label="${l.length} anúncios usados, de ${m2De(l[0])} a ${m2De(l[l.length - 1])} por m². Este imóvel ficou em ${m2De(aqui)}.">
       <div class="campo" style="height:${alto}px"><i class="faixa" style="left:${p(x(de))};right:${p(100 - x(ate))}"></i>${pts.map(([q, i]) => `<i class="pt" style="left:${p(q)};top:${y(i)}px"></i>`).join('')}<i class="aqui" style="left:${p(x(aqui))}"></i></div>
       <div class="am-eixo"><span>${m2De(ini)}/m²</span><b style="left:${p(Math.min(64, Math.max(36, x(aqui))))}">este imóvel</b><span>${m2De(fim)}/m²</span></div></div>
@@ -420,7 +425,7 @@
       ${r.falta.length ? `<div class="px-aviso"><b>Para melhorar</b><ul class="px-list">${r.falta.map((f) => `<li>${h(f)}</li>`).join('')}</ul></div>` : ''}
       ${fora.length ? `<div class="am-fontes">${fora.map((f) => `${h(f.nome)}: ${h(f.motivo)}.`).join('<br>')}<br><button class="link" type="button" onclick="switchTab('fontes')">Ver fontes</button></div>` : ''}
       ${reuso()}
-      ${r.valor && r.valor.sugerido && im.partes.length < 2 ? '<button type="button" class="btn btn-sec am-salvar" onclick="ESTUDO.doPreco()">Fazer o estudo detalhado</button>' : ''}
+      ${r.valor && r.valor.sugerido && im.partes.length < 2 && !(k && k.alvo === 'sala') ? '<button type="button" class="btn btn-sec am-salvar" onclick="ESTUDO.doPreco()">Fazer o estudo detalhado</button>' : ''}
       ${contas(r)}
       ${papel(r)}
       ${formAberto ? formNovo() : `<button type="button" class="${r.cliente && r.cliente.pode ? 'btn btn-sec am-salvar' : 'btn-primary'} am-mais" onclick="AMOSTRAGEM.novo()">Incluir amostra à mão</button>`}
