@@ -52,6 +52,7 @@ function conteudo(r) {
   if (morar) {
     resumo.push(`**Comparamos ${plural(k.n, morar.um, morar.varios)} ${aluga ? 'para alugar' : 'à venda'}.** São de tamanho parecido, ${k.alargou ? (k.residencial ? 'no bairro e nos vizinhos' : 'no bairro e em outros da cidade') : 'no mesmo bairro'}.`);
     if (k.prontos && !k.residencial) resumo.push(`**O ponto pesa.** Ofertas parecidas pedem de ${rsM2(k.espalha.baixo)} a ${rsM2(k.espalha.alto)} por m², por mês.`);
+    else if (k.prontos && k.lugar.n) resumo.push(`**O prédio pesa.** O valor vem de ${k.lugar.n} ofertas do mesmo prédio ou da mesma rua, de ${rsM2(k.espalha.baixo)} a ${rsM2(k.espalha.alto)} por m²${aluga ? ', por mês' : ''}.`);
     else if (k.prontos) resumo.push(`**O acabamento pesa.** Consideramos acabamento ${{ simples: 'simples ou antigo', medio: 'médio', alto: 'novo ou de alto padrão' }[k.acabamento]}. Ofertas parecidas pedem de ${rsM2(k.espalha.baixo)} a ${rsM2(k.espalha.alto)} por m²${aluga ? ', por mês' : ''}.`);
     if (aluga) resumo.push('**É o aluguel por mês.** Condomínio e IPTU ficam de fora.');
   } else if (k && !k.terrenoManda) {
