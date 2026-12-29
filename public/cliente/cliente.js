@@ -47,16 +47,16 @@
     const c = EU.cliente, gratis = !c || c.gratis, a = rascunho.servico === 'm2' ? rascunho : {};
     tela(`<h1 tabindex="-1">Quanto vale o m² do seu imóvel?</h1><p class="sub">${gratis ? 'A primeira consulta é grátis.' : `Cada consulta custa ${reais(EU.precos.m2)}. Só paga se acharmos o preço.`}</p>`,
       `<form id="f" novalidate>${seg('fin', 'Quero saber o preço de', [['venda', 'Venda'], ['aluguel', 'Aluguel']], a.finalidade || 'venda')}
-        ${selecao('tipo', 'O que é', TIPOS, a.tipo || 'casa')}${campo('bairro', 'Bairro em Anápolis', { texto: 1, max: 60, ex: 'Ex: Jardim Europa' })}
+        ${selecao('tipo', 'O que é', TIPOS, a.tipo || 'casa')}${campo('bairro', 'Bairro em Anápolis', { texto: 1, max: 60, ex: 'Ex: Jardim Europa' })}${campo('predio', 'Prédio ou rua', { op: 1, texto: 1, max: 80, ex: 'Nome do prédio' })}
         <div class="dois">${campo('area', 'Área (m²)', { ex: 'Ex: 150' })}${selecao('acabamento', 'Acabamento', ACABA, a.acabamento || 'medio')}</div>
         <div class="erro" role="alert"></div><button type="submit">Consultar</button></form>
       <h2>Precisa decidir?</h2><p class="nota" style="margin:-4px 0 12px">O estudo responde com a conta inteira, conferida por um corretor da Bens.</p>
       <a class="leva" href="#/estudo/casa/comprar"><span><b>Estudo residencial</b><small>Comprar, vender ou alugar casa, apartamento ou lote</small></span><strong>${reais(EU.precos.residencial)}</strong></a>
       <a class="leva" href="#/estudo/comercial/ponto"><span><b>Estudo comercial</b><small>Comprar, vender ou alugar loja ou galpão</small></span><strong>${reais(EU.precos.comercial)}</strong></a>`);
-    const f = $('f'), ajusta = () => { const t = $('tipo').value, lote = $('tipo').querySelector('[value=terreno]'), aluga = marcado(f, 'fin') === 'aluguel'; lote.hidden = lote.disabled = aluga; if (aluga && t === 'terreno') $('tipo').value = 'casa'; f.querySelector('[data-c=acabamento]').hidden = !['casa', 'apartamento'].includes($('tipo').value); f.querySelector('[for=area]').textContent = rotuloArea($('tipo').value); };
-    $('bairro').value = a.bairro || ''; $('area').value = a.area ? String(a.area).replace('.', ',') : '';
+    const f = $('f'), ajusta = () => { const t = $('tipo').value, lote = $('tipo').querySelector('[value=terreno]'), aluga = marcado(f, 'fin') === 'aluguel'; lote.hidden = lote.disabled = aluga; if (aluga && t === 'terreno') $('tipo').value = 'casa'; f.querySelector('[data-c=acabamento]').hidden = !['casa', 'apartamento'].includes($('tipo').value); f.querySelector('[data-c=predio]').hidden = $('tipo').value !== 'apartamento'; f.querySelector('[for=area]').textContent = rotuloArea($('tipo').value); };
+    $('bairro').value = a.bairro || ''; $('predio').value = a.predio || ''; $('area').value = a.area ? String(a.area).replace('.', ',') : '';
     f.addEventListener('change', ajusta); ajusta();
-    ligar(f, 'Consultando', () => pedir({ servico: 'm2', finalidade: marcado(f, 'fin'), tipo: $('tipo').value, bairro: $('bairro').value.trim(), area: numero($('area').value), acabamento: $('acabamento').value }));
+    ligar(f, 'Consultando', () => pedir({ servico: 'm2', finalidade: marcado(f, 'fin'), tipo: $('tipo').value, bairro: $('bairro').value.trim(), area: numero($('area').value), acabamento: $('acabamento').value, predio: $('tipo').value === 'apartamento' ? $('predio').value.trim() : '' }));
   }
   /** Manda o pedido; sem WhatsApp confirmado, guarda e vai confirmar primeiro. */
   async function pedir(p) {
@@ -81,7 +81,7 @@
       `<form id="f" novalidate>${selecao('tipo', 'O imóvel é', tipos, tipo0)}${seg('obj', 'Quero saber se vale', objetivos, obj0)}
         <div data-c="lado">${seg('lado', 'Nesse aluguel, eu sou', [['inquilino', 'Quem vai morar'], ['dono', 'O dono']], a.lado || 'inquilino')}</div>
         ${seg('pessoa', 'O estudo é para', [['pf', 'Mim'], ['pj', 'Minha empresa']], a.pessoa || (com ? 'pj' : 'pf'))}
-        ${campo('bairro', 'Bairro em Anápolis', { texto: 1, max: 260, ex: 'Ex: ' + (com ? 'Centro' : 'Jardim Europa') })}
+        ${campo('bairro', 'Bairro em Anápolis', { texto: 1, max: 260, ex: 'Ex: ' + (com ? 'Centro' : 'Jardim Europa') })}${campo('predio', 'Prédio ou rua', { op: 1, texto: 1, max: 80, ex: 'Nome do prédio' })}
         <div class="dois">${campo('area', 'Área (m²)')}${selecao('acabamento', 'Acabamento', ACABA, a.acabamento || 'medio')}${campo('terreno', 'Terreno (m²)', { ex: 'Se souber' })}</div>
         <div id="mais"></div><div class="erro" role="alert"></div><button type="submit">Procurar os preços</button></form>
       <p class="nota">Primeiro o app procura os preços. Se forem firmes, aparece o Pix. Depois um corretor confere e o estudo chega aqui, com o PDF.</p>`);
@@ -92,7 +92,7 @@
       if (e && e.target.id === 'tipo' && (e.target.value === 'terreno') !== (objetivos.length === 2)) { rascunho = ler(); location.hash = `#/estudo/${rascunho.tipo}/${rascunho.objetivo}`; return; }
       const c = caso(), t = $('tipo').value;
       f.querySelector('[data-c=lado]').hidden = com || marcado(f, 'obj') !== 'alugar';
-      f.querySelector('[data-c=acabamento]').hidden = !['casa', 'apartamento'].includes(t); f.querySelector('[data-c=terreno]').hidden = t !== 'casa' || c === 'inquilino';
+      f.querySelector('[data-c=acabamento]').hidden = !['casa', 'apartamento'].includes(t); f.querySelector('[data-c=terreno]').hidden = t !== 'casa' || c === 'inquilino'; f.querySelector('[data-c=predio]').hidden = t !== 'apartamento' || c === 'inquilino';
       f.querySelector('[for=area]').textContent = rotuloArea(t); f.querySelector('[for=bairro]').innerHTML = c === 'inquilino' ? 'Bairros para comparar <span class="op">Até quatro, com vírgula</span>' : 'Bairro em Anápolis';
       const chave = c + (t === 'terreno');
       if (chave === ultimo) return;
@@ -101,18 +101,18 @@
       $('mais').innerHTML = `<div style="display:grid;gap:16px">${lista(precisa)}${usa.length ? `<p class="nota" style="margin:4px 0 0">Quanto mais você souber, mais completa a resposta.</p>${lista(usa, 1)}` : ''}</div>`;
       Object.entries(valores).forEach(([k, v]) => { if (v && $(k)) $(k).value = typeof v === 'number' ? String(v).replace('.', ',') : v; });
     };
-    $('bairro').value = a.bairro || ''; $('area').value = a.area ? String(a.area).replace('.', ',') : ''; $('terreno').value = a.terreno ? String(a.terreno).replace('.', ',') : '';
+    $('bairro').value = a.bairro || ''; $('predio').value = a.predio || ''; $('area').value = a.area ? String(a.area).replace('.', ',') : ''; $('terreno').value = a.terreno ? String(a.terreno).replace('.', ',') : '';
     f.addEventListener('change', ajusta); ajusta();
     ligar(f, 'Procurando', () => {
       const p = ler(), c = caso(), dados = p.dados;
       const falta = PEDE[c][0].find((k) => !dados[k]);
-      if (p.bairro && p.area && falta) throw new Error(`Preencha: ${CAMPO[falta][0].replace(' (R$)', '').toLowerCase()}.`);
+      if (p.bairro && p.area && falta) throw new Error({ pedido: 'Escreva quanto pedem pela compra.', aluguelPedido: 'Escreva quanto pedem de aluguel.', ramo: 'Escreva o ramo do negócio.' }[falta]);
       return pedir(p);
     });
     function ler() {
       const dados = {}, c = caso();
       [...PEDE[c][0], ...PEDE[c][1]].forEach((k) => { if (!$(k) || k === 'endereco') return; const v = k === 'ramo' ? $(k).value.trim() : numero($(k).value); if (v) dados[k] = v; });
-      return { servico: 'estudo', tipo: $('tipo').value, objetivo: marcado(f, 'obj'), lado: marcado(f, 'lado'), pessoa: marcado(f, 'pessoa'), bairro: $('bairro').value.trim(), area: numero($('area').value), terreno: $('terreno').closest('[hidden]') ? 0 : numero($('terreno').value), acabamento: $('acabamento').value, endereco: $('endereco') ? $('endereco').value.trim() : '', dados };
+      return { servico: 'estudo', tipo: $('tipo').value, objetivo: marcado(f, 'obj'), lado: marcado(f, 'lado'), pessoa: marcado(f, 'pessoa'), bairro: $('bairro').value.trim(), area: numero($('area').value), terreno: $('terreno').closest('[hidden]') ? 0 : numero($('terreno').value), acabamento: $('acabamento').value, predio: $('predio').value.trim(), endereco: $('endereco') ? $('endereco').value.trim() : '', dados };
     }
   }
 
@@ -168,6 +168,7 @@
     }
     if (p.status === 'aguardando_pix') { cobrar(p, onde); return; }
     if (p.status === 'em_conferencia') { tela(`<h1 tabindex="-1">Pagamento recebido</h1><p class="sub">${h(p.titulo)}</p>`, `<p>Um corretor da Bens está conferindo o seu estudo. Ele aparece em Minhas consultas quando ficar pronto.</p><p class="nota">${onde}</p><div class="pilha"><a class="bt" href="#/minhas">Minhas consultas</a><a class="bt alt" href="${ZAP}" target="_blank" rel="noopener">Falar com a Bens</a></div>`); return; }
+    if (p.gratis && EU.cliente) EU.cliente.gratis = false;
     if (p.servico === 'm2') valor(p); else resposta(p);
   }
   function cobrar(p, onde) {

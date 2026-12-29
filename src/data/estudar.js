@@ -18,10 +18,10 @@ const numero = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 
 const frase = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
 
 /** O imóvel no formato da amostragem, igual ao que servicos.js monta na tela. */
-function imovelDe({ tipo, bairro, area, terreno, acabamento, finalidade }) {
+function imovelDe({ tipo, bairro, area, terreno, acabamento, finalidade, predio }) {
   const t = TIPO[tipo];
   return { cidade: 'Anápolis', bairro, tipo, finalidade, area: tipo === 'terreno' ? area : tipo === 'apartamento' || finalidade === 'aluguel' ? 0 : terreno || 0, frentes: [], endereco: '',
-    partes: t.uso ? [{ nome: '', uso: t.uso, area }] : [], ...(MORAR.includes(tipo) ? { acabamento: ['simples', 'medio', 'alto'].includes(acabamento) ? acabamento : 'medio' } : {}) };
+    partes: t.uso ? [{ nome: '', uso: t.uso, area }] : [], ...(MORAR.includes(tipo) ? { acabamento: ['simples', 'medio', 'alto'].includes(acabamento) ? acabamento : 'medio' } : {}), ...(tipo === 'apartamento' && frase(predio, 80) ? { predio: frase(predio, 80) } : {}) };
 }
 
 /** Uma busca. O que o app leu nos últimos 30 dias volta sem gasto. */
@@ -70,7 +70,7 @@ async function refazer(bruto, { selic = null } = {}) {
   if (estudo.erro) return { erro: estudo.erro };
   const base = (corpo.venda || corpo.aluguel || corpo.bairros[0] || {}).imovel || {}, tipo = base.tipo in TIPO ? base.tipo : 'casa', area = tipo === 'terreno' ? numero(base.area) : (base.partes || []).reduce((t, p) => t + numero(p.area), 0);
   const nomes = corpo.bairros.length ? corpo.bairros.map((x) => frase(x.imovel.bairro, 80)) : [frase(base.bairro, 80)];
-  return { corpo, estudo, resultados: corpo.bairros.length ? bairros.map((x) => x.aluguel) : [venda, aluguel], imovel: { tipo, area, bairros: nomes, cidade: base.cidade || 'Anápolis', endereco: corpo.endereco || frase(base.endereco, 120) },
+  return { corpo, estudo, resultados: corpo.bairros.length ? bairros.map((x) => x.aluguel) : [venda, aluguel], imovel: { tipo, area, bairros: nomes, cidade: base.cidade || 'Anápolis', endereco: corpo.endereco || frase(base.endereco || base.predio, 120) },
     titulo: `${estudo.titulo || 'Estudo'}: ${TIPO[tipo].nome.toLowerCase()} de ${Math.round(area).toLocaleString('pt-BR')} m²` };
 }
 

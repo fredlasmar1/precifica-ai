@@ -58,16 +58,18 @@
     document.querySelectorAll('#pane-amostragem [data-am]').forEach((d) => { d.hidden = !d.dataset.am.split(' ').includes(modo); });
     document.querySelectorAll('#pane-amostragem [data-so-venda]').forEach((d) => { d.hidden = aluga || (!!d.dataset.am && !d.dataset.am.split(' ').includes(modo)); });
     if (trocou === true && doc.construcao === 'pergunta') { doc.construcao = 'ok'; desenharConferir(); }
+    $('am-frentes').querySelectorAll('[data-rua]').forEach((l) => { l.textContent = rotuloRua(); });
     // A primeira parte acompanha o tipo enquanto for a única.
     const us = $('am-partes').querySelectorAll('[data-p=uso]');
     if (trocou === true && modo === 'construido' && us.length === 1) us[0].value = t === 'galpao' ? 'galpao' : 'loja';
   }
 
   const dec = (v) => (v ? h(String(v).replace('.', ',')) : '');
+  const rotuloRua = () => ($('am-tipo').value === 'apartamento' ? 'Prédio ou rua' : 'Rua');
   function linhaFrente(f = {}) {
     const d = document.createElement('div');
     d.className = 'row am-frente';
-    d.innerHTML = `<div class="field"><label>Rua</label><input data-f="rua" autocomplete="off" placeholder="Nome da rua" value="${h(f.rua || '')}" /></div>
+    d.innerHTML = `<div class="field"><label data-rua>${rotuloRua()}</label><input data-f="rua" autocomplete="off" placeholder="${$('am-tipo').value === 'apartamento' ? 'Nome do prédio' : 'Nome da rua'}" value="${h(f.rua || '')}" /></div>
       <div class="field"><label>Frente (m)</label><input data-f="medida" inputmode="decimal" placeholder="Se souber" autocomplete="off" value="${dec(f.medida)}" /></div>`;
     return d;
   }
@@ -129,7 +131,8 @@
     $('am-finalidade').value = alugando(im) ? 'aluguel' : 'venda';
     $('am-tipo').value = im.tipo || (im.partes.length ? 'comercial' : 'terreno');
     $('am-medida').value = im.areaMedida ? 'sim' : '';
-    porFrentes(im.frentes && im.frentes.length ? im.frentes : im.endereco ? [{ rua: im.endereco }] : []);
+    // O nome do prédio, digitado no Valor do m² ou no estudo, entra aqui no campo da rua.
+    porFrentes(im.frentes && im.frentes.length ? im.frentes : im.endereco || im.predio ? [{ rua: im.endereco || im.predio }] : []);
     const morar = MORAR[$('am-tipo').value], p = (im.partes || [])[0];
     $('am-res-area').value = morar && p && p.area ? String(p.area).replace('.', ',') : '';
     $('am-acabamento').value = im.acabamento || 'medio';

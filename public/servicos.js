@@ -19,10 +19,10 @@
     terreno: { nome: 'Lote', um: 'um lote', area: 360, de: 'de terreno' }, comercial: { nome: 'Loja', um: 'uma loja', uso: 'loja', area: 200, de: 'construído' }, galpao: { nome: 'Galpão', um: 'um galpão', uso: 'galpao', area: 500, de: 'construído' },
   };
   const MORAR = ['casa', 'apartamento'];
-  function imovelDe({ tipo, bairro, area, terreno, acabamento, finalidade }) {
+  function imovelDe({ tipo, bairro, area, terreno, acabamento, finalidade, predio }) {
     const t = TIPO[tipo];
     return { cidade: 'Anápolis', bairro, tipo, finalidade, area: tipo === 'terreno' ? area : tipo === 'apartamento' || finalidade === 'aluguel' ? 0 : terreno || 0, frentes: [], endereco: '',
-      partes: t.uso ? [{ nome: '', uso: t.uso, area }] : [], ...(MORAR.includes(tipo) ? { acabamento: acabamento || 'medio' } : {}) };
+      partes: t.uso ? [{ nome: '', uso: t.uso, area }] : [], ...(MORAR.includes(tipo) ? { acabamento: acabamento || 'medio' } : {}), ...(tipo === 'apartamento' && predio ? { predio } : {}) };
   }
 
   async function chamar(caminho, corpo) {
@@ -54,6 +54,7 @@
     const aluga = marcado('m2-finalidade') === 'aluguel', s = $('m2-tipo'), lote = s.querySelector('[value=terreno]');
     lote.hidden = lote.disabled = aluga;
     if (aluga && s.value === 'terreno') s.value = 'casa';
+    $('m2-predio-campo').hidden = s.value !== 'apartamento';
     $('m2-area').placeholder = `Em branco, uso ${n0(TIPO[s.value].area)} m²`;
   }
   async function valorM2(e) {
@@ -61,7 +62,7 @@
     if (busy) return;
     const tipo = $('m2-tipo').value, bairro = $('m2-bairro').value.trim(), informada = numero($('m2-area').value), finalidade = marcado('m2-finalidade');
     if (!bairro) { showError('Preencha o *bairro*.'); return; }
-    const pedido = imovelDe({ tipo, bairro, area: informada || TIPO[tipo].area, finalidade });
+    const pedido = imovelDe({ tipo, bairro, area: informada || TIPO[tipo].area, finalidade, predio: $('m2-predio').value.trim() });
     busy = true; $('btn-m2').disabled = true;
     showSpinner(`Procurando ${{ casa: 'casas', apartamento: 'apartamentos', terreno: 'lotes', comercial: 'lojas', galpao: 'galpões' }[tipo]} ${finalidade === 'aluguel' ? 'para alugar' : 'à venda'} em ${h(bairro)}…`);
     try {
@@ -71,6 +72,7 @@
     } catch (err) { showError(err.message); }
     finally { busy = false; $('btn-m2').disabled = false; }
   }
+  const tipoSemPredio = (im) => im.tipo === 'apartamento' && !im.predio && !im.endereco;
   function desenharM2() {
     const { im, r, informada } = M, t = TIPO[im.tipo], v = r.valor, aluga = im.finalidade === 'aluguel', area = im.tipo === 'terreno' ? im.area : im.partes[0].area, k = r.construido;
     const n = k ? k.n : r.contagem.usadas, noBairro = k && k.alvo ? k.noBairro : null, medio = MORAR.includes(im.tipo) ? ', acabamento médio' : '', onde = `${im.bairro}, ${im.cidade}`, cabeca = `<b>${t.nome} ${aluga ? 'para alugar' : 'à venda'}</b><br>${h(onde)}`;
@@ -85,7 +87,7 @@
         ${informada && um ? `<div class="sv-total"><span>Para os ${n0(area)} m²</span><b>${rs(um)}${mes}</b></div>` : ''}</div>
       ${aviso(cliente)}
       ${cliente.pode ? '<button type="button" class="btn-primary am-ir-pdf" onclick="VALOR_M2.copiar(this)">Enviar o texto pronto</button>' : ''}
-      <p class="am-base">Conta feita com <b>${n} anúncios</b>${noBairro != null && noBairro < n ? `, ${noBairro} do bairro` : ''}, para ${t.um} de ${n0(area)} m²${medio}. ${informada ? '' : 'Com a área do imóvel, o valor fica mais certo.'}</p>
+      <p class="am-base">Conta feita com <b>${n} anúncios</b>${noBairro != null && noBairro < n ? `, ${noBairro} do bairro` : ''}, para ${t.um} de ${n0(area)} m²${medio}. ${tipoSemPredio(im) ? 'Com o nome do prédio ou a rua, o valor fica mais certo.' : informada ? '' : 'Com a área do imóvel, o valor fica mais certo.'}</p>
       ${ver}
       <button type="button" class="sv-subir" onclick="ESTUDO.doM2()"><span><b>Fazer o estudo detalhado</b><small>Para quem vai comprar, vender ou alugar este imóvel</small></span><i aria-hidden="true">›</i></button>`);
   }
@@ -123,7 +125,7 @@
     $('es-area-rotulo').textContent = t === 'terreno' ? 'Área do lote (m²)' : t === 'apartamento' ? 'Área privativa (m²)' : 'Área construída (m²)';
     $('es-acab-campo').hidden = !MORAR.includes(t);
     $('es-terreno-campo').hidden = t !== 'casa' || c === 'inquilino';
-    $('es-endereco-campo').hidden = c !== 'ponto';
+    $('es-endereco-campo').hidden = c !== 'ponto'; $('es-predio-campo').hidden = t !== 'apartamento' || c === 'inquilino';
   }
   async function montar(e) {
     e.preventDefault();
@@ -132,13 +134,13 @@
     const bairros = c === 'inquilino' ? [...new Set($('es-bairro').value.split(',').map((x) => x.trim()).filter(Boolean))] : [$('es-bairro').value.trim()], bairro = bairros[0];
     if (!bairro || !area) { showError('Preencha o *bairro* e a *área*. Pode ser aproximada.'); return; }
     if (bairros.length > 4) { showError('Compare até *quatro bairros* por vez.'); return; }
-    const terreno = $('es-terreno-campo').hidden ? 0 : numero($('es-terreno').value), novo = (finalidade, b) => imovelDe({ tipo, bairro: b || bairro, area, terreno, acabamento: $('es-acabamento').value, finalidade });
+    const terreno = $('es-terreno-campo').hidden ? 0 : numero($('es-terreno').value), novo = (finalidade, b) => imovelDe({ tipo, bairro: b || bairro, area, terreno, acabamento: $('es-acabamento').value, finalidade, predio: $('es-predio-campo').hidden ? '' : $('es-predio').value.trim() });
     // O imóvel que veio do Preço traz rua, cidade e critérios: eles valem aqui também, senão o valor sairia outro.
     const mesmo = trazido && assinatura(trazido.imovel) === assinatura(novo('venda')) ? trazido.imovel : null;
     const im = (finalidade) => {
       const x = novo(finalidade);
       if (!mesmo) return x;
-      return { ...mesmo, area: x.area, finalidade, ...(mesmo.finalidade === finalidade ? {} : { descontoOferta: '', descontoMotivo: '' }) };
+      return { ...mesmo, area: x.area, finalidade, ...(x.predio ? { predio: x.predio } : {}), ...(mesmo.finalidade === finalidade ? {} : { descontoOferta: '', descontoMotivo: '' }) };
     };
     const dados = Object.fromEntries(DADOS.filter((k) => !$('es-' + k).closest('.field').hidden).map((k) => [k, numero($('es-' + k).value)]).filter(([, v]) => v));
     if (c === 'ponto') dados.ramo = $('es-ramo').value.trim();
@@ -314,7 +316,7 @@
     const im = x.imovel, tipo = im.tipo in TIPO ? im.tipo : 'casa', area = tipo === 'terreno' ? im.area : ((im.partes || [])[0] || {}).area;
     trazido = { imovel: { ...im, finalidade: im.finalidade || 'venda' }, amostras: x.amostras };
     $('es-tipo').value = tipo; $('es-bairro').value = im.bairro || ''; $('es-area').value = area ? String(area).replace('.', ',') : '';
-    $('es-terreno').value = tipo === 'casa' && im.area ? String(im.area).replace('.', ',') : ''; $('es-acabamento').value = im.acabamento || 'medio';
+    $('es-terreno').value = tipo === 'casa' && im.area ? String(im.area).replace('.', ',') : ''; $('es-acabamento').value = im.acabamento || 'medio'; $('es-predio').value = tipo === 'apartamento' ? im.predio || im.endereco || '' : '';
     marcar('es-classe', ['comercial', 'galpao'].includes(tipo) ? 'comercial' : 'residencial'); marcar('es-lado', 'dono');
     marcar('es-objetivo', im.finalidade === 'aluguel' ? 'alugar' : 'vender');
     telaEstudo();

@@ -19,7 +19,7 @@ Com `APP_SENHA` definida, a interface e as rotas `/api` exigem login.
 | Pessoa, pelo app ou navegador | Senha definida em `APP_SENHA`. A sessão dura 30 dias e se renova com o uso. |
 | Outro sistema (Bens Gestão, Apê, scripts) | Cabeçalho `X-API-Key` com o valor de `API_KEY`, em qualquer rota `/api`. |
 
-Sem `APP_SENHA` o app abre **sem login** para quem tiver o link. O login passa a valer assim que a variável é criada. Ficam fora dele apenas `/health`, os webhooks (`/webhook`, `/telegram`) e os arquivos de instalação do app (manifesto e ícones).
+Sem `APP_SENHA` o app abre **sem login** para quem tiver o link. O login passa a valer assim que a variável é criada. A área do cliente só existe com ela. Ficam fora dele apenas `/health`, os webhooks (`/webhook`, `/telegram`) e os arquivos de instalação do app (manifesto e ícones).
 
 ## Instalar no iPhone
 
@@ -57,6 +57,31 @@ No Android (Chrome): menu **⋮** → **Instalar app**.
 
 Sim ou não só sai com preço firme ou informado pelo cliente. O preço de anúncio em teste é refeito 30% acima e abaixo e vira "indício", só para a equipe. Concorrentes têm duas entradas: `mapa`, a contagem do Google, com nome e nota só na tela e faixa no PDF; e `visita`, a lista que a equipe anota, que pode ir ao PDF. Sem nenhuma, a seção fica pendente. "Onde alugar" usa só anúncios, sem Google. ITBI e índices têm fonte e data no topo do módulo: `ITBI`, `SUBIU`, `RENDE_NO_PAIS`.
 
+**Um caminho só** (`src/data/estudar.js`): a tela da equipe, o Histórico, o PDF e a área do cliente refazem a conta pelo mesmo código. O estudo é guardado no Histórico (tipo `estudo`) com os anúncios e abre de novo sem buscar.
+
+**Concorrentes:** a equipe anota a visita na tela do estudo, e os nomes vão ao PDF. O botão "Contar concorrentes" usa o Google (`/api/estudo/concorrentes`) e só funciona com `GOOGLE_ATIVO` e a chave. O Histórico e o PDF guardam só a faixa, nunca nome ou nota do Google.
+
+**PDF do estudo** (`src/data/estudoPdf.js`, peças em `papel.js`): o do cliente só sai com preço firme e sem as partes em teste. O da equipe sai sempre, com uma faixa em cada página avisando que não é para mandar.
+
+**Negócios fechados** (`public/fechados.js`): aluguéis e vendas da Bens digitados pela equipe. O uso (loja, sala ou galpão) fica guardado e o valor entra na próxima conta do bairro. Só apaga quem entrou com a senha.
+
+## Área do cliente
+
+Fica em `/cliente` (`src/cliente/`, `public/cliente/`). O cliente confirma o WhatsApp, faz uma consulta de m² grátis, paga R$ 9,90 nas outras, R$ 147 no estudo residencial e R$ 297 no comercial (`PRECO`, em `regras.js`), e tem o histórico só dele, em tabelas próprias.
+
+- **O preço vem antes do Pix.** Sem preço firme, não há cobrança. O valor achado só vai à tela depois do pagamento.
+- **Estudo pago passa pela equipe**, em Pedidos: conferir, anotar a visita e entregar. O PDF entregue fica guardado como saiu.
+- **Limites:** 5 pedidos sem pagar por dia para cada cliente, US$ 2 de busca por dia para todos juntos, 3 códigos por hora para cada número.
+- **Apagar meus dados** tira nome, número e conteúdo. Ficam o serviço, o valor e a data, sem dono, e um código tirado do número, para a consulta grátis não se repetir.
+
+| Situação | Quem entra em `/cliente` |
+|---|---|
+| Sem `APP_SENHA` | Ninguém |
+| Com senha, Pix ou WhatsApp simulado | Só a equipe, para testar |
+| Com senha e os dois de verdade | O público |
+
+O Pix e o envio do código são **simulados** (`src/cliente/canais.js`). Antes de abrir: conta de pagamento, envio de verdade pelo WhatsApp, a rota de aviso do provedor de Pix (que chama `banco.pagar`), termos de uso e a regra de arrependimento de compra pela internet.
+
 ## Amostragem
 
 Dá valor por aproximação a loja, prédio, galpão ou terreno. Bastam o bairro, a rua, o tipo e a área; aluguel pago, área medida e terreno são opcionais e só deixam a conta mais firme. É estudo de mercado, não laudo.
@@ -76,7 +101,7 @@ Aluguéis que variam demais (margem acima de 20%) ficam fora da conta quando há
 
 **Reaproveitamento** (`src/data/reaproveitar.js`): anúncio já lido no bairro vale por 30 dias, contados do dia da leitura. Quando os guardados bastam (12 casas ou apartamentos, 8 aluguéis, comerciais ou lotes), ou o mesmo bairro e porte foi procurado nos últimos 7 dias, a conta não busca nem gasta. O botão "Procurar anúncios novos" força a busca, que só lê páginas ainda não lidas.
 
-**Aluguel** (`finalidade: 'aluguel'`): preço por mês de casa, apartamento, loja e galpão, pela mesma fila de ofertas usada na venda (`src/data/residencial.js`). Comercial com poucas ofertas no bairro usa as da cidade. No apartamento, à venda ou para alugar, três anúncios do mesmo prédio ou rua passam a dar o preço; o nome do prédio pode ir no campo da rua. No aluguel de casa e loja, o dobro da área vale 1,4 vez. O aviso verde só sai para os tipos listados em `TESTADOS`; aluguel ainda não tem nenhum. Na venda de casa, o preço só com as de área próxima (até 40% de diferença) tem de bater com o de todas, a menos de 8%.
+**Aluguel** (`finalidade: 'aluguel'`): preço por mês de casa, apartamento, loja e galpão, pela mesma fila de ofertas usada na venda (`src/data/residencial.js`). Comercial com poucas ofertas no bairro usa as da cidade. No apartamento, à venda ou para alugar, três anúncios do mesmo prédio ou rua passam a dar o preço; o nome do prédio vai no campo próprio (`imovel.predio`) ou no da rua. No aluguel de casa e loja, o dobro da área vale 1,4 vez. O aviso verde só sai para os tipos listados em `TESTADOS`; aluguel ainda não tem nenhum. Na venda de casa, o preço só com as de área próxima (até 40% de diferença) tem de bater com o de todas, a menos de 8%.
 
 **Buscas guardadas** (`amostragem_buscas`): todos os anúncios e links, inclusive os que ficaram fora da conta, para conferir depois de onde veio um preço.
 

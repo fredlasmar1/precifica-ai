@@ -49,8 +49,8 @@ async function deFechamentos(im) {
   return {
     amostras: rows.map((r) => ({
       id: `f${r.id}`, negocio: im.finalidade, origem: 'fechamento', fonte: 'Negócio fechado registrado no app', natureza: 'fechado',
-      data: r.criado_em ? new Date(r.criado_em).toISOString().slice(0, 10) : null,
-      bairro: r.bairro, cidade: r.cidade, preco: Number(r.valor_fechado), ...comArea(r.tipo, Number(r.metragem)),
+      data: r.fechado_em || r.criado_em ? new Date(r.fechado_em || r.criado_em).toISOString().slice(0, 10) : null, endereco: r.endereco || '',
+      bairro: r.bairro, cidade: r.cidade, preco: Number(r.valor_fechado), ...comArea(r.tipo, Number(r.metragem)), ...(r.uso ? { uso: r.uso, areaSemRotulo: false } : {}),
     })),
     // O desconto medido nos próprios negócios vale mais que a praxe de 10%.
     desconto: comAnuncio.length >= 3 && sinal && sinal.descontoMedio > 0

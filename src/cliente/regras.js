@@ -64,7 +64,7 @@ function lerConsulta(b = {}) {
   if (!bairro) return { erro: 'Escreva o nome do bairro.' };
   const area = lerArea(b.area, tipo);
   if (!area) return { erro: numero(b.area) ? foraDaArea(tipo) : 'Escreva a área em m². Pode ser aproximada.' };
-  return { servico: 'm2', tipo, bairro, area, titulo: `${TIPO[tipo].nome} ${finalidade === 'aluguel' ? 'para alugar' : 'à venda'}, ${bairro}`, imovel: imovelDe({ tipo, bairro, area, acabamento: b.acabamento, finalidade }) };
+  return { servico: 'm2', tipo, bairro, area, titulo: `${TIPO[tipo].nome} ${finalidade === 'aluguel' ? 'para alugar' : 'à venda'}, ${bairro}`, imovel: imovelDe({ tipo, bairro, area, acabamento: b.acabamento, finalidade, predio: b.predio }) };
 }
 
 /** Estudo. @returns { erro } | { servico, titulo, bairro, buscas: [[chave, imovel]], corpo } */
@@ -81,7 +81,7 @@ function lerEstudo(b = {}) {
   if (b.objetivo === 'comprar' && !numero(dados.pedido)) return { erro: 'Escreva quanto pedem pelo imóvel.' };
   if (b.objetivo === 'ponto' && !(numero(dados.pedido) && numero(dados.aluguelPedido))) return { erro: 'Escreva quanto pedem pela compra e pelo aluguel.' };
   if (b.objetivo === 'ponto' && !frase(dados.ramo, 60)) return { erro: 'Escreva o ramo do negócio.' };
-  const im = (finalidade, bairro) => imovelDe({ tipo, bairro, area, terreno: tipo === 'casa' ? numero(b.terreno) : 0, acabamento: b.acabamento, finalidade });
+  const im = (finalidade, bairro) => imovelDe({ tipo, bairro, area, terreno: tipo === 'casa' ? numero(b.terreno) : 0, acabamento: b.acabamento, finalidade, predio: onde ? '' : b.predio });
   const buscas = onde ? bairros.map((x, i) => [i, im('aluguel', x)]) : tipo === 'terreno' ? [['venda', im('venda', bairros[0])]] : [['venda', im('venda', bairros[0])], ['aluguel', im('aluguel', bairros[0])]];
   const nome = { comprar: 'Vale a pena comprar?', vender: 'Vale a pena vender?', ponto: 'Comprar ou alugar o ponto?', alugar: onde ? 'Onde alugar?' : 'Vale a pena alugar?' }[b.objetivo];
   return { servico, bairro: bairros.join(', '), titulo: nome, detalhe: `${TIPO[tipo].nome} de ${area.toLocaleString('pt-BR')} m², ${bairros.join(', ')}`, onde, buscas,

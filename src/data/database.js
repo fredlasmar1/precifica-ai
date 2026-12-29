@@ -174,6 +174,8 @@ async function inicializar() {
         criado_em TIMESTAMP DEFAULT NOW()
       );
     `);
+    // Loja, sala ou galpão (o tipo dos três é comercial), onde fica e quando fechou de verdade.
+    await pool.query(`ALTER TABLE fechamentos ADD COLUMN IF NOT EXISTS uso VARCHAR(20), ADD COLUMN IF NOT EXISTS endereco VARCHAR(160), ADD COLUMN IF NOT EXISTS fechado_em DATE`);
     await pool.query(`CREATE INDEX IF NOT EXISTS fechamentos_busca ON fechamentos (cidade, bairro, tipo, finalidade, criado_em DESC)`);
 
     // ─── pontos_fechados: o negócio que morreu = o ponto que vagou ────────────
@@ -568,11 +570,11 @@ async function salvarFechamento(d) {
   if (fechado <= 0) throw new Error('valor_fechado é obrigatório');
   const r = await pool.query(`
     INSERT INTO fechamentos
-      (laudo_id, cidade, bairro, tipo, finalidade, metragem, valor_avaliado, valor_anunciado, valor_fechado, dias_ate_fechar, observacao)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *
+      (laudo_id, cidade, bairro, tipo, finalidade, metragem, valor_avaliado, valor_anunciado, valor_fechado, dias_ate_fechar, observacao, uso, endereco, fechado_em)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *
   `, [d.laudo_id || null, d.cidade, d.bairro, d.tipo, d.finalidade || 'venda', metragem,
       Number(d.valor_avaliado) || null, Number(d.valor_anunciado) || null, fechado,
-      Number(d.dias_ate_fechar) || null, d.observacao || null]);
+      Number(d.dias_ate_fechar) || null, d.observacao || null, d.uso || null, d.endereco || null, d.fechado_em || null]);
   return r.rows[0];
 }
 
@@ -588,10 +590,16 @@ async function buscarFechamentos(cidade, bairro, tipo, finalidade = 'venda', mes
        AND tipo = $3
        AND finalidade = $4
        AND metragem > 0
-       AND criado_em > NOW() - ($5 || ' months')::INTERVAL
-     ORDER BY criado_em DESC
+       AND COALESCE(fechado_em, criado_em) > NOW() - ($5 || ' months')::INTERVAL
+     ORDER BY COALESCE(fechado_em, criado_em) DESC
      LIMIT 60
   `, [cidade, bairro, tipo, finalidade, String(meses)]);
+  return r.rows;
+}
+/** Os últimos digitados, para a equipe conferir. */
+async function listarFechamentos(limite = 100) {
+  const r = await pool.query(`SELECT id, bairro, endereco, tipo, uso, finalidade, metragem::float AS metragem, valor_fechado::float AS valor, to_char(COALESCE(fechado_em, criado_em), 'DD/MM/YYYY') AS quando
+    FROM fechamentos ORDER BY id DESC LIMIT $1`, [limite]);
   return r.rows;
 }
 
@@ -813,7 +821,7 @@ async function abrirBuscaAmostras(id) {
 
 module.exports = {
   salvarBuscaAmostras, listarBuscasAmostras, abrirBuscaAmostras, buscasRecentes,
-  salvarFechamento, buscarFechamentos, placarFechamentos, apagarFechamento,
+  salvarFechamento, buscarFechamentos, listarFechamentos, placarFechamentos, apagarFechamento,
   buscarPontosVagos, marcarPontoContatado,
   lerPlacesCache, gravarPlacesCache, lerPortaisCache, gravarPortaisCache,
   pool, inicializar,

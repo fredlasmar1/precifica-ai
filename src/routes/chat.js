@@ -366,13 +366,19 @@ router.post('/fechamento', async (req, res) => {
     return res.status(400).json({ error: 'Informe o bairro e por quanto o negócio fechou.' });
   }
 
+  // Galpão e sala são comerciais; o que os separa de loja é o uso.
+  const pedido = String(b.tipo || 'apartamento').trim().toLowerCase(), uso = ['loja', 'sala', 'galpao'].includes(b.uso) ? b.uso : pedido === 'galpao' ? 'galpao' : null;
+  const quando = /^\d{4}-\d\d-\d\d$/.test(String(b.fechadoEm || '')) ? String(b.fechadoEm) : null;
+  if (quando && (Number.isNaN(Date.parse(quando)) || Date.parse(quando) > Date.now() + 864e5)) return res.status(400).json({ error: 'A data do negócio não pode ser no futuro.' });
+
   try {
     const db = require('../data/database');
     const salvo = await db.salvarFechamento({
+      uso, endereco: String(b.endereco || '').trim().slice(0, 160) || null, fechado_em: quando,
       laudo_id: b.laudoId || b.laudo_id || null,
       cidade: String(b.cidade || 'Anápolis').trim(),
       bairro,
-      tipo: String(b.tipo || 'apartamento').trim().toLowerCase(),
+      tipo: pedido === 'galpao' ? 'comercial' : pedido,
       finalidade: String(b.finalidade || 'venda').trim().toLowerCase(),
       metragem: b.metragem,
       valor_avaliado: b.valorAvaliado ?? b.valor_avaliado,
@@ -406,13 +412,12 @@ router.post('/fechamento', async (req, res) => {
 
 /**
  * Apagar um fechamento. Quem digita valor digita errado uma hora, e um
- * fechamento errado e pior que nenhum: ele vira PRECO do bairro. Protegido por
- * X-API-Key, o mesmo padrao do /api/estimate.
+ * fechamento errado e pior que nenhum: ele vira PRECO do bairro. So apaga quem
+ * entrou com a senha da equipe ou manda a X-API-Key. Sem senha no app, ninguem.
  */
 router.delete('/fechamento/:id', async (req, res) => {
-  const esperado = process.env.API_KEY;
-  if (!esperado) return res.status(503).json({ error: 'API_KEY não configurada no servidor' });
-  if (req.header('X-API-Key') !== esperado) return res.status(401).json({ error: 'não autorizado' });
+  const auth = require('../auth');
+  if (!auth.sessaoValida(req).ok && !auth.chaveApiValida(req)) return res.status(401).json({ error: 'não autorizado' });
 
   const id = Number(req.params.id);
   if (!id) return res.status(400).json({ error: 'id inválido' });
@@ -425,6 +430,12 @@ router.delete('/fechamento/:id', async (req, res) => {
     console.error('[Fechamento] delete:', err.message);
     res.status(500).json({ error: 'não consegui apagar' });
   }
+});
+
+/** Os negócios já digitados, para a equipe conferir e apagar o que saiu errado. */
+router.get('/fechamentos', async (req, res) => {
+  try { res.json({ lista: await require('../data/database').listarFechamentos(), podeApagar: require('../auth').sessaoValida(req).ok }); }
+  catch (err) { console.error('[Fechamento] lista:', err.message); res.status(500).json({ error: 'Não consegui abrir a lista.' }); }
 });
 
 /** Placar: o sistema contra a realidade. Erramos para cima ou para baixo? */
