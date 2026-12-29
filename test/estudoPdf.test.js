@@ -31,8 +31,8 @@ const texto = () => Caderno.ultimo.paginas.map((p) => p.join(' ')).join('\n');
 const MAPA = { em500m: { total: 3, top: [{ nome: 'NomeDoGoogle', nota: 4.5 }] }, em1km: { total: 12, top: [] } };
 
 test('os seis tipos geram o PDF da equipe em todas as perguntas que fazem sentido', async () => {
-  for (const tipo of Object.keys(TIPO)) for (const objetivo of tipo === 'sala' ? ['ponto', 'alugar'] : tipo === 'terreno' ? ['comprar', 'vender'] : ['comercial', 'galpao'].includes(tipo) ? ['ponto', 'vender', 'alugar'] : ['comprar', 'vender', 'alugar']) {
-    const r = await refazer({ objetivo, venda: tipo === 'sala' ? null : lado(tipo, 'venda'), aluguel: tipo === 'terreno' ? null : lado(tipo, 'aluguel'), dados: { pedido: 400000, ramo: 'farmácia' } }, { selic: 13.75 });
+  for (const tipo of Object.keys(TIPO)) for (const objetivo of tipo === 'sala' ? ['locar', 'ponto', 'alugar'] : tipo === 'terreno' ? ['comprar', 'vender'] : ['comercial', 'galpao'].includes(tipo) ? ['locar', 'ponto', 'vender', 'alugar'] : ['comprar', 'vender', 'alugar']) {
+    const r = await refazer({ objetivo, venda: tipo === 'sala' ? null : lado(tipo, 'venda'), aluguel: tipo === 'terreno' ? null : lado(tipo, 'aluguel'), dados: { pedido: 400000, ramo: 'farmácia', ...(objetivo === 'locar' ? { aluguelPedido: 3000 } : {}) } }, { selic: 13.75 });
     assert.ok(r.estudo.resposta, `${tipo} ${objetivo}`);
     await gerarEstudoPdf({ ...r, versao: 'equipe' });
     const t = texto(); assert.match(t, /SÓ PARA A EQUIPE/); assert.doesNotMatch(t, /undefined|NaN|null/, `${tipo} ${objetivo}`);
@@ -75,4 +75,14 @@ test('sala: só aluguel; preço de venda que chegue pela tela não entra na cont
 
 test('o nome do prédio chega à conta do apartamento', () => {
   assert.equal(calcular(imovelDe({ tipo: 'apartamento', bairro: 'Centro', area: 75, finalidade: 'venda', predio: 'Edifício Um' }), anuncios('apartamento', 'venda')).imovel.predio, 'Edifício Um');
+});
+
+test('este ponto é bom: o PDF do cliente traz a resposta, a visita e a regra; sem a visita, só sai o da equipe', async () => {
+  const corpo = { objetivo: 'locar', aluguel: lado('comercial', 'aluguel'), dados: { aluguelPedido: 3800, ramo: 'farmácia', faturamento: 100000 }, visita: { lista: [], concorrentes: 'de 1 a 4', movimento: 'forte', parar: 'facil', entrar: 'facil', quando: '2026-12-29T17:00' } };
+  const r = await refazer(corpo, { selic: 13.75 });
+  await gerarEstudoPdf({ ...r, versao: 'cliente' });
+  assert.match(Caderno.ultimo.paginas[0].join(' '), /Sim, este ponto é bom/); assert.match(texto(), /O que vimos no ponto/); assert.match(texto(), /29\/12\/2026, às 17h/); assert.match(texto(), /regra da Bens/); assert.doesNotMatch(texto(), /undefined|NaN|null/);
+  const deNovo = await refazer(JSON.parse(JSON.stringify(paraHistorico(r).dados)), { selic: 13.75 }); assert.deepEqual(deNovo.estudo.veredito, r.estudo.veredito);
+  const sem = await refazer({ ...corpo, visita: null }, { selic: 13.75 }); assert.equal(sem.estudo.pode, false); assert.deepEqual(Object.keys(sem.opcoes), ['concorrentes', 'movimento', 'parar', 'entrar']);
+  await assert.rejects(gerarEstudoPdf({ ...sem, versao: 'cliente' }));
 });

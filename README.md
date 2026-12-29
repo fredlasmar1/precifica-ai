@@ -59,6 +59,8 @@ Sim ou não só sai com preço firme ou informado pelo cliente. O preço de anú
 
 **Um caminho só** (`src/data/estudar.js`): a tela da equipe, o Histórico, o PDF e a área do cliente refazem a conta pelo mesmo código. O estudo é guardado no Histórico (tipo `estudo`) com os anúncios e abre de novo sem buscar.
 
+**Este ponto é bom? Sim ou não** (`src/data/pontoBom.js`, objetivo `locar`): para quem quer alugar loja, sala ou galpão. Pesa o custo no faturamento, o aluguel contra o bairro (só se os anúncios forem firmes), os concorrentes, o movimento e a chegada, os três últimos anotados pela equipe na visita. Falta dado: não diz sim nem não. Os cortes são regra da Bens e ficam todos no topo desse arquivo.
+
 **Concorrentes:** a equipe anota a visita na tela do estudo, e os nomes vão ao PDF. O botão "Contar concorrentes" usa o Google (`/api/estudo/concorrentes`) e só funciona com `GOOGLE_ATIVO` e a chave. O Histórico e o PDF guardam só a faixa, nunca nome ou nota do Google.
 
 **PDF do estudo** (`src/data/estudoPdf.js`, peças em `papel.js`): o do cliente só sai com preço firme e sem as partes em teste. O da equipe sai sempre, com uma faixa em cada página avisando que não é para mandar.

@@ -103,15 +103,15 @@
   const DADOS = ['pedido', 'aluguelPedido', 'pagou', 'proposta', 'aluguelHoje', 'orcamento', 'renda', 'entrada', 'taxa', 'prazo', 'condominio', 'iptu', 'faturamento', 'ticket'];
   const CONTE = {
     comprar: 'O preço pedido dá a resposta. Entrada, juros e prazo vêm da simulação do banco e mostram se a parcela cabe.', vender: 'O aluguel que ele rende, ou renderia, diz se compensa mais ficar com o imóvel.',
-    ponto: 'Com o preço e o aluguel que estão pedindo, a conta não depende dos anúncios.', inquilino: 'O app procura o mesmo imóvel em cada bairro.', dono: 'Para comparar com a venda.',
+    ponto: 'Com o preço e o aluguel que estão pedindo, a conta não depende dos anúncios.', locar: 'O aluguel pedido, o ramo e o faturamento são precisos para dizer sim ou não. Se o negócio é novo, use quanto ele espera faturar.', inquilino: 'O app procura o mesmo imóvel em cada bairro.', dono: 'Para comparar com a venda.',
   };
   /** Qual das perguntas a tela está fazendo. */
   const caso = () => { const o = marcado('es-objetivo'); return o === 'alugar' ? (marcado('es-classe') === 'residencial' && marcado('es-lado') === 'inquilino' ? 'inquilino' : 'dono') : o; };
   function telaEstudo() {
     const comercial = marcado('es-classe') === 'comercial';
-    $('es-op-ponto').hidden = !comercial; $('es-op-comprar').hidden = comercial;
+    $('es-op-ponto').hidden = $('es-op-locar').hidden = !comercial; $('es-op-comprar').hidden = comercial;
     if (comercial && marcado('es-objetivo') === 'comprar') marcar('es-objetivo', 'ponto');
-    if (!comercial && marcado('es-objetivo') === 'ponto') marcar('es-objetivo', 'comprar');
+    if (!comercial && ['ponto', 'locar'].includes(marcado('es-objetivo'))) marcar('es-objetivo', 'comprar');
     const s = $('es-tipo'), sala = comercial && s.value === 'sala';
     // Sala não tem preço de venda: a pergunta de vender sai da tela.
     $('es-op-vender').hidden = sala;
@@ -133,7 +133,7 @@
     $('es-area-rotulo').textContent = t === 'terreno' ? 'Área do lote (m²)' : t === 'apartamento' ? 'Área privativa (m²)' : t === 'sala' ? 'Área da sala (m²)' : 'Área construída (m²)';
     $('es-acab-campo').hidden = !MORAR.includes(t);
     $('es-terreno-campo').hidden = t !== 'casa' || c === 'inquilino';
-    $('es-endereco-campo').hidden = c !== 'ponto'; $('es-predio-campo').hidden = t !== 'apartamento' || c === 'inquilino';
+    $('es-endereco-campo').hidden = !['ponto', 'locar'].includes(c); $('es-faturamento').placeholder = c === 'locar' ? 'Ou quanto espera' : 'Opcional'; $('es-predio-campo').hidden = t !== 'apartamento' || c === 'inquilino';
   }
   async function montar(e) {
     e.preventDefault();
@@ -151,11 +151,12 @@
       return { ...mesmo, area: x.area, finalidade, ...(x.predio ? { predio: x.predio } : {}), ...(mesmo.finalidade === finalidade ? {} : { descontoOferta: '', descontoMotivo: '' }) };
     };
     const dados = Object.fromEntries(DADOS.filter((k) => !$('es-' + k).closest('.field').hidden).map((k) => [k, numero($('es-' + k).value)]).filter(([, v]) => v));
-    if (c === 'ponto') dados.ramo = $('es-ramo').value.trim();
+    if (['ponto', 'locar'].includes(c)) dados.ramo = $('es-ramo').value.trim();
+    if (c === 'locar' && !(dados.aluguelPedido && dados.ramo)) { showError('Preencha *quanto pedem de aluguel* e o *ramo do negócio*.'); return; }
     // Quem vai morar não precisa do preço de venda; lote não tem aluguel. O resto usa os dois.
-    const quais = c === 'inquilino' ? bairros : tipo === 'terreno' ? ['venda'] : tipo === 'sala' ? ['aluguel'] : ['venda', 'aluguel'], principal = objetivo === 'alugar' ? 'aluguel' : 'venda';
+    const quais = c === 'inquilino' ? bairros : tipo === 'terreno' ? ['venda'] : tipo === 'sala' || c === 'locar' ? ['aluguel'] : ['venda', 'aluguel'], principal = ['alugar', 'locar'].includes(objetivo) ? 'aluguel' : 'venda';
     busy = true; $('btn-es').disabled = true;
-    showSpinner(c === 'inquilino' ? `Procurando o mesmo imóvel para alugar em ${bairros.length === 1 ? h(bairro) : `${bairros.length} bairros`}…` : quais.length > 1 ? 'Procurando imóveis parecidos à venda e para alugar…' : tipo === 'sala' ? 'Procurando salas para alugar…' : 'Procurando lotes à venda…');
+    showSpinner(c === 'inquilino' ? `Procurando o mesmo imóvel para alugar em ${bairros.length === 1 ? h(bairro) : `${bairros.length} bairros`}…` : quais.length > 1 ? 'Procurando imóveis parecidos à venda e para alugar…' : quais[0] === 'aluguel' ? `Procurando ${{ sala: 'salas', galpao: 'galpões' }[tipo] || 'lojas'} para alugar…` : 'Procurando lotes à venda…');
     try {
       const achados = {};
       const r = await Promise.allSettled(quais.map(async (f) => {
@@ -164,7 +165,7 @@
       }));
       // O preço de apoio pode faltar; o que responde à pergunta, não. No ponto comercial, os preços pedidos bastam.
       const caiu = c === 'inquilino' ? (r.every((x) => x.status === 'rejected') ? r[0] : null) : r[quais.indexOf(principal)];
-      if (caiu && caiu.status === 'rejected' && !(c === 'ponto' && dados.pedido && dados.aluguelPedido)) throw caiu.reason;
+      if (caiu && caiu.status === 'rejected' && !(c === 'ponto' && dados.pedido && dados.aluguelPedido) && c !== 'locar') throw caiu.reason;
       const partes = c === 'inquilino' ? { bairros: bairros.map((b) => achados[b] || { imovel: novo('aluguel', b), amostras: [] }) } : Object.fromEntries(quais.map((f) => [f, achados[f] || { imovel: im(f), amostras: [] }]));
       E = { corpo: { objetivo, lado, pessoa, dados, endereco: $('es-endereco-campo').hidden ? '' : $('es-endereco').value.trim(), ...partes }, id: null, mapa: null, pedido: null };
       await atualizar();
@@ -178,7 +179,7 @@
   /** Refaz a conta com o que está em E, guarda e redesenha. Nada é buscado de novo. */
   async function atualizar() {
     const r = await chamar(E.pedido ? `/api/pedidos/${E.pedido.id}/estudo` : '/api/estudo', { ...E.corpo, mapa: E.mapa, salvar: true, id: E.id });
-    Object.assign(E, { corpo: r.corpo, id: r.id || E.id, estudo: r.estudo, guardado: r.guardado });
+    Object.assign(E, { corpo: r.corpo, opcoes: r.opcoes, id: r.id || E.id, estudo: r.estudo, guardado: r.guardado });
     if (E.pedido) E.pedido = r.pedido;
     const c = E.corpo, base = c.objetivo === 'alugar' ? c.aluguel || c.bairros.find((b) => b.amostras.length) || c.bairros[0] : (c.venda && c.venda.amostras.length ? c.venda : c.aluguel && c.aluguel.amostras.length ? c.aluguel : c.venda || c.aluguel);
     desenharEstudo(E.estudo, base.imovel, base.amostras.length ? base : null, c.bairros.length ? c.bairros.map((b) => b.imovel.bairro) : [base.imovel.bairro]);
@@ -191,10 +192,27 @@
     b.disabled = false; b.textContent = antes;
   }
 
+  // ── O que a equipe vê no ponto ──
+  const PERGUNTA = { concorrentes: ['Concorrentes do mesmo ramo a até 500 metros'], movimento: ['Quem passa em 10 minutos', 'Conte na calçada do ponto, na hora em que o negócio mais vende.'], parar: ['Onde o cliente para'], entrar: ['Como ele entra'] };
+  function campoVisita(aberto) {
+    const o = E.opcoes, v = E.corpo.visita || {}, nomeDe = (k) => (k === 'parar' && /Caminhão/.test(o.parar.facil) ? ['O caminhão'] : PERGUNTA[k]);
+    const agora = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+    return `<div class="sv-visita sv-ver"><h4>${aberto ? 'Visita ao ponto' : 'O que a equipe viu no ponto'}</h4><form onsubmit="ESTUDO.vimos(event)">
+      ${Object.keys(o).map((k) => `<div class="field"><label for="vp-${k}">${nomeDe(k)[0]}</label>${nomeDe(k)[1] ? `<p class="px-note">${nomeDe(k)[1]}</p>` : ''}<select id="vp-${k}"><option value="">Ainda não vi</option>${Object.entries(o[k]).map(([c, t]) => `<option value="${h(c)}"${v[k] === c ? ' selected' : ''}>${h(t)}</option>`).join('')}</select></div>`).join('')}
+      <div class="field"><label for="vp-quando">Dia e hora da visita</label><input id="vp-quando" type="datetime-local" value="${h(v.quando || agora)}" /></div>
+      <button class="btn-primary" type="submit" id="vp-ok">Guardar a visita</button><div id="vp-aviso" aria-live="polite"></div></form></div>`;
+  }
+  function vimos(e) {
+    e.preventDefault();
+    const v = Object.fromEntries(Object.keys(E.opcoes).map((k) => [k, $('vp-' + k).value]).filter(([, x]) => x));
+    if (!Object.keys(v).length && !E.corpo.visita) { $('vp-aviso').innerHTML = '<div class="px-aviso">Marque ao menos uma resposta.</div>'; return; }
+    comBotao($('vp-ok'), 'Guardando', 'vp-aviso', async () => { await mudar({ visita: { lista: (E.corpo.visita || {}).lista || [], ...v, quando: $('vp-quando').value } }); window.scrollTo(0, 0); });
+  }
+
   // ── Concorrentes: a visita da equipe e a contagem do Google ──
   function campoConcorrentes() {
     const v = (E.corpo.visita && E.corpo.visita.lista) || [];
-    return `<div class="sv-visita"><h4>Visita da equipe</h4>
+    return `<div class="sv-visita"><h4>Os nomes dos concorrentes</h4>
       ${v.length ? `<ul class="sv-lista">${v.map((c, i) => `<li><span><b>${h(c.nome)}</b>${c.distancia ? `, a ${n0(c.distancia)} m` : ''}${c.obs ? `. ${h(c.obs)}` : ''}</span><button type="button" class="link" aria-label="Tirar ${h(c.nome)}" onclick="ESTUDO.tirarVisita(${i}, this)">Tirar</button></li>`).join('')}</ul>` : '<p class="px-note">Os nomes anotados aqui vão ao PDF.</p>'}
       <form onsubmit="ESTUDO.visita(event)">
         <div class="field"><label for="vi-nome">Concorrente</label><input id="vi-nome" maxlength="80" autocomplete="off" placeholder="Nome na fachada" /></div>
@@ -211,9 +229,9 @@
     const nome = $('vi-nome').value.trim();
     if (!nome) { $('vi-nome').focus(); return; }
     const lista = [...((E.corpo.visita || {}).lista || []), { nome, distancia: numero($('vi-dist').value), obs: $('vi-obs').value.trim() }];
-    comBotao($('vi-ok'), 'Guardando', 'vi-aviso', async () => { await mudar({ visita: { lista } }); const c = $('vi-nome'); if (c) { c.scrollIntoView({ block: 'center' }); c.focus({ preventScroll: true }); } });
+    comBotao($('vi-ok'), 'Guardando', 'vi-aviso', async () => { await mudar({ visita: { ...E.corpo.visita, lista } }); const c = $('vi-nome'); if (c) { c.scrollIntoView({ block: 'center' }); c.focus({ preventScroll: true }); } });
   }
-  const tirarVisita = (i, b) => comBotao(b, 'Tirando', 'vi-aviso', () => mudar({ visita: { lista: E.corpo.visita.lista.filter((_, k) => k !== i) } }));
+  const tirarVisita = (i, b) => comBotao(b, 'Tirando', 'vi-aviso', () => mudar({ visita: { ...E.corpo.visita, lista: E.corpo.visita.lista.filter((_, k) => k !== i) } }));
   /** Muda uma parte do estudo sem perder a posição na página. Se a conta falhar, volta ao que era. */
   async function mudar(x) {
     const antes = E.corpo, y = window.scrollY;
@@ -236,7 +254,7 @@
       <div class="field"><label for="ep-cliente">Nome do cliente <span class="opt">Opcional.</span></label><input id="ep-cliente" maxlength="80" autocomplete="off" value="${h(P.cliente)}" /></div>
       <label class="am-assina"><input type="checkbox" id="ep-assina" /> Pôr minha assinatura</label>
       <div class="am-dois">${s.pode ? '<button type="button" class="btn-primary" onclick="ESTUDO.pdf(\'cliente\', this)">PDF do cliente</button>' : ''}<button type="button" class="btn btn-sec" onclick="ESTUDO.pdf('equipe', this)">PDF da equipe</button></div>
-      ${s.pode ? '' : '<p class="px-note">O PDF do cliente sai quando os preços ficarem firmes.</p>'}
+      ${s.pode ? '' : `<p class="px-note">O PDF do cliente sai quando ${s.veredito.certeza === 'falta' ? 'houver um sim ou um não' : 'os preços ficarem firmes'}.</p>`}
       <div id="ep-pronto" aria-live="polite"></div></div>`;
   }
   const gerarPdf = (versao, b) => comBotao(b, 'Gerando', 'ep-pronto', async () => {
@@ -261,9 +279,9 @@
     const zap = `<a class="btn btn-sec" href="https://wa.me/${h(p.zap)}" target="_blank" rel="noopener">WhatsApp do cliente</a>`, quem = `<b>${h(p.nome || 'Cliente')}, ${h(p.whatsapp)}</b>`;
     const texto = { aguardando_pix: 'Ainda não pagou. O cliente vê só que dá para responder.', sem_preco: 'Os preços não ficaram firmes, e o cliente não foi cobrado.', entregue: 'Entregue. O estudo não muda mais.' }[p.status];
     if (p.status !== 'em_conferencia') return `<div class="sv-pedido">${quem}<p>${texto || ''}</p>${zap}</div>`;
-    return `<div class="sv-pedido">${quem}<p>Já pagou. Confira os anúncios${s.classe === 'comercial' && s.objetivo === 'ponto' ? ', anote os concorrentes' : ''} e entregue. Depois de entregue, não muda mais.</p>
+    return `<div class="sv-pedido">${quem}<p>Já pagou. Confira os anúncios${s.objetivo === 'locar' ? ', visite o ponto' : s.classe === 'comercial' && s.objetivo === 'ponto' ? ', anote os concorrentes' : ''} e entregue. Depois de entregue, não muda mais.</p>
       <label class="am-assina"><input type="checkbox" id="pd-assina" /> Pôr minha assinatura no PDF</label>
-      ${s.pode ? '<button type="button" class="btn-primary" onclick="ESTUDO.entregar(this)">Entregar ao cliente</button>' : '<p>Os preços deixaram de estar firmes. Não dá para entregar assim.</p>'}${zap}<div id="pd-aviso" aria-live="polite"></div></div>`;
+      ${s.pode ? '<button type="button" class="btn-primary" onclick="ESTUDO.entregar(this)">Entregar ao cliente</button>' : `<p>${s.soFaltaVisita ? 'Falta a visita. Anote abaixo o que viu, e o botão de entregar aparece aqui.' : 'Os preços deixaram de estar firmes. Não dá para entregar assim.'}</p>`}${zap}<div id="pd-aviso" aria-live="polite"></div></div>`;
   }
   const entregar = (b) => comBotao(b, 'Entregando', 'pd-aviso', async () => {
     const r = await chamar(`/api/pedidos/${E.pedido.id}/entregar`, { assinar: $('pd-assina').checked });
@@ -306,8 +324,9 @@
         <div class="sv-dois">${s.numeros.map((x) => `<div><small>${h(x.rotulo)}</small>${valor(x.valor)}</div>`).join('')}</div>
         ${v.certeza === 'indicio' ? '<p class="sv-indicio"><b>É um indício, não a resposta final.</b> Os preços usados ainda não estão firmes.</p>' : v.indicio ? `<p class="sv-indicio"><b>Só para a equipe, um indício:</b> ${h(v.indicio)}</p>` : ''}</div>
       ${aviso(s)}
-      ${v.contas.length ? `<ul class="sv-contas">${v.contas.map((x) => `<li class="${x.tom}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SINAL[x.tom]}"/></svg><b>${h(x.nome)}</b><p>${h(x.texto)}</p>${x.soEquipe && x.nome !== 'Concorrentes' ? EM_TESTE : ''}</li>`).join('')}</ul>` : ''}
+      ${v.contas.length ? `<ul class="sv-contas">${v.contas.map((x) => `<li class="${x.tom}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SINAL[x.tom]}"/></svg><b>${h(x.nome)}</b><p>${h(x.texto)}</p>${x.soEquipe && !x.falta && x.nome !== 'Concorrentes' ? EM_TESTE : ''}</li>`).join('')}</ul>` : ''}
       ${E.pedido ? doPedido(E.pedido, s) : ''}
+      ${E.opcoes && !(E.pedido && E.pedido.status === 'entregue') ? campoVisita(v.contas.some((x) => x.falta)) : ''}
       ${s.secoes.map(desenharSecao).join('')}
       <div class="px-sec sv-sec"><h3>Antes de assinar</h3><ul class="sv-checar">${s.checar.map((x) => `<li>${h(x)}</li>`).join('')}</ul></div>
       ${papel(s)}
@@ -331,5 +350,5 @@
   }
 
   window.VALOR_M2 = { calcular: valorM2, tela: tipoM2, copiar: (b) => copiar(M.texto, b), anuncios: () => abrirConta(M && { imovel: M.im, amostras: M.amostras }) };
-  window.ESTUDO = { montar, abrir, entregar, visita: incluirVisita, tirarVisita, contar, pdf: gerarPdf, enviarPdf, tela: telaEstudo, anuncios: () => abrirConta(trazido), doPreco: () => levar(AMOSTRAGEM.dados()), doM2: () => levar(M && { imovel: M.im, amostras: M.amostras }) };
+  window.ESTUDO = { montar, abrir, entregar, visita: incluirVisita, tirarVisita, contar, vimos, pdf: gerarPdf, enviarPdf, tela: telaEstudo, anuncios: () => abrirConta(trazido), doPreco: () => levar(AMOSTRAGEM.dados()), doM2: () => levar(M && { imovel: M.im, amostras: M.amostras }) };
 })();
