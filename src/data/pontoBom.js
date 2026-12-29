@@ -77,11 +77,15 @@ function itemAluguel(aluguel, a) {
   return { id: 'aluguel', nome, tom, conta: true, texto: `${frase}${dif < -0.15 ? ' Antes de fechar, descubra o motivo.' : tom === 'nao' ? ` O topo da faixa é ${rs(a.max)}.` : ''}` };
 }
 
+/** Quanto o custo pesa, para cima e em décimos: quem passa um pouco do limite não lê "6%, e o limite é 6%". */
+const pesoDe = (paga, fatura) => Math.ceil(paga / fatura * 1000 - 1e-6) / 10;
+/** O faturamento em que o custo pesa exatamente esse tanto. */
+const faturaPara = (paga, porcento) => Math.ceil(paga / porcento * 100 - 1e-6);
+
 function itemCusto(aluguel, x) {
   const nome = 'O custo no negócio', g = x.regua, paga = aluguel + x.fixo, de = x.fixo ? `${x.soma || 'Aluguel, condomínio e IPTU'} pesam` : 'O aluguel pesa';
-  if (!x.faturamento) return { id: 'custo', nome, tom: 'falta', conta: true, falta: 'quanto o negócio fatura, ou espera faturar, por mês', texto: `Precisa faturar ao menos ${rs(paga / g.teto * 100)} por mês. Falta dizer quanto fatura.` };
-  // Para cima, em décimos: quem passa um pouco do limite não lê "6%, e o limite é 6%".
-  const peso = Math.ceil(paga / x.faturamento * 1000 - 1e-6) / 10, tom = peso <= g.saudavel ? 'sim' : peso <= g.teto ? 'depende' : 'nao';
+  if (!x.faturamento) return { id: 'custo', nome, tom: 'falta', conta: true, falta: 'quanto o negócio fatura, ou espera faturar, por mês', texto: `Só para o custo caber, precisa faturar ${rs(faturaPara(paga, g.teto))} por mês. Falta dizer quanto fatura.` };
+  const peso = pesoDe(paga, x.faturamento), tom = peso <= g.saudavel ? 'sim' : peso <= g.teto ? 'depende' : 'nao';
   return { id: 'custo', nome, tom, conta: true, peso, texto: `${de} ${pc(peso)} do faturamento. Para o ramo, o bom é até ${g.saudavel}% e o limite é ${g.teto}%.` };
 }
 
@@ -121,7 +125,8 @@ function responder(itens) {
  * @param x.faturamento, x.ramo, x.uso (loja, sala ou galpao)
  * @param x.anuncios     { ref, max, firme } do bairro, ou null
  * @param x.visita, x.mapa
- * @returns { resposta, itens, ate, cabeAte, faltas, soFaltaVisita, perfil, regua }
+ * @returns { resposta, itens, ate, fature, cabeAte, faltas, soFaltaVisita, perfil, regua }
+ *   fature   o menor faturamento com que a resposta é sim, pagando o que pedem; null se nenhum resolve ou se falta dado
  *   cabeAte  o aluguel que chega ao limite do ramo, sem olhar o resto
  *   ate   o maior aluguel com que a resposta é sim; null se nenhum resolve ou se falta dado
  */
@@ -131,7 +136,8 @@ function avaliarPonto(x) {
   const semPedido = !num(x.aluguel), itens = semPedido ? [{ id: 'custo', nome: 'O custo no negócio', tom: 'falta', conta: true, falta: 'quanto pedem de aluguel', texto: 'Falta dizer quanto pedem de aluguel.' }, ...lugar] : com(num(x.aluguel));
   const cortes = y.faturamento ? [regua.teto, regua.saudavel].map((p) => paraBaixo(y.faturamento * p / 100 - y.fixo)).concat(a && a.firme ? [a.max, a.ref * MESMO_PRECO].map(paraBaixo) : []).filter((v) => v > 0).sort((p, q) => q - p) : [];
   const ate = cortes.find((v) => responder(com(v)) === 'sim') || null, faltas = itens.filter((i) => i.tom === 'falta'), resposta = responder(itens);
-  return { resposta, itens, ate, cabeAte: y.faturamento ? Math.max(0, paraBaixo(y.faturamento * regua.teto / 100 - y.fixo)) : null, faltas: faltas.map((i) => i.falta), soFaltaVisita: resposta === 'falta' && faltas.every((i) => i.visita), perfil, regua };
+  const custoCom = (faturamento) => itemCusto(num(x.aluguel), { ...y, faturamento }), fature = semPedido ? null : [regua.teto, regua.saudavel].map((p) => faturaPara(num(x.aluguel) + y.fixo, p)).find((f) => responder([custoCom(f), ...itens.slice(1)]) === 'sim') || null;
+  return { resposta, itens, ate, fature, cabeAte: y.faturamento ? Math.max(0, paraBaixo(y.faturamento * regua.teto / 100 - y.fixo)) : null, faltas: faltas.map((i) => i.falta), soFaltaVisita: resposta === 'falta' && faltas.every((i) => i.visita), perfil, regua };
 }
 
-module.exports = { avaliarPonto, lerVisita, dataDaVisita, contarConcorrentes, perfilDe, semDisputa, opcoesDaVisita, VISITA, FAIXAS, FRACOS_COM_FOLGA };
+module.exports = { avaliarPonto, pesoDe, faturaPara, lerVisita, dataDaVisita, contarConcorrentes, perfilDe, semDisputa, opcoesDaVisita, VISITA, FAIXAS, FRACOS_COM_FOLGA };

@@ -57,7 +57,7 @@ function gerarEstudoPdf({ estudo, imovel, resultados = [], versao = 'cliente', c
     y = p.para(LX + 22, y + 6, lw, v.frase, { tam: 12.5, cor: '#e3eaff' }) + 12;
     doc.moveTo(LX + 22, y).lineTo(RX - 22, y).lineWidth(0.7).strokeColor('#6f90ff').stroke();
     const numeros = [s.resposta, ...s.numeros].slice(0, 3), cw = lw / numeros.length;
-    numeros.forEach((x, i) => { p.linha(LX + 22 + cw * i, y + 10, x.rotulo, { tam: 9.8, cor: COR.SOFT, max: cw - 8 }); p.linha(LX + 22 + cw * i, y + 23, `${rs(x.valor)}${x.rotulo === 'Fature ao menos' || !mes ? '' : mes}`, { tam: 16, negrito: true, cor: COR.WHITE, max: cw - 8 }); });
+    numeros.forEach((x, i) => { p.linha(LX + 22 + cw * i, y + 10, x.rotulo, { tam: 9.8, cor: COR.SOFT, max: cw - 8 }); p.linha(LX + 22 + cw * i, y + 23, `${rs(x.valor)}${x.nota === 'por mês' || !mes ? '' : mes}`, { tam: 16, negrito: true, cor: COR.WHITE, max: cw - 8 }); });
     p.y += alto + 10;
     if (s.resposta.frase) p.texto(s.resposta.frase, { tam: 11, cor: COR.TEXTO, depois: 8 });
     if (equipe && (v.certeza === 'indicio' || v.indicio)) p.texto(`**Indício, só para a equipe:** ${v.indicio || 'os preços usados ainda não estão firmes.'}`, { tam: 10.5, cor: '#7a5200', depois: 8 });

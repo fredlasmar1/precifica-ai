@@ -22,7 +22,7 @@
  */
 const { num, arredondar, arredondarAluguel, porcento, n0, semAcento } = require('./estatistica');
 const { reguaDoRamo } = require('./viabilidadeAluguel');
-const { avaliarPonto, dataDaVisita, opcoesDaVisita, semDisputa, contarConcorrentes, FRACOS_COM_FOLGA } = require('./pontoBom');
+const { avaliarPonto, pesoDe, faturaPara, dataDaVisita, opcoesDaVisita, semDisputa, contarConcorrentes, FRACOS_COM_FOLGA } = require('./pontoBom');
 
 const OBJETIVOS = ['vender', 'comprar', 'alugar', 'ponto', 'locar'];
 const MAX_BAIRROS = 4;
@@ -340,13 +340,19 @@ function entorno(m, visita, ramo) {
   };
 }
 
-/** Quanto o negócio precisa vender para o aluguel, ou o custo da compra, caber. */
-function cabeNoNegocio(paga, d, oque) {
-  const ticket = num(d.ticket), fatura = num(d.faturamento), g = reguaDoRamo(d.ramo), minimo = Math.round(paga / g.teto * 100), folga = Math.round(paga / g.saudavel * 100), peso = fatura ? paga / fatura * 100 : 0, clientes = ticket ? Math.ceil(minimo / ticket / DIAS_ABERTO) : 0;
+/**
+ * Quanto o negócio precisa vender para o aluguel, ou o custo da compra, caber.
+ * @param sim  só em "este ponto é bom?": { fature }, o faturamento com que a resposta é sim, ou null se nenhum resolve
+ */
+function cabeNoNegocio(paga, d, oque, sim) {
+  const ticket = num(d.ticket), fatura = num(d.faturamento), g = reguaDoRamo(d.ramo), minimo = faturaPara(paga, g.teto), folga = faturaPara(paga, g.saudavel), peso = fatura ? pesoDe(paga, fatura) : 0;
+  const alvo = (sim && sim.fature) || minimo, clientes = ticket ? Math.ceil(alvo / ticket / DIAS_ABERTO) : 0, quem = !sim ? 'são' : sim.fature ? 'o sim pede' : 'só o custo caber pede';
   return {
     peso, tom: !peso ? 'depende' : peso <= g.saudavel ? 'sim' : peso <= g.teto ? 'depende' : 'nao', teto: g.teto, minimo, clientes,
-    secao: { id: 'cabe', titulo: 'O custo cabe no negócio?', linhas: [linha('Fature ao menos', minimo, `Para ${oque} pesar até ${g.teto}% do que entra por mês.`), linha('Melhor se faturar', folga, `Aí pesa ${g.saudavel}%, e sobra folga.`)],
-      nota: `${clientes ? `Com venda média de ${rs(ticket)}, são ao menos ${n0(clientes)} clientes por dia, em ${DIAS_ABERTO} dias abertos no mês. ` : ''}${fatura ? `Hoje o negócio fatura ${rs(fatura)}, e o custo pesaria ${pc(peso)}. ` : ''}Os percentuais são uma régua de mercado para ${g.reconhecido ? g.label.toLowerCase() : 'comércio em geral'}, não uma medida de ${d.cidade || 'Anápolis'}.` },
+    secao: { id: 'cabe', titulo: 'O custo cabe no negócio?',
+      linhas: sim ? [linha('Faturando, no limite', minimo, `${oque.replace(/^./, (x) => x.toUpperCase())}: ${g.teto}% do que entra. Só dá sim se nenhum outro ponto apertar.`), linha('Faturando, com folga', folga, `Aí pesa ${g.saudavel}%. Dá sim com até ${FRACOS_COM_FOLGA === 2 ? 'dois' : FRACOS_COM_FOLGA} pontos que apertam.`)]
+        : [linha('Fature ao menos', minimo, `Para ${oque} pesar até ${g.teto}% do que entra por mês.`), linha('Melhor se faturar', folga, `Aí pesa ${g.saudavel}%, e sobra folga.`)],
+      nota: `${clientes ? `Com venda média de ${rs(ticket)}, ${quem} ao menos ${n0(clientes)} clientes por dia, em ${DIAS_ABERTO} dias abertos no mês. ` : ''}${fatura ? `Hoje o negócio fatura ${rs(fatura)}, e o custo pesaria ${pc(peso)}. ` : ''}Os percentuais são uma régua de mercado para ${g.reconhecido ? g.label.toLowerCase() : 'comércio em geral'}, não uma medida de ${d.cidade || 'Anápolis'}.` },
   };
 }
 
@@ -369,13 +375,15 @@ const REGRA = (g, perfil, concorre) => ({
   nota: `Um não já basta para a resposta ser não. Com o custo folgado, o ponto aguenta até ${FRACOS_COM_FOLGA === 2 ? 'dois' : FRACOS_COM_FOLGA} pontos que apertam. Com o custo no limite, nenhum. ${perfil === 'rua' ? '' : 'Para este ramo, quem passa na rua não pesa. '}Esses cortes são uma regra da Bens, não uma medida de Anápolis.`,
 });
 
+/** Quando a resposta não vira sim com nenhum faturamento, ou ainda falta dado, o número é só o do custo. */
+const SO_CUSTO = 'Só pelo custo, fature';
 const junta = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}`);
 
 /** Este ponto é bom para o negócio? Sim ou não, para quem quer alugar. */
 function locar(a, d, im, mapa, visita) {
   const pede = num(d.aluguelPedido), fixo = Math.round(num(d.condominio) + num(d.iptu) / 12);
   if (!pede && !a) return null;
-  const soma = `Aluguel${num(d.condominio) && num(d.iptu) ? ', condomínio e IPTU' : num(d.condominio) ? ' e condomínio' : ' e IPTU'}`, r = avaliarPonto({ aluguel: pede, fixo, soma, faturamento: d.faturamento, ramo: d.ramo, uso: usoDe(im), anuncios: a, visita, mapa }), g = r.regua, usa = pede || a.ref, cabe = cabeNoNegocio(usa + fixo, d, fixo ? soma.replace('Aluguel', 'aluguel') : 'o aluguel');
+  const soma = `Aluguel${num(d.condominio) && num(d.iptu) ? ', condomínio e IPTU' : num(d.condominio) ? ' e condomínio' : ' e IPTU'}`, r = avaliarPonto({ aluguel: pede, fixo, soma, faturamento: d.faturamento, ramo: d.ramo, uso: usoDe(im), anuncios: a, visita, mapa }), g = r.regua, usa = pede || a.ref, cabe = cabeNoNegocio(usa + fixo, d, fixo ? soma.replace('Aluguel', 'aluguel') : 'o aluguel', { fature: r.fature });
   const faltas = [!String(d.ramo || '').trim() && 'o ramo do negócio', ...r.faltas].filter(Boolean), responde = r.resposta !== 'falta' && !!String(d.ramo || '').trim(), sim = r.resposta === 'sim';
   const ruins = r.itens.filter((x) => x.conta && x.tom === 'nao'), apertam = r.itens.filter((x) => x.conta && x.tom === 'depende'), bons = r.itens.filter((x) => x.conta && x.tom === 'sim');
   const CURTO = { custo: ['o custo cabe no negócio', 'o custo fica no limite', 'o custo passa do limite'], aluguel: ['o aluguel está no preço do bairro', 'o aluguel está acima da referência', 'o aluguel passa do topo do bairro'], concorrentes: ['há procura sem excesso de concorrentes', 'a concorrência pede cuidado', 'há concorrentes demais'], movimento: ['o movimento é forte', 'o movimento é médio', 'o movimento é fraco'], chegada: r.perfil === 'carga' ? ['o caminhão chega fácil', 'o acesso é difícil', 'o caminhão não entra'] : ['o cliente chega fácil', 'chegar é difícil', 'o cliente não tem onde parar'] };
@@ -390,7 +398,7 @@ function locar(a, d, im, mapa, visita) {
     principal: { firme: responde, motivo: responde ? `A resposta usa o aluguel pedido e o faturamento informado${r.faltas.length ? '' : ', com o que foi visto no local'}.` : 'Com o que há hoje, um sim ou um não seria palpite.' }, assunto: 'aluguel do bairro', pergunta: 'Este ponto é bom para o negócio?', soFaltaVisita: r.soFaltaVisita && !!String(d.ramo || '').trim(), lugarRuim: ruins.some((x) => !['custo', 'aluguel'].includes(x.id)), certeza: responde ? 'firme' : 'falta',
     veredito: { ...veredito, escolha: responde ? r.resposta : null, contas },
     resposta: soPreco && responde ? { rotulo: 'Vale por até', valor: ate, frase: 'É o maior aluguel em que a resposta passa a ser sim. Use na negociação.' } : pede ? { rotulo: 'Pedem', valor: pede, frase: sim ? `Neste ponto, o negócio aguenta até ${rs(ate)}. É o teto, não um motivo para pagar mais.` : muda || 'A resposta sai quando os dados estiverem completos.' } : { rotulo: 'Aluguel no bairro', valor: a.ref, frase: 'Pelos anúncios. Diga quanto pedem por este.' },
-    numeros: [...(soPreco && responde ? [['Pedem', pede, '']] : sim && responde ? [['Aguenta até', ate, '']] : []), ['Fature ao menos', cabe.minimo, 'por mês']],
+    numeros: [...(soPreco && responde ? [['Pedem', pede, '']] : sim && responde ? [['Aguenta até', ate, '']] : []), r.fature ? ['Fature ao menos', r.fature, 'por mês'] : [SO_CUSTO, cabe.minimo, 'por mês']],
     perfil: r.perfil,
     secoes: [cabe.secao, visitaNoPapel(visita, d.ramo, usoDe(im), r.perfil), semDisputa(d.ramo) ? null : regiao,
       justo && { id: 'justo', titulo: 'O aluguel pedido está justo?', soEquipe: !a.firme, texto: justo.frase }, REGRA(g, r.perfil, !semDisputa(d.ramo))],

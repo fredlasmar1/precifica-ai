@@ -56,7 +56,24 @@ test('"vale por até" é o maior aluguel com sim, e aluguel menor nunca piora a 
       const com = (aluguel) => avaliarPonto({ ramo, faturamento, fixo, anuncios, aluguel, visita: { concorrentes, movimento, parar, entrar } }), r = [1000, 2500, 4000, 8000].map(com), { ate } = r[0];
       for (let i = 1; i < 4; i++) assert.ok(ordem[r[i].resposta] <= ordem[r[i - 1].resposta]);
       if (ate) { assert.equal(com(ate).resposta, 'sim'); assert.notEqual(com(ate + 60).resposta, 'sim'); } else assert.ok(r.every((x) => x.resposta !== 'sim'));
+      for (const x of r) if (x.fature) { const f = (v) => avaliarPonto({ ramo, faturamento: v, fixo, anuncios, aluguel: [1000, 2500, 4000, 8000][r.indexOf(x)], visita: { concorrentes, movimento, parar, entrar } }).resposta; assert.equal(f(x.fature), 'sim'); assert.notEqual(f(x.fature * 0.98), 'sim'); } else assert.notEqual(x.resposta, 'sim');
     }
+});
+
+test('o faturamento mostrado ao lado da resposta é um em que ela é sim; senão, o nome diz que é só o custo', () => {
+  const numero = (s) => s.numeros[s.numeros.length - 1], refaz = (v, f, d) => estudo({ ...d, faturamento: f }, v).veredito.escolha;
+  for (const v of [BOA, { ...BOA, parar: 'dificil' }, { ...BOA, parar: 'dificil', movimento: 'medio' }]) for (const faturamento of [50000, 80000, 110000]) {
+    const x = numero(estudo({ faturamento }, v)); assert.equal(x.rotulo, 'Fature ao menos'); assert.equal(refaz(v, x.valor), 'sim'); assert.equal(refaz(v, x.valor * 0.98), 'nao');
+  }
+  const cheio = numero(estudo({}, BOA)), aperta = estudo({ ticket: 55 }, { ...BOA, parar: 'dificil' });
+  assert.deepEqual([cheio.valor, numero(aperta).valor], [66667, 100000]); assert.match(aperta.secoes[0].nota, /o sim pede ao menos 70 clientes/);
+  for (const s of [estudo({}, null), estudo({}, { ...BOA, movimento: 'fraco' })]) assert.equal(numero(s).rotulo, 'Só pelo custo, fature');
+});
+
+test('o peso do custo é o mesmo número em todo o papel', () => {
+  for (const faturamento of [87000, 97300, 110000, 143210]) {
+    const s = estudo({ faturamento, iptu: 2400 }, BOA), a = /pesam ([\d,]+)%/.exec(s.veredito.contas[0].texto)[1], b = /pesaria ([\d,]+)%/.exec(s.secoes[0].nota)[1]; assert.equal(a, b);
+  }
 });
 
 test('concorrentes: vale o maior entre a visita e o Google, sempre em faixa', () => {

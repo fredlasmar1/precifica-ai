@@ -84,7 +84,7 @@ const ponto = (dados, x = {}) => montarEstudo({ objetivo: 'ponto', pessoa: 'pj',
 test('comprar ou alugar o ponto? com os dois preços pedidos, a conta não depende dos anúncios', () => {
   const s = ponto({ pedido: 600000, aluguelPedido: 3800, ramo: 'farmácia', faturamento: 90000, ticket: 45 });
   assert.equal(s.pode, true); assert.equal(s.veredito.resposta, 'Vale mais alugar'); assert.equal(secao(s, 'justo').soEquipe, true);
-  assert.equal(linha(s, 'cabe', 'Fature ao menos'), 63333); assert.match(secao(s, 'cabe').nota, /55 clientes por dia/);
+  assert.equal(linha(s, 'cabe', 'Fature ao menos'), 63334); assert.match(secao(s, 'cabe').nota, /55 clientes por dia/);
   assert.equal(ponto({ pedido: 350000, aluguelPedido: 5000 }).veredito.resposta, 'Vale mais comprar');
   assert.match(ponto({ pedido: 600000, aluguelPedido: 3800, ramo: 'farmácia', faturamento: 30000 }).veredito.resposta, /Nenhum dos dois/);
   assert.equal(ponto({ pedido: 600000 }).pode, false);           // o aluguel viria do anúncio em teste

@@ -206,7 +206,7 @@
       : (x.linhas || []).map((l) => `<div class="linha${l.total ? ' tot' : ''}"><span><b>${h(l.nome)}</b><small>${h(l.como)}</small></span><span class="v">${l.numero != null ? h(l.numero) : rs(l.valor)}</span></div>`).join('')}
       ${(x.visita || []).map((c) => `<div class="linha"><span><b>${h(c.nome)}</b><small>${h(c.obs)}</small></span><span class="v">${c.distancia ? `${n0(c.distancia)} m` : ''}</span></div>`).join('')}${x.nota ? `<p class="nota">${h(x.nota)}</p>` : ''}`;
     tela(`<p class="sub">${h(s.pergunta)}</p><h1 tabindex="-1" style="margin-top:2px">${h(v.resposta)}</h1><p class="sub">${h(v.frase)}</p>
-      <div class="chave">${[s.resposta, ...s.numeros].map((x) => `<div><span>${h(x.rotulo)}</span><b>${rs(x.valor)}${x.rotulo === 'Fature ao menos' ? '' : mes}</b></div>`).join('')}</div>`,
+      <div class="chave">${[s.resposta, ...s.numeros].map((x) => `<div><span>${h(x.rotulo)}</span><b>${rs(x.valor)}${x.nota === 'por mês' ? '' : mes}</b></div>`).join('')}</div>`,
       `${p.pdf ? `<a class="bt" href="/api/cliente/consultas/${p.id}/pdf" download>Baixar o PDF</a>` : ''}<p class="nota">${h(p.detalhe || '')}</p>
       ${v.contas.length ? `<h2>As contas que dão a resposta</h2><ul class="ct">${v.contas.map((c) => `<li class="${h(c.tom)}">${icone(SINAL[c.tom] || SINAL.depende)}<div><b>${h(c.nome)}</b><p>${h(c.texto)}</p></div></li>`).join('')}</ul>` : ''}
       ${s.secoes.map(parte).join('')}<h2>Antes de assinar</h2><ul class="chk">${s.checar.map((x) => `<li>${h(x)}</li>`).join('')}</ul>
