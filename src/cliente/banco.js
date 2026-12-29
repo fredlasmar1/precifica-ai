@@ -55,7 +55,7 @@ async function novoPedido(clienteId, p) {
   return um(`INSERT INTO cliente_pedidos (cliente_id, servico, status, titulo, detalhe, bairro, centavos) VALUES ($1,$2,'procurando',$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING id`,
     [clienteId, p.servico, p.titulo, p.detalhe || null, p.bairro, p.centavos]);
 }
-const fecharBusca = (id, x) => um(`UPDATE cliente_pedidos SET status = $2, resultado = $3, corpo = $4, custo_usd = $5, gratis = $6, entregue_em = CASE WHEN $2 = 'entregue' THEN NOW() END
+const fecharBusca = (id, x) => um(`UPDATE cliente_pedidos SET status = $2::text, resultado = $3, corpo = $4, custo_usd = $5, gratis = $6, entregue_em = CASE WHEN $2::text = 'entregue' THEN NOW() END
   WHERE id = $1 AND status = 'procurando' RETURNING id`, [id, x.status, J(x.resultado), J(x.corpo), x.usd || 0, !!x.gratis]);
 const pedidosDe = (clienteId) => todos(`SELECT ${CAMPOS} FROM cliente_pedidos WHERE cliente_id = $1 ORDER BY id DESC LIMIT 60`, [clienteId]);
 const pedidoDe = (clienteId, id) => um(`SELECT ${CAMPOS} FROM cliente_pedidos WHERE id = $2 AND cliente_id = $1`, [clienteId, id]);
