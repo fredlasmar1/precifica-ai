@@ -583,6 +583,8 @@
     .ft-tx { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .ft-tx b { display: block; font-size: 15px; }
     .ft-tx small { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+    .pd-bts { display: grid; gap: 6px; } .pd-bts .btn { justify-content: center; } .pd-area { width: 100%; justify-content: center; margin-bottom: 4px; }
+    .sv-pedido { margin-top: 16px; padding: 16px; border: 1.5px solid var(--blue); border-radius: 14px; } .sv-pedido p { font-size: 14.5px; line-height: 1.45; color: var(--muted); margin-top: 2px; } .sv-pedido .btn-primary, .sv-pedido .btn { width: 100%; margin-top: 10px; justify-content: center; }
     .ft-est { font-weight: 600; margin-top: 3px; }
     .ft-est.ok { color: #166534; } .ft-est.fora { color: #b42318; } .ft-est.desligada { color: #92400e; }
 
@@ -723,6 +725,8 @@
     .sv-lado th, .sv-lado th:last-child { padding: 0 6px 6px 8px; text-transform: none; letter-spacing: 0; white-space: normal; font-size: 13px; font-weight: 600; color: var(--muted); text-align: right; } .sv-lado td.r { padding-left: 10px; white-space: nowrap; }
     .sv-lado .sv-como td { padding-top: 0; } .sv-lado tr:has(+ .sv-como) td { border-bottom: 0; padding-bottom: 2px; }
     .sv-lista { list-style: none; } .sv-lista li { padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; line-height: 1.4; }
+    .sv-visita { margin-top: 14px; padding: 16px; border-radius: 14px; background: var(--blue-tint); } .sv-visita h4 { font-size: 15px; } .sv-visita h4 + * { margin-top: 6px; } .sv-visita form { padding-bottom: 18px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+    .sv-visita .btn { width: 100%; min-height: 44px; } .sv-visita .sv-lista { margin-bottom: 12px; } .sv-visita .sv-lista li { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; } .sv-visita .link { flex: none; min-height: 32px; padding: 4px; }
     .sv-pend { padding: 14px 16px; border: 1.5px dashed #a9b8d3; border-radius: 14px; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
     .sv-subir { width: 100%; display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 16px 18px; border: 0; border-radius: 16px; background: var(--blue-tint); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
     .sv-subir span { flex: 1; } .sv-subir b { display: block; font-size: 16px; color: var(--blue); } .sv-subir small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--muted); }
@@ -926,6 +930,7 @@
         <button class="tab" id="tab-decisao" onclick="switchTab('decisao')"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-2.5 6a3.5 3.5 0 0 0 5 0z"/><path d="M19 7l-2.5 6a3.5 3.5 0 0 0 5 0z"/><path d="M8 21h8"/></svg>Alugar/Vender</button>
         <div class="tabs-grp">App</div>
         <button class="tab" id="tab-historico" onclick="switchTab('historico')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Histórico</button>
+        <button class="tab" id="tab-pedidos" onclick="switchTab('pedidos')"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M16 11l2 2 4-4"/></svg>Pedidos</button>
         <button class="tab" id="tab-chat" onclick="switchTab('chat')"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 17 0z"/></svg>Conversar</button>
         <button class="tab" id="tab-fontes" onclick="switchTab('fontes')"><svg viewBox="0 0 24 24"><path d="M4 12h4l2-6 4 12 2-6h4"/></svg>Fontes</button>
       </div>
@@ -949,6 +954,7 @@
             Tenho a matrícula, em foto ou PDF
           </button>
         </div>
+        <button class="ini-outras" id="ini-pedidos" type="button" onclick="switchTab('pedidos')" hidden><span class="ini-tx"><b></b><small>O cliente já pagou e está esperando</small></span><span class="ini-seta">›</span></button>
         <div class="ini-sec"><span>Últimas avaliações</span><button type="button" onclick="switchTab('historico')">Ver todas</button></div>
         <div id="ini-recentes"><div class="ini-vazio">As avaliações que você fizer aparecem aqui.</div></div>
         <button class="ini-outras" type="button" onclick="abrirInteligencia()">
@@ -1581,6 +1587,7 @@
             <div class="field" id="es-acab-campo"><label for="es-acabamento">Acabamento</label><select id="es-acabamento"><option value="simples">Simples</option><option value="medio" selected>Médio</option><option value="alto">Alto padrão</option></select></div>
             <div class="field" id="es-terreno-campo"><label for="es-terreno">Terreno (m²)</label><input id="es-terreno" inputmode="decimal" placeholder="Se souber" autocomplete="off" /></div>
           </div>
+          <div class="field full" id="es-endereco-campo" hidden><label for="es-endereco">Rua e número <span class="opt">Opcional. Para contar os concorrentes.</span></label><input id="es-endereco" maxlength="120" autocomplete="off" /></div>
           <div class="sv-conte"><b>O que o cliente souber</b><p id="es-conte"></p></div>
           <div class="es-campos">
             <div class="field" data-es="comprar ponto"><label for="es-pedido">Pedem pela compra (R$)</label><input id="es-pedido" inputmode="decimal" placeholder="Opcional" autocomplete="off" /></div>
@@ -2189,6 +2196,7 @@
       </div>
 
       <!-- Fontes: o que está ligado e um teste de verdade para cada uma -->
+      <div class="pane" id="pane-pedidos"><div id="pedidos-lista"></div></div>
       <div class="pane" id="pane-fontes"><div id="fontes-lista"></div></div>
 
       <!-- Mais (só no celular/tela estreita): as outras ferramentas, o consumo e a saída -->
@@ -2235,6 +2243,7 @@
   <div class="toast" id="toast" role="alert" hidden></div>
   <script src="/amostragem.js"></script>
   <script src="/servicos.js"></script>
+  <script src="/pedidos.js"></script>
   <script src="/fontes.js"></script>
 
   <script>
@@ -2357,7 +2366,7 @@
     // Tela estreita (celular, tablet em pé): Início + barra de baixo no lugar do
     // trilho de abas, e o resultado como tela própria. Mesmo corte do CSS.
     const ehCompacto = () => window.matchMedia('(max-width: 1180px)').matches;
-    const TELAS = ['inicio', 'form', 'chat', 'matricula', 'comercial', 'predio', 'terreno', 'm2', 'amostragem', 'estudo', 'bts', 'fazenda', 'fipe', 'empresa', 'decisao', 'fontes', 'historico', 'mais'];
+    const TELAS = ['inicio', 'form', 'chat', 'matricula', 'comercial', 'predio', 'terreno', 'm2', 'amostragem', 'estudo', 'bts', 'fazenda', 'fipe', 'empresa', 'decisao', 'pedidos', 'fontes', 'historico', 'mais'];
 
     function switchTab(which) {
       for (const t of TELAS) {
@@ -2391,6 +2400,7 @@
         fipe: ['FIPE Anápolis', 'Índice de venda e aluguel por m², bairro a bairro.'],
         empresa: ['Empresas', 'Valuation para trespasse por comparação com anúncios.'],
         decisao: ['Alugar × Vender', 'A conta de alugar, vender ou investir, lado a lado.'],
+        pedidos: ['Pedidos dos clientes', 'Quem consultou, o que pagou e os estudos para conferir.'],
         fontes: ['Fontes', 'De onde vêm os dados. Teste uma por uma.'],
         historico: ['Histórico', 'Tudo o que já foi avaliado — abre atualizado com o motor atual.'],
         chat: ['Conversar', 'Descreva o imóvel em linguagem natural e o agente monta o laudo.']
@@ -2403,7 +2413,8 @@
       const CURTO = {};
       const nt = document.getElementById('nav-tela');
       if (nt) nt.textContent = CURTO[which] || pg[0];
-      if (which === 'inicio') carregarRecentes();
+      if (which === 'inicio') { carregarRecentes(); PEDIDOS.avisar(); }
+      if (which === 'pedidos') PEDIDOS.carregar();
       if (which === 'fontes') FONTES.carregar();
       if (['form', 'matricula', 'predio', 'bts'].includes(which)) avisarPortais();
       if (which === 'mais') montarMais(PAGE);
@@ -2501,7 +2512,7 @@
     const GRUPOS = {
       preco: { nome: 'Preço', telas: ['amostragem', 'form', 'matricula', 'fazenda', 'empresa', 'fipe'] },
       inteligencia: { nome: 'Inteligência', telas: ['comercial', 'terreno', 'bts', 'predio', 'decisao'] },
-      app: { nome: 'App', telas: ['fontes', 'chat'] },
+      app: { nome: 'App', telas: ['pedidos', 'fontes', 'chat'] },
     };
 
     function abrirInteligencia() {
@@ -2959,6 +2970,7 @@
       { key: 'predio', label: 'Prédios' },
       { key: 'comercial', label: 'Comercial' },
       { key: 'terreno', label: 'Terrenos' },
+      { key: 'estudo', label: 'Estudos' },
       { key: 'amostragem', label: 'Amostragem' },
       { key: 'bts', label: 'BTS' },
       { key: 'fazenda', label: 'Fazendas' },
@@ -2966,7 +2978,7 @@
       { key: 'matricula', label: 'Matrículas' },
     ];
     let histLista = [], histFiltro = 'todos';
-    function histKind(l) { return ['imovel', 'predio', 'comercial', 'terreno', 'amostragem', 'bts', 'fazenda', 'empresa', 'matricula'].includes(l.kind) ? l.kind : 'imovel'; }
+    function histKind(l) { return ['imovel', 'predio', 'comercial', 'terreno', 'estudo', 'amostragem', 'bts', 'fazenda', 'empresa', 'matricula'].includes(l.kind) ? l.kind : 'imovel'; }
     async function carregarHistorico() {
       const box = document.getElementById('lista-historico');
       box.innerHTML = '<div style="color:var(--muted2);font-size:13px;text-align:center;padding:20px;">Carregando…</div>';
@@ -3033,6 +3045,7 @@
         if (l.kind === 'comercial') { main = `Ponto: ${l.titulo || ''}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; val = ''; }
         else if (l.kind === 'empresa') { main = `Empresa: ${l.titulo || ''}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
         else if (l.kind === 'terreno') { main = `${l.titulo || 'Terreno'}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
+        else if (l.kind === 'estudo') { main = `${l.titulo || 'Estudo'}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
         else if (l.kind === 'amostragem') { main = `${l.titulo || 'Amostragem'}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
         else if (l.kind === 'bts') { main = `${l.titulo || 'BTS'}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
         else if (l.kind === 'predio') { main = `Prédio: ${l.titulo || ''}`; sub = `${l.bairro || ''} — ${l.cidade || 'Anápolis'} · ${data}`; }
@@ -3083,6 +3096,8 @@
           terrenoAtual = data.resultado; mostrarAcoesPdfTerreno();
         } else if (data.kind === 'amostragem') {
           await AMOSTRAGEM.abrir(data.dados || {});
+        } else if (data.kind === 'estudo') {
+          await ESTUDO.abrir(data.dados || {}, { id: data.id });
         } else if (data.kind === 'bts') {
           showLaudo(data.response);
           btsAtual = data.resultado; mostrarAcoesPdfBts();

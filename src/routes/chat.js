@@ -1526,7 +1526,7 @@ router.get('/laudos/:id', async (req, res) => {
       const r = l.resultado || {};
       response = require('../data/matricula').formatar(r.matricula || {}, r.leituraFotos || null, r);
     }
-    else if (l.kind === 'amostragem') response = '';   // a tela remonta a partir de dados
+    else if (l.kind === 'amostragem' || l.kind === 'estudo') response = '';   // a tela remonta a partir de dados
     else response = gerarLaudo(l.dados, l.resultado);
     res.json({ id: l.id, criado_em: l.criado_em, kind: l.kind, dados: l.dados, resultado: l.resultado, response });
   } catch (err) { res.status(500).json({ error: err.message }); }

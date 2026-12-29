@@ -20,7 +20,9 @@ const path = require('path');
  *
  * Ficam de fora do login: /health (Railway), os webhooks do WhatsApp e do
  * Telegram (quem chama é a plataforma, não uma pessoa) e os arquivos que o
- * iPhone busca sem cookie para instalar o app (manifesto e ícones).
+ * iPhone busca sem cookie para instalar o app (manifesto e ícones). A área do
+ * cliente (/cliente) também fica fora, mas só quando o Pix e o WhatsApp dela
+ * forem de verdade; até lá, só a equipe entra (cliente/rotas.js).
  */
 
 const COOKIE = 'pa_sessao';
@@ -81,14 +83,24 @@ function ehHttps(req) {
   return req.secure || String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
 }
 
-function gravarCookie(req, res, token) {
+function gravarCookieDe(req, res, nome, token, dias) {
   const partes = [
-    `${COOKIE}=${token}`, 'Path=/', 'HttpOnly', 'SameSite=Lax',
-    `Max-Age=${token ? DIAS_SESSAO * 24 * 60 * 60 : 0}`,
+    `${nome}=${token}`, 'Path=/', 'HttpOnly', 'SameSite=Lax',
+    `Max-Age=${token ? dias * 24 * 60 * 60 : 0}`,
   ];
   if (ehHttps(req)) partes.push('Secure');
   res.append('Set-Cookie', partes.join('; '));
 }
+const gravarCookie = (req, res, token) => gravarCookieDe(req, res, COOKIE, token, DIAS_SESSAO);
+
+/** Segredo próprio para outro uso (a área do cliente), que não serve para assinar a sessão da equipe. */
+const segredoDe = (uso) => sha(`precifica-${uso}|` + (process.env.SESSION_SECRET || senhaDoApp()));
+const temSenha = () => !!senhaDoApp();
+
+// A área do cliente só passa pelo muro quando ela mesma diz que está aberta (cliente/rotas.js).
+let livre = () => false;
+/** @param f recebe o caminho e diz se ele é público agora */
+const liberar = (f) => { livre = f; };
 
 function sessaoValida(req) {
   if (!senhaDoApp()) return { ok: false };
@@ -121,7 +133,7 @@ function muro(req, res, next) {
   if (!senhaDoApp()) return next();
   const p = req.path;
   if (PUBLICOS.has(p) || PUBLICOS_PREFIXO.some((x) => p.startsWith(x))) return next();
-  if (chaveApiValida(req)) return next();
+  if (chaveApiValida(req) || livre(p)) return next();
 
   const ehApi = p.startsWith('/api/');
   const s = sessaoValida(req);
@@ -171,4 +183,4 @@ function instalar(app) {
   if (!senhaDoApp()) console.warn('[Login] ⚠️ APP_SENHA não definida: o app está ABERTO para quem tiver o link.');
 }
 
-module.exports = { instalar, muro, sessaoValida, chaveApiValida };
+module.exports = { instalar, muro, sessaoValida, chaveApiValida, lerCookie, gravarCookieDe, segredoDe, temSenha, liberar };

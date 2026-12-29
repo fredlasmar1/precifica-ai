@@ -123,6 +123,7 @@
     $('es-area-rotulo').textContent = t === 'terreno' ? 'Área do lote (m²)' : t === 'apartamento' ? 'Área privativa (m²)' : 'Área construída (m²)';
     $('es-acab-campo').hidden = !MORAR.includes(t);
     $('es-terreno-campo').hidden = t !== 'casa' || c === 'inquilino';
+    $('es-endereco-campo').hidden = c !== 'ponto';
   }
   async function montar(e) {
     e.preventDefault();
@@ -154,16 +155,127 @@
       // O preço de apoio pode faltar; o que responde à pergunta, não. No ponto comercial, os preços pedidos bastam.
       const caiu = c === 'inquilino' ? (r.every((x) => x.status === 'rejected') ? r[0] : null) : r[quais.indexOf(principal)];
       if (caiu && caiu.status === 'rejected' && !(c === 'ponto' && dados.pedido && dados.aluguelPedido)) throw caiu.reason;
-      const partes = c === 'inquilino' ? { bairros: bairros.map((b) => achados[b] || { imovel: novo('aluguel', b), amostras: [] }) } : achados;
-      const { estudo } = await chamar('/api/estudo', { objetivo, lado, pessoa, dados, ...partes });
-      const base = c === 'inquilino' ? achados[bairros.find((b) => achados[b])] : achados[principal] || achados.aluguel;
-      desenharEstudo(estudo, c === 'inquilino' ? novo('aluguel') : im(principal), base, bairros);
+      const partes = c === 'inquilino' ? { bairros: bairros.map((b) => achados[b] || { imovel: novo('aluguel', b), amostras: [] }) } : Object.fromEntries(quais.map((f) => [f, achados[f] || { imovel: im(f), amostras: [] }]));
+      E = { corpo: { objetivo, lado, pessoa, dados, endereco: $('es-endereco-campo').hidden ? '' : $('es-endereco').value.trim(), ...partes }, id: null, mapa: null, pedido: null };
+      await atualizar();
     } catch (err) { showError(err.message); }
     finally { busy = false; $('btn-es').disabled = false; }
   }
   const SINAL = { sim: 'M5 12.5l4.5 4.5L19 7.5', nao: 'M6 6l12 12M18 6L6 18', depende: 'M12 5v8M12 18.5v.01' };
   const EM_TESTE = '<em>Só para a equipe: este preço ainda não está firme.</em>';
+  /** O estudo aberto: o que foi mandado para a conta, o número no Histórico e o pedido do cliente, se veio de um. */
+  let E = null;
+  /** Refaz a conta com o que está em E, guarda e redesenha. Nada é buscado de novo. */
+  async function atualizar() {
+    const r = await chamar(E.pedido ? `/api/pedidos/${E.pedido.id}/estudo` : '/api/estudo', { ...E.corpo, mapa: E.mapa, salvar: true, id: E.id });
+    Object.assign(E, { corpo: r.corpo, id: r.id || E.id, estudo: r.estudo, guardado: r.guardado });
+    if (E.pedido) E.pedido = r.pedido;
+    const c = E.corpo, base = c.objetivo === 'alugar' ? c.aluguel || c.bairros.find((b) => b.amostras.length) || c.bairros[0] : (c.venda && c.venda.amostras.length ? c.venda : c.aluguel && c.aluguel.amostras.length ? c.aluguel : c.venda || c.aluguel);
+    desenharEstudo(E.estudo, base.imovel, base.amostras.length ? base : null, c.bairros.length ? c.bairros.map((b) => b.imovel.bairro) : [base.imovel.bairro]);
+  }
+  /** Roda uma ação de um botão da tela, com o aviso ao lado dele. */
+  async function comBotao(b, rotulo, avisoId, fazer) {
+    const antes = b.textContent, a = $(avisoId);
+    b.disabled = true; b.textContent = rotulo; if (a) a.textContent = '';
+    try { await fazer(); } catch (err) { const x = $(avisoId); if (x) x.innerHTML = `<div class="px-aviso">${h(err.message)}</div>`; }
+    b.disabled = false; b.textContent = antes;
+  }
+
+  // ── Concorrentes: a visita da equipe e a contagem do Google ──
+  function campoConcorrentes() {
+    const v = (E.corpo.visita && E.corpo.visita.lista) || [];
+    return `<div class="sv-visita"><h4>Visita da equipe</h4>
+      ${v.length ? `<ul class="sv-lista">${v.map((c, i) => `<li><span><b>${h(c.nome)}</b>${c.distancia ? `, a ${n0(c.distancia)} m` : ''}${c.obs ? `. ${h(c.obs)}` : ''}</span><button type="button" class="link" aria-label="Tirar ${h(c.nome)}" onclick="ESTUDO.tirarVisita(${i}, this)">Tirar</button></li>`).join('')}</ul>` : '<p class="px-note">Os nomes anotados aqui vão ao PDF.</p>'}
+      <form onsubmit="ESTUDO.visita(event)">
+        <div class="field"><label for="vi-nome">Concorrente</label><input id="vi-nome" maxlength="80" autocomplete="off" placeholder="Nome na fachada" /></div>
+        <div class="row"><div class="field"><label for="vi-dist">Distância (m)</label><input id="vi-dist" inputmode="numeric" autocomplete="off" placeholder="Ex: 180" /></div>
+        <div class="field"><label for="vi-obs">O que você viu</label><input id="vi-obs" maxlength="120" autocomplete="off" placeholder="Fila, horário, vaga" /></div></div>
+        <button class="btn btn-sec" type="submit" id="vi-ok">Incluir na lista</button></form>
+      <h4>Contagem do Google</h4>
+      <div class="field"><label for="es-rua">Rua e número</label><input id="es-rua" maxlength="120" autocomplete="off" value="${h(E.corpo.endereco)}" placeholder="Ex: Rua Engenheiro Portela, 300" /></div>
+      <button class="btn btn-sec" type="button" onclick="ESTUDO.contar(this)">Contar concorrentes</button>
+      <div id="vi-aviso" aria-live="polite"></div></div>`;
+  }
+  function incluirVisita(e) {
+    e.preventDefault();
+    const nome = $('vi-nome').value.trim();
+    if (!nome) { $('vi-nome').focus(); return; }
+    const lista = [...((E.corpo.visita || {}).lista || []), { nome, distancia: numero($('vi-dist').value), obs: $('vi-obs').value.trim() }];
+    comBotao($('vi-ok'), 'Guardando', 'vi-aviso', async () => { await mudar({ visita: { lista } }); const c = $('vi-nome'); if (c) { c.scrollIntoView({ block: 'center' }); c.focus({ preventScroll: true }); } });
+  }
+  const tirarVisita = (i, b) => comBotao(b, 'Tirando', 'vi-aviso', () => mudar({ visita: { lista: E.corpo.visita.lista.filter((_, k) => k !== i) } }));
+  /** Muda uma parte do estudo sem perder a posição na página. Se a conta falhar, volta ao que era. */
+  async function mudar(x) {
+    const antes = E.corpo, y = window.scrollY;
+    E.corpo = { ...E.corpo, endereco: $('es-rua') ? $('es-rua').value.trim() : E.corpo.endereco, ...x };
+    try { await atualizar(); window.scrollTo(0, y); } catch (err) { E.corpo = antes; throw err; }
+  }
+  const contar = (b) => comBotao(b, 'Contando', 'vi-aviso', async () => {
+    const im = (E.corpo.venda || E.corpo.aluguel).imovel, endereco = $('es-rua').value.trim(), r = await chamar('/api/estudo/concorrentes', { endereco, bairro: im.bairro, cidade: im.cidade, ramo: E.corpo.dados.ramo });
+    E.mapa = r.mapa;
+    await mudar({ endereco });
+    if (r.aproximado) $('vi-aviso').innerHTML = '<p class="px-note">O mapa achou a rua, mas não o número. A contagem parte do meio da rua.</p>';
+  });
+
+  // ── PDF ──
+  let P = { cliente: '', arquivo: null };
+  const podeEnviar = () => !!(P.arquivo && navigator.canShare && navigator.canShare({ files: [P.arquivo] }));
+  function papel(s) {
+    P = { cliente: E.pedido ? E.pedido.nome || '' : P.de === E.id ? P.cliente : '', de: E.id, arquivo: null };
+    return `<div class="px-sec am-pdf"><h3>PDF com a marca da Bens</h3>
+      <div class="field"><label for="ep-cliente">Nome do cliente <span class="opt">Opcional.</span></label><input id="ep-cliente" maxlength="80" autocomplete="off" value="${h(P.cliente)}" /></div>
+      <label class="am-assina"><input type="checkbox" id="ep-assina" /> Pôr minha assinatura</label>
+      <div class="am-dois">${s.pode ? '<button type="button" class="btn-primary" onclick="ESTUDO.pdf(\'cliente\', this)">PDF do cliente</button>' : ''}<button type="button" class="btn btn-sec" onclick="ESTUDO.pdf('equipe', this)">PDF da equipe</button></div>
+      ${s.pode ? '' : '<p class="px-note">O PDF do cliente sai quando os preços ficarem firmes.</p>'}
+      <div id="ep-pronto" aria-live="polite"></div></div>`;
+  }
+  const gerarPdf = (versao, b) => comBotao(b, 'Gerando', 'ep-pronto', async () => {
+    P.cliente = $('ep-cliente').value.trim(); P.arquivo = null;
+    const res = await fetch('/api/relatorio-estudo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...E.corpo, versao, cliente: P.cliente, assinar: $('ep-assina').checked }) });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Não consegui gerar o PDF.');
+    P.arquivo = new File([await res.blob()], `estudo-${E.estudo.classe}-${versao}.pdf`, { type: 'application/pdf' });
+    $('ep-assina').checked = false;
+    // O iPhone só abre o menu de envio num toque novo, por isso há um segundo botão.
+    $('ep-pronto').innerHTML = `<button type="button" class="btn-primary" onclick="ESTUDO.enviarPdf()">${podeEnviar() ? 'Enviar ou salvar' : 'Baixar'} o PDF ${versao === 'equipe' ? 'da equipe' : 'do cliente'}</button>`;
+  });
+  async function enviarPdf() {
+    if (!P.arquivo) return;
+    if (podeEnviar()) { try { await navigator.share({ files: [P.arquivo] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const url = URL.createObjectURL(P.arquivo), a = document.createElement('a');
+    a.href = url; a.download = P.arquivo.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  // ── O estudo que veio de um cliente: conferir e entregar ──
+  function doPedido(p, s) {
+    const zap = `<a class="btn btn-sec" href="https://wa.me/${h(p.zap)}" target="_blank" rel="noopener">WhatsApp do cliente</a>`, quem = `<b>${h(p.nome || 'Cliente')}, ${h(p.whatsapp)}</b>`;
+    const texto = { aguardando_pix: 'Ainda não pagou. O cliente vê só que dá para responder.', sem_preco: 'Os preços não ficaram firmes, e o cliente não foi cobrado.', entregue: 'Entregue. O estudo não muda mais.' }[p.status];
+    if (p.status !== 'em_conferencia') return `<div class="sv-pedido">${quem}<p>${texto || ''}</p>${zap}</div>`;
+    return `<div class="sv-pedido">${quem}<p>Já pagou. Confira os anúncios${s.classe === 'comercial' && s.objetivo === 'ponto' ? ', anote os concorrentes' : ''} e entregue. Depois de entregue, não muda mais.</p>
+      <label class="am-assina"><input type="checkbox" id="pd-assina" /> Pôr minha assinatura no PDF</label>
+      ${s.pode ? '<button type="button" class="btn-primary" onclick="ESTUDO.entregar(this)">Entregar ao cliente</button>' : '<p>Os preços deixaram de estar firmes. Não dá para entregar assim.</p>'}${zap}<div id="pd-aviso" aria-live="polite"></div></div>`;
+  }
+  const entregar = (b) => comBotao(b, 'Entregando', 'pd-aviso', async () => {
+    const r = await chamar(`/api/pedidos/${E.pedido.id}/entregar`, { assinar: $('pd-assina').checked });
+    await atualizar();
+    avisar(r.avisado ? 'Entregue. O cliente foi avisado no WhatsApp.' : 'Entregue. O aviso no WhatsApp é simulado: chame o cliente.');
+  });
+
+  /** Abre um estudo guardado: do Histórico (id) ou do pedido de um cliente. A conta é refeita, sem buscar. */
+  async function abrir(corpo, { id = null, pedido = null } = {}) {
+    E = { corpo: { ...corpo, bairros: corpo.bairros || [] }, id, mapa: null, pedido };
+    showSpinner('Refazendo a conta com os anúncios guardados…');
+    try { await atualizar(); } catch (err) { showError(err.message); }
+  }
+
   function desenharSecao(x) {
+    if (x.id === 'entorno') {
+      const nomes = x.visita; x = { ...x, visita: null };
+      return desenharParte({ ...x, texto: x.pendente ? x.texto : nomes && nomes.length && !x.linhas ? `${nomes.length} ${nomes.length === 1 ? 'concorrente visto' : 'concorrentes vistos'} na visita.` : x.texto }) + campoConcorrentes();
+    }
+    return desenharParte(x);
+  }
+  function desenharParte(x) {
     if (x.pendente) return `<div class="px-sec sv-sec"><h3>${h(x.titulo)}</h3><p class="sv-pend">${h(x.texto)}</p></div>`;
     const linhas = x.colunas ? `<table class="px-tbl am-passos sv-lado"><thead><tr><th></th>${x.colunas.map((c) => `<th>${h(c)}</th>`).join('')}</tr></thead><tbody>${x.linhas.map((l) => `<tr${l.total ? ' class="am-total"' : ''}><td><b>${h(l.nome)}</b></td>${l.valores.map((v) => `<td class="r">${v == null ? '' : rs(v)}</td>`).join('')}</tr>${l.como ? `<tr class="sv-como"><td colspan="3"><small>${h(l.como)}</small></td></tr>` : ''}`).join('')}</tbody></table>`
       : x.linhas ? `<table class="px-tbl am-passos"><tbody>${x.linhas.map((l) => `<tr${l.total ? ' class="am-total"' : ''}><td><b>${h(l.nome)}</b><small>${h(l.como)}</small></td><td class="r">${l.numero != null ? h(l.numero) : rs(l.valor)}</td></tr>`).join('')}</tbody></table>` : '';
@@ -174,7 +286,7 @@
   function desenharEstudo(s, im, base, bairros) {
     trazido = base;
     const area = im.tipo === 'terreno' ? im.area : im.partes[0].area, mes = s.mensal ? '<small>/mês</small>' : '';
-    const onde = `<b>${TIPO[im.tipo].nome} de ${n0(area)} m²</b><br>${h(bairros.join(', '))}, ${s.pessoa === 'pj' ? 'empresa' : 'pessoa física'}`;
+    const tipo = TIPO[im.tipo] || TIPO.casa, onde = `<b>${tipo.nome} de ${n0(area)} m²</b><br>${h(bairros.join(', '))}, ${s.pessoa === 'pj' ? 'empresa' : 'pessoa física'}`;
     const ver = base ? '<button type="button" class="btn btn-sec am-salvar" onclick="ESTUDO.anuncios()">Ver os anúncios e a conta</button>' : '';
     if (!s.resposta) { mostrar('Estudo detalhado', 'sem resposta', `<div class="am-topo"><div class="am-onde">${onde}</div><div class="am-sem"><b>Ainda não dá para fazer este estudo</b><span>${h(s.motivo)}</span></div></div>${ver}`); return; }
     const v = s.veredito, valor = (x) => `<b>${rs(x)}${mes}</b>`;
@@ -185,10 +297,12 @@
         ${v.certeza === 'indicio' ? '<p class="sv-indicio"><b>É um indício, não a resposta final.</b> Os preços usados ainda não estão firmes.</p>' : v.indicio ? `<p class="sv-indicio"><b>Só para a equipe, um indício:</b> ${h(v.indicio)}</p>` : ''}</div>
       ${aviso(s)}
       ${v.contas.length ? `<ul class="sv-contas">${v.contas.map((x) => `<li class="${x.tom}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SINAL[x.tom]}"/></svg><b>${h(x.nome)}</b><p>${h(x.texto)}</p>${x.soEquipe && x.nome !== 'Concorrentes' ? EM_TESTE : ''}</li>`).join('')}</ul>` : ''}
+      ${E.pedido ? doPedido(E.pedido, s) : ''}
       ${s.secoes.map(desenharSecao).join('')}
       <div class="px-sec sv-sec"><h3>Antes de assinar</h3><ul class="sv-checar">${s.checar.map((x) => `<li>${h(x)}</li>`).join('')}</ul></div>
+      ${papel(s)}
       ${ver}
-      <p class="px-note">${h(s.limites)}</p>`);
+      <p class="px-note">${E.pedido ? 'Este estudo fica com o pedido do cliente, fora do Histórico da equipe.' : E.guardado ? 'Guardado no Histórico.' : 'Não consegui guardar no Histórico.'} ${h(s.limites)}</p>`);
   }
 
   /** Abre a conta inteira, com cada anúncio à vista, sem procurar de novo. */
@@ -207,5 +321,5 @@
   }
 
   window.VALOR_M2 = { calcular: valorM2, tela: tipoM2, copiar: (b) => copiar(M.texto, b), anuncios: () => abrirConta(M && { imovel: M.im, amostras: M.amostras }) };
-  window.ESTUDO = { montar, tela: telaEstudo, anuncios: () => abrirConta(trazido), doPreco: () => levar(AMOSTRAGEM.dados()), doM2: () => levar(M && { imovel: M.im, amostras: M.amostras }) };
+  window.ESTUDO = { montar, abrir, entregar, visita: incluirVisita, tirarVisita, contar, pdf: gerarPdf, enviarPdf, tela: telaEstudo, anuncios: () => abrirConta(trazido), doPreco: () => levar(AMOSTRAGEM.dados()), doM2: () => levar(M && { imovel: M.im, amostras: M.amostras }) };
 })();

@@ -166,7 +166,7 @@ function vender(v, a, d, pf, im, comercial) {
     secoes: [oferta && { id: 'proposta', titulo: 'A proposta que você recebeu', texto: oferta >= v.ref * 0.95 ? `${rs(oferta)} está na referência ou acima. Pode aceitar.` : oferta >= v.min ? `${rs(oferta)} está dentro da faixa, ${pc((1 - oferta / v.ref) * 100, 0)} abaixo da referência. Peça ${rs(v.ref)} antes de aceitar.` : `${rs(oferta)} está abaixo do mínimo da faixa, de ${rs(v.min)}. Só com muita pressa.` },
       s.secao, c && c.secao, comercial && rendimento(v, alug, d)],
     checar: comercial ? ['Matrícula atualizada, com toda a construção averbada.', 'Contrato de aluguel em vigor: o inquilino tem preferência na compra.', 'Certidão de uso do solo, que o comprador vai pedir.', pf ? 'Se é casado, o cônjuge também assina.' : 'Quem assina pela empresa, pelo contrato social.']
-      : pf ? ['Matrícula atualizada, com a construção averbada.', 'IPTU em dia.', 'Se é casado, o cônjuge também assina.', 'Financiamento em aberto muda o caminho da venda.']
+      : pf ? [lote ? 'Matrícula atualizada, com as medidas certas do lote.' : 'Matrícula atualizada, com a construção averbada.', 'IPTU em dia.', 'Se é casado, o cônjuge também assina.', 'Financiamento em aberto muda o caminho da venda.']
         : ['Quem pode vender, pelo contrato social.', 'Matrícula atualizada, em nome da empresa.', 'Certidões da empresa, que o comprador costuma pedir.', 'Com o contador: o imposto antes de aceitar a proposta.'],
   };
 }
@@ -248,7 +248,7 @@ const separar = (c, im, frase) => {
 };
 
 function comprar(v, a, d, pf, im) {
-  const pede = num(d.pedido), pedido = contraPedido(pede, v), alvo = pede && pede < v.ref ? pede : v.ref, renda = num(d.renda);
+  const lote = !(im.partes || []).length, pede = num(d.pedido), pedido = contraPedido(pede, v), alvo = pede && pede < v.ref ? pede : v.ref, renda = num(d.renda);
   // Quem pede menos que o mínimo da faixa não pode receber uma oferta maior que o pedido.
   const comeca = Math.min(v.min, arredondar(alvo * 0.9)), c = compraPorMes(alvo, d, im), aluguel = aluguelDe(d.aluguelHoje, a, 'o que você paga hoje'), o = comprarOuAlugar(c, aluguel, d);
   const peso = c.parcela && renda ? c.parcela / renda * 100 : 0;
@@ -256,8 +256,8 @@ function comprar(v, a, d, pf, im) {
   const contas = [
     { nome: 'O preço', tom: preco, texto: pedido ? pedido.frase : `Vale até ${rs(v.ref)}. Diga quanto pedem para comparar.` },
     { nome: 'A parcela', tom: cabe || 'depende', texto: cabe ? `${rs(c.parcela)} por mês, ${pc(peso, 0)} da renda. ${cabe === 'sim' ? 'Cabe.' : 'Os bancos costumam parar em 30%.'}` : c.parcela ? `${rs(c.parcela)} por mês. Falta a renda para dizer se cabe.` : 'Falta a proposta do banco: entrada, taxa e prazo.' },
-    { nome: 'Contra o aluguel', tom: o ? o.compra : 'depende', soEquipe: o && !aluguel.firme, texto: !o ? 'Falta um aluguel para comparar.' : `Para a compra empatar com o aluguel, o imóvel ${alta(o.empate)}.${aluguel.firme ? '' : ` ${DUVIDOU} ${o.compra === 'depende' ? 'pode mudar' : 'é a mesma'}.`}` },
-  ];
+    !lote && { nome: 'Contra o aluguel', tom: o ? o.compra : 'depende', soEquipe: o && !aluguel.firme, texto: !o ? 'Falta um aluguel para comparar.' : `Para a compra empatar com o aluguel, o imóvel ${alta(o.empate)}.${aluguel.firme ? '' : ` ${DUVIDOU} ${o.compra === 'depende' ? 'pode mudar' : 'é a mesma'}.`}` },
+  ].filter(Boolean);
   const veredito = preco === 'nao' ? { resposta: 'Por esse preço, não', tom: 'nao', frase: `Acima de ${rs(v.max)} ele custa mais que os melhores do bairro. Vale por até ${rs(v.ref)}.` }
     : cabe === 'nao' ? { resposta: 'Ainda não', tom: 'nao', frase: `${preco === 'sim' ? 'O preço está bom, mas a' : 'A'} parcela passa de 30% da renda. Aumente a entrada ou procure um imóvel mais barato.` }
       : pedido && pedido.dif > 0.05 ? { resposta: 'Só se baixar', tom: 'depende', frase: `Vale por até ${rs(v.ref)}. Pedem ${rs(pede - v.ref)} a mais.` }
@@ -270,7 +270,8 @@ function comprar(v, a, d, pf, im) {
     resposta: { rotulo: 'Pague até', valor: v.ref, frase: `Comece a conversa em ${rs(comeca)}. Acima da referência, só se o imóvel for melhor que os parecidos.` },
     numeros: [['Primeira oferta', comeca, 'para abrir a conversa'], ['Teto do bairro', v.max, 'só para imóvel acima da média']],
     secoes: [separar(c, im, alvo === v.ref ? 'Pela referência da pesquisa.' : 'Pelo preço pedido, que está abaixo da referência.'), o && { soEquipe: !aluguel.firme, ...tabelaDoMes(c, aluguel, o, 'Comprar ou alugar, por mês', d) }],
-    checar: pf ? ['Matrícula: dono, dívidas e penhoras.', 'Certidões de quem vende.', 'IPTU e condomínio sem atraso.', 'Construção averbada, se for financiar.']
+    checar: lote ? ['Matrícula: dono, dívidas e penhoras.', 'Medidas do lote no local, iguais às da matrícula.', 'O que a Prefeitura deixa construir ali.', 'IPTU sem atraso, e água, luz e esgoto na rua.']
+      : pf ? ['Matrícula: dono, dívidas e penhoras.', 'Certidões de quem vende.', 'IPTU e condomínio sem atraso.', 'Construção averbada, se for financiar.']
       : ['Matrícula: dono, dívidas e penhoras.', 'Certidões de quem vende.', 'Construção averbada, se for financiar.', 'Com o contador: em nome de qual empresa comprar.'],
   };
 }
@@ -302,8 +303,17 @@ function ondeAlugar(bairros, d, pf) {
 
 // ── Comercial: comprar ou alugar este ponto ────────────────────────────────
 
-/** Quantos, em faixa: é o que o PDF pode levar do Google. */
+/** Quantos, em faixa: é o que o PDF e o Histórico podem levar do Google. */
+const FAIXAS = { nenhum: 0, 'de 1 a 4': 1, 'de 5 a 9': 5, '10 ou mais': 10 };
 const faixaDe = (n) => (n === 0 ? 'nenhum' : n <= 4 ? 'de 1 a 4' : n <= 9 ? 'de 5 a 9' : '10 ou mais');
+/** Do mapa contado agora, só o que dá para guardar. */
+const faixasDoMapa = (m) => (m && m.em500m ? { em500m: faixaDe(m.em500m.total), em1km: m.em1km ? faixaDe(m.em1km.total) : null } : null);
+/** As faixas guardadas voltam no formato do mapa, sem nome nenhum. Valor desconhecido não entra. */
+function mapaDasFaixas(f) {
+  if (!f || !(f.em500m in FAIXAS)) return null;
+  const x = (faixa) => ({ total: FAIXAS[faixa], faixa, top: [] });
+  return { em500m: x(f.em500m), em1km: f.em1km in FAIXAS ? x(f.em1km) : null };
+}
 
 /**
  * Concorrentes na região. São duas fontes, com regras diferentes:
@@ -313,12 +323,12 @@ const faixaDe = (n) => (n === 0 ? 'nenhum' : n <= 4 ? 'de 1 a 4' : n <= 9 ? 'de 
  */
 function entorno(m, visita, ramo) {
   const titulo = 'Concorrentes na região', conta = m && m.em500m ? m : null, lista = ((visita && visita.lista) || []).slice(0, 12).map((x) => ({ nome: String(x.nome || '').slice(0, 80), distancia: num(x.distancia), obs: String(x.obs || '').slice(0, 120) })).filter((x) => x.nome);
-  if (!conta && !lista.length) return { id: 'entorno', titulo, pendente: true, soEquipe: true, texto: 'O Google vai contar quantos concorrentes há a 500 metros e a 1 km. Os nomes dele só aparecem na tela. Para o PDF levar nomes, a equipe anota numa visita.' };
+  if (!conta && !lista.length) return { id: 'entorno', titulo, pendente: true, soEquipe: true, texto: 'Ainda ninguém contou. A equipe anota numa visita, e o Google conta quando estiver ligado.' };
   const perto = conta && conta.em500m, longe = conta && conta.em1km, n = conta ? perto.total : lista.filter((x) => x.distancia <= 500).length;
   return {
     id: 'entorno', titulo, visita: lista, fonte: lista.length ? String((visita && visita.fonte) || 'Visita da equipe').slice(0, 80) : null,
     soTela: conta ? (perto.top || []).slice(0, 5) : [],
-    linhas: conta ? [{ nome: 'A até 500 metros', numero: `${n}${conta.capado500 ? ' ou mais' : ''}`, papel: faixaDe(n), como: 'Contados pelo Google Maps.' }, longe && { nome: 'A até 1 km', numero: `${longe.total}${conta.capado1k ? ' ou mais' : ''}`, papel: faixaDe(longe.total), como: 'Com os de cima.' }].filter(Boolean) : null,
+    linhas: conta ? [{ nome: 'A até 500 metros', numero: perto.faixa || `${n}${conta.capado500 ? ' ou mais' : ''}`, papel: faixaDe(n), como: 'Contados pelo Google Maps.' }, longe && { nome: 'A até 1 km', numero: longe.faixa || `${longe.total}${conta.capado1k ? ' ou mais' : ''}`, papel: faixaDe(longe.total), como: 'Com os de cima.' }].filter(Boolean) : null,
     nota: n === 0 ? `Nenhum concorrente de ${ramo || 'mesmo ramo'} por perto. Pode ser espaço livre ou falta de procura: converse com os vizinhos.` : n >= 10 ? 'É uma região disputada. Precisa de um diferencial claro.' : 'Há procura, e a região ainda não está tomada. Visite os mais próximos antes de decidir.',
   };
 }
@@ -346,7 +356,7 @@ function ponto(v, a, d, pf, im, mapa, visita) {
     { nome: 'Comprar ou alugar', tom: o.compra === 'depende' ? 'depende' : 'sim', texto: `Por mês, não voltam ${rs(c.some)} na compra e ${rs(aluguel.ref)} no aluguel. Para a compra empatar, o imóvel ${alta(o.empate)}.` },
     { nome: 'O custo no negócio', tom: cabe.tom, texto: cabe.peso ? `Pesa ${pc(cabe.peso)} do faturamento. Para o ramo, até ${cabe.teto}%.` : `Precisa faturar ao menos ${rs(cabe.minimo)} por mês. Diga quanto fatura para comparar.` },
     ...justo.map((x) => ({ nome: x.nome, tom: x.dif > 0.05 ? 'depende' : 'sim', texto: x.frase, soEquipe: !(x.nome === 'Aluguel' ? a : v).firme })),
-{ nome: 'Concorrentes', tom: 'depende', soEquipe: !!regiao.pendente, texto: regiao.pendente ? 'Ainda não contados.' : regiao.linhas ? `${regiao.linhas[0].numero} do mesmo ramo a até 500 metros.` : `${regiao.visita.length} vistos na visita.`, papel: regiao.linhas ? `${regiao.linhas[0].papel} do mesmo ramo a até 500 metros.` : null },
+{ nome: 'Concorrentes', tom: 'depende', soEquipe: !!regiao.pendente, texto: regiao.pendente ? 'Ainda não contados.' : regiao.linhas ? `${regiao.linhas[0].numero.replace(/^./, (x) => x.toUpperCase())} do mesmo ramo a até 500 metros.` : `${regiao.visita.length} vistos na visita.`, papel: regiao.linhas ? `${regiao.linhas[0].papel.replace(/^./, (x) => x.toUpperCase())} do mesmo ramo a até 500 metros.` : null },
   ];
   return {
     principal: { firme, motivo: firme ? (veio ? 'A conta usa os preços que o cliente trouxe.' : 'Os preços usados na conta estão firmes.') : 'O preço do bairro ainda não está firme. Com o preço e o aluguel que estão pedindo, a conta não depende dele.', aluga: true }, assunto: 'preço do bairro',
@@ -393,8 +403,33 @@ function montarEstudo(p = {}) {
     pode: e.principal.firme, motivo: `${e.principal.motivo}${e.principal.firme && falta ? ` O ${e.assunto} ainda não está firme e fica fora do papel do cliente.` : ''}`,
     veredito: { certeza: e.principal.firme ? 'firme' : 'indicio', ...e.veredito, contas: (e.veredito.contas || []).map((x) => ({ ...x, soEquipe: !!x.soEquipe })) },
     resposta: e.resposta, numeros: e.numeros.map(([rotulo, valor, nota]) => ({ rotulo, valor, nota })), secoes, checar: e.checar,
+    fontes: fontesDe(e, secoes, d, im),
     limites: 'Estudo por amostragem, com preços pedidos em anúncios e dados informados pelo cliente. Não é laudo de avaliação nem consultoria de imposto ou de investimento.',
   };
 }
 
-module.exports = { OBJETIVOS, MAX_BAIRROS, PADRAO, ITBI, impostoGanho, montarEstudo };
+/** De onde vieram as taxas e os índices que entraram na conta. */
+function fontesDe(e, secoes, d, im) {
+  const tem = (...ids) => secoes.some((s) => ids.includes(s.id)), l = [];
+  if (tem('compara', 'mes') && num(d.selic)) l.push(`Selic de ${pc(d.selic, 2)} ao ano: Banco Central, taxa do dia do estudo.`);
+  if (tem('compara', 'mes')) l.push(`Quanto os imóveis subiram: FipeZAP de ${SUBIU.quando}, média do país.`);
+  if (tem('rende')) l.push(`Rendimento do aluguel comercial: FipeZAP de ${RENDE_NO_PAIS.quando}, média do país.`);
+  if (tem('custo') && ITBI[semAcento(im.cidade)]) l.push(`ITBI de ${im.cidade}: notícia de ${ITBI_CONFERIDO}. Confirme na Prefeitura.`);
+  if (tem('sobra') && num(d.pagou)) l.push('Imposto sobre o lucro da venda: Lei 13.259/2016.');
+  if (tem('cabe', 'quem')) l.push('Peso do aluguel no faturamento: régua usada no mercado, por ramo.');
+  return l;
+}
+
+/**
+ * O estudo que sai da Bens: sem o que é só para a equipe e sem nada copiado do Google.
+ * É o que o PDF do cliente e a área do cliente recebem.
+ */
+function paraCliente(s) {
+  const semTela = ({ soTela, ...x }) => ({ ...x, linhas: x.linhas ? x.linhas.map(({ papel, ...l }) => (papel ? { ...l, numero: papel } : l)) : x.linhas });
+  const { indicio, ...v } = s.veredito || {};
+  return { ...s, motivo: undefined, veredito: { ...v, contas: (v.contas || []).filter((x) => !x.soEquipe).map(({ papel, ...x }) => (papel ? { ...x, texto: papel } : x)) }, secoes: s.secoes.filter((x) => !x.soEquipe && !x.pendente).map(semTela) };
+}
+/** O que vai para o Histórico: tudo da conta, nada copiado do Google. */
+const paraGuardar = (s) => ({ ...s, secoes: s.secoes.map(({ soTela, ...x }) => ({ ...x, linhas: x.linhas ? x.linhas.map((l) => (l.papel ? { ...l, numero: l.papel } : l)) : x.linhas })), ...(s.veredito ? { veredito: { ...s.veredito, contas: s.veredito.contas.map((x) => (x.papel ? { ...x, texto: x.papel } : x)) } } : {}) });
+
+module.exports = { paraCliente, paraGuardar, faixasDoMapa, mapaDasFaixas, OBJETIVOS, MAX_BAIRROS, PADRAO, ITBI, impostoGanho, montarEstudo };

@@ -749,6 +749,15 @@ async function salvarLaudo(p) {
     return null;
   }
 }
+/** Troca o conteúdo de um item do mesmo tipo. Devolve null se ele não existe mais: quem chama guarda de novo. */
+async function atualizarLaudo(id, p) {
+  try {
+    const r = await pool.query(
+      `UPDATE laudos SET titulo=$3, tipo=$4, finalidade=$5, cidade=$6, bairro=$7, endereco=$8, valor=$9, dados=$10, resultado=$11 WHERE id=$1 AND kind=$2 RETURNING id, criado_em`,
+      [id, p.kind, p.titulo || null, p.tipo || null, p.finalidade || null, p.cidade || null, p.bairro || null, p.endereco || null, p.valor || 0, JSON.stringify(p.dados || {}), JSON.stringify(p.resultado || {})]);
+    return r.rows[0] || null;
+  } catch (e) { console.warn('[DB] laudo não atualizado:', e.message); return null; }
+}
 async function listarLaudos(limit = 60) {
   const r = await pool.query(
     `SELECT id, criado_em, kind, titulo, tipo, finalidade, cidade, bairro, endereco, valor
@@ -814,5 +823,5 @@ module.exports = {
   salvarAvaliacao, salvarFeedback,
   salvarConhecimentoCidade, buscarConhecimentoCidade,
   stats, registrarUso, obterUso, registrarUsoDia, obterUsoDia, reservarUso, lerUso,
-  salvarLaudo, listarLaudos, buscarLaudo, limparLaudos, apagarLaudo
+  salvarLaudo, atualizarLaudo, listarLaudos, buscarLaudo, limparLaudos, apagarLaudo
 };

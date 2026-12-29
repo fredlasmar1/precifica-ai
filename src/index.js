@@ -23,6 +23,12 @@ app.use(express.json({ limit: '25mb' }));
 // /health, os webhooks e os arquivos de instalação do app (ver auth.js).
 auth.instalar(app);
 
+// Área do cliente: antes da pasta pública, porque ela tem porta própria.
+const areaDoCliente = require('./cliente/rotas'), bancoDoCliente = require('./cliente/banco');
+const cliente = areaDoCliente.criar({ banco: bancoDoCliente, motor: require('./cliente/motor'), canais: require('./cliente/canais'), auth });
+auth.liberar((p) => cliente.aberta() && areaDoCliente.ehDoCliente(p));
+app.use(cliente.router);
+
 // Interface web (pasta public)
 app.use(express.static(path.join(__dirname, '../public')));
 
@@ -109,6 +115,7 @@ app.listen(PORT, async () => {
   // Inicializa tabelas do Postgres
   try {
     await db.inicializar();
+    await bancoDoCliente.inicializar();
   } catch (err) {
     console.error('[DB] Falha ao inicializar:', err.message);
   }
