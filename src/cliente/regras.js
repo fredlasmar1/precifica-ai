@@ -72,7 +72,7 @@ function lerConsulta(b = {}) {
 function lerEstudo(b = {}) {
   const tipo = b.tipo in TIPO ? b.tipo : null;
   if (!tipo) return { erro: 'Escolha o tipo do imóvel.' };
-  const comercial = !MORAR.includes(tipo) && tipo !== 'terreno', servico = comercial ? 'comercial' : 'residencial', objetivos = comercial ? ['ponto', 'vender', 'alugar'] : tipo === 'terreno' ? ['comprar', 'vender'] : ['comprar', 'vender', 'alugar'];
+  const comercial = !MORAR.includes(tipo) && tipo !== 'terreno', servico = comercial ? 'comercial' : 'residencial', objetivos = comercial ? ['locar', 'ponto', 'vender', 'alugar'] : tipo === 'terreno' ? ['comprar', 'vender'] : ['comprar', 'vender', 'alugar'];
   if (tipo === 'sala' && b.objetivo === 'vender') return { erro: SALA_SO_ALUGUEL };
   if (!objetivos.includes(b.objetivo)) return { erro: 'Escolha o que você quer saber.' };
   const onde = b.objetivo === 'alugar' && !comercial && b.lado === 'inquilino', nomes = [...new Set((onde ? String(b.bairro || '').split(',') : [b.bairro]).map((x) => String(x || '').trim()).filter(Boolean))], bairros = nomes.map(lerBairro);
@@ -82,10 +82,13 @@ function lerEstudo(b = {}) {
   if (!area) return { erro: numero(b.area) ? foraDaArea(tipo) : 'Escreva a área em m². Pode ser aproximada.' };
   if (b.objetivo === 'comprar' && !numero(dados.pedido)) return { erro: 'Escreva quanto pedem pelo imóvel.' };
   if (b.objetivo === 'ponto' && !(numero(dados.pedido) && numero(dados.aluguelPedido))) return { erro: 'Escreva quanto pedem pela compra e pelo aluguel.' };
-  if (b.objetivo === 'ponto' && !frase(dados.ramo, 60)) return { erro: 'Escreva o ramo do negócio.' };
+  if (b.objetivo === 'locar' && !numero(dados.aluguelPedido)) return { erro: 'Escreva quanto pedem de aluguel.' };
+  if (['ponto', 'locar'].includes(b.objetivo) && !frase(dados.ramo, 60)) return { erro: 'Escreva o ramo do negócio.' };
+  if (b.objetivo === 'locar' && !numero(dados.faturamento)) return { erro: 'Escreva quanto o negócio fatura, ou espera faturar.' };
+  if (b.objetivo === 'locar' && !frase(b.endereco, 120)) return { erro: 'Escreva a rua e o número. A equipe visita o ponto.' };
   const im = (finalidade, bairro) => imovelDe({ tipo, bairro, area, terreno: tipo === 'casa' ? numero(b.terreno) : 0, acabamento: b.acabamento, finalidade, predio: onde ? '' : b.predio });
-  const buscas = onde ? bairros.map((x, i) => [i, im('aluguel', x)]) : tipo === 'terreno' ? [['venda', im('venda', bairros[0])]] : tipo === 'sala' ? [['aluguel', im('aluguel', bairros[0])]] : [['venda', im('venda', bairros[0])], ['aluguel', im('aluguel', bairros[0])]];
-  const nome = { comprar: 'Vale a pena comprar?', vender: 'Vale a pena vender?', ponto: 'Comprar ou alugar o ponto?', alugar: onde ? 'Onde alugar?' : 'Vale a pena alugar?' }[b.objetivo];
+  const buscas = onde ? bairros.map((x, i) => [i, im('aluguel', x)]) : tipo === 'terreno' ? [['venda', im('venda', bairros[0])]] : tipo === 'sala' || b.objetivo === 'locar' ? [['aluguel', im('aluguel', bairros[0])]] : [['venda', im('venda', bairros[0])], ['aluguel', im('aluguel', bairros[0])]];
+  const nome = { comprar: 'Vale a pena comprar?', vender: 'Vale a pena vender?', locar: 'Este ponto é bom?', ponto: 'Comprar ou alugar o ponto?', alugar: onde ? 'Onde alugar?' : 'Vale a pena alugar?' }[b.objetivo];
   return { servico, bairro: bairros.join(', '), titulo: nome, detalhe: `${TIPO[tipo].nome} de ${area.toLocaleString('pt-BR')} m², ${bairros.join(', ')}`, onde, buscas,
     corpo: { objetivo: b.objetivo, lado: onde ? 'inquilino' : 'dono', pessoa: b.pessoa === 'pj' ? 'pj' : 'pf', endereco: frase(b.endereco, 120), dados } };
 }

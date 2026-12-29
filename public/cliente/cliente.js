@@ -40,7 +40,7 @@
   const TIPOS = [['casa', 'Casa'], ['apartamento', 'Apartamento'], ['terreno', 'Lote'], ['comercial', 'Loja'], ['galpao', 'Galpão'], ['sala', 'Sala']], COMERCIAL = ['comercial', 'galpao', 'sala'];
   const selecao = (id, rotulo, ops, sel) => `<div data-c="${id}"><label for="${id}">${rotulo}</label><select id="${id}">${ops.map(([v, t]) => `<option value="${v}"${v === sel ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
   const ACABA = [['simples', 'Simples'], ['medio', 'Médio'], ['alto', 'Alto padrão']], rotuloArea = (t) => (t === 'terreno' ? 'Área do lote (m²)' : t === 'apartamento' ? 'Área privativa (m²)' : t === 'sala' ? 'Área da sala (m²)' : 'Área construída (m²)');
-  const levaEstudo = (tipo) => { const com = COMERCIAL.includes(tipo), preco = reais(EU.precos[com ? 'comercial' : 'residencial']); return (com ? [['ponto', 'Comprar ou alugar o ponto?', 'Custo por mês, faturamento e concorrentes'], tipo === 'sala' ? ['alugar', 'Vale a pena alugar?', 'Quanto pedir e quanto sobra'] : ['vender', 'Vale a pena vender?', 'Quanto sobra e quanto rende']] : [['comprar', 'Vale a pena comprar?', 'Preço, parcela e aluguel'], ['vender', 'Vale a pena vender?', 'Por quanto anunciar e quanto sobra']]).map(([o, t, s]) => `<a class="leva" href="#/estudo/${tipo}/${o}"><span><b>${t}</b><small>${s}</small></span><strong>${preco}</strong></a>`).join(''); };
+  const levaEstudo = (tipo) => { const com = COMERCIAL.includes(tipo), preco = reais(EU.precos[com ? 'comercial' : 'residencial']); return (com ? [['locar', 'Este ponto é bom para alugar?', 'Sim ou não, com visita da nossa equipe'], ['ponto', 'Comprar ou alugar o ponto?', 'Custo por mês, faturamento e concorrentes'], tipo === 'sala' ? ['alugar', 'Vale a pena alugar?', 'Quanto pedir e quanto sobra'] : ['vender', 'Vale a pena vender?', 'Quanto sobra e quanto rende']] : [['comprar', 'Vale a pena comprar?', 'Preço, parcela e aluguel'], ['vender', 'Vale a pena vender?', 'Por quanto anunciar e quanto sobra']]).map(([o, t, s]) => `<a class="leva" href="#/estudo/${tipo}/${o}"><span><b>${t}</b><small>${s}</small></span><strong>${preco}</strong></a>`).join(''); };
 
   // ── Início: a consulta do m² ──
   function inicio() {
@@ -52,7 +52,7 @@
         <div class="erro" role="alert"></div><button type="submit">Consultar</button></form>
       <h2>Precisa decidir?</h2><p class="nota" style="margin:-4px 0 12px">O estudo responde com a conta inteira, conferida por um corretor da Bens.</p>
       <a class="leva" href="#/estudo/casa/comprar"><span><b>Estudo residencial</b><small>Comprar, vender ou alugar casa, apartamento ou lote</small></span><strong>${reais(EU.precos.residencial)}</strong></a>
-      <a class="leva" href="#/estudo/comercial/ponto"><span><b>Estudo comercial</b><small>Comprar, vender ou alugar loja, sala ou galpão</small></span><strong>${reais(EU.precos.comercial)}</strong></a>`);
+      <a class="leva" href="#/estudo/comercial/locar"><span><b>Estudo comercial</b><small>Comprar, vender ou alugar loja, sala ou galpão</small></span><strong>${reais(EU.precos.comercial)}</strong></a>`);
     const f = $('f'), ajusta = () => { const t = $('tipo').value, lote = $('tipo').querySelector('[value=terreno]'), sala = $('tipo').querySelector('[value=sala]'), aluga = marcado(f, 'fin') === 'aluguel'; lote.hidden = lote.disabled = aluga; sala.disabled = !aluga; sala.textContent = aluga ? 'Sala' : 'Sala (só aluguel)'; if (aluga && t === 'terreno') $('tipo').value = 'casa'; if (!aluga && t === 'sala') $('tipo').value = 'comercial'; f.querySelector('[data-c=acabamento]').hidden = !['casa', 'apartamento'].includes($('tipo').value); f.querySelector('[data-c=predio]').hidden = $('tipo').value !== 'apartamento'; f.querySelector('[for=area]').textContent = rotuloArea($('tipo').value); };
     $('bairro').value = a.bairro || ''; $('predio').value = a.predio || ''; $('area').value = a.area ? String(a.area).replace('.', ',') : '';
     f.addEventListener('change', ajusta); ajusta();
@@ -70,10 +70,10 @@
   }
 
   // ── Estudo ──
-  const PERGUNTAS = { residencial: [['comprar', 'Comprar'], ['vender', 'Vender'], ['alugar', 'Alugar']], comercial: [['ponto', 'Comprar ou alugar'], ['vender', 'Vender'], ['alugar', 'Pôr para alugar']] };
+  const PERGUNTAS = { residencial: [['comprar', 'Comprar'], ['vender', 'Vender'], ['alugar', 'Alugar']], comercial: [['locar', 'Alugar o ponto'], ['ponto', 'Comprar ou alugar'], ['vender', 'Vender'], ['alugar', 'Pôr para alugar']] };
   // Quais campos cada pergunta usa. Os da primeira lista são obrigatórios.
-  const PEDE = { comprar: [['pedido'], ['renda', 'entrada', 'taxa', 'prazo', 'aluguelHoje', 'condominio', 'iptu']], vender: [[], ['pagou', 'aluguelHoje', 'proposta']], dono: [[], ['pagou']], inquilino: [[], ['orcamento']], ponto: [['pedido', 'aluguelPedido', 'ramo'], ['endereco', 'faturamento', 'ticket', 'entrada', 'taxa', 'prazo', 'condominio', 'iptu']] };
-  const CAMPO = { pedido: ['Pedem pela compra (R$)'], aluguelPedido: ['Pedem de aluguel (R$)'], ramo: ['Ramo do negócio', 'Ex: farmácia'], renda: ['Renda da família por mês (R$)'], entrada: ['Entrada (R$)'], taxa: ['Juros do banco (% ao ano)', 'Da proposta'], prazo: ['Prazo (anos)', 'Da proposta'], aluguelHoje: ['Aluguel que você paga hoje (R$)'], condominio: ['Condomínio por mês (R$)'], iptu: ['IPTU por ano (R$)'], pagou: ['Quanto pagou por ele (R$)'], proposta: ['Proposta que recebeu (R$)'], orcamento: ['Pode pagar por mês (R$)'], endereco: ['Rua e número', 'Para olhar os concorrentes'], faturamento: ['Fatura por mês (R$)'], ticket: ['Venda média por cliente (R$)'] };
+  const PEDE = { comprar: [['pedido'], ['renda', 'entrada', 'taxa', 'prazo', 'aluguelHoje', 'condominio', 'iptu']], vender: [[], ['pagou', 'aluguelHoje', 'proposta']], dono: [[], ['pagou']], inquilino: [[], ['orcamento']], locar: [['aluguelPedido', 'ramo', 'faturamento', 'endereco'], ['ticket', 'condominio', 'iptu']], ponto: [['pedido', 'aluguelPedido', 'ramo'], ['endereco', 'faturamento', 'ticket', 'entrada', 'taxa', 'prazo', 'condominio', 'iptu']] };
+  const CAMPO = { pedido: ['Pedem pela compra (R$)'], aluguelPedido: ['Pedem de aluguel (R$)'], ramo: ['Ramo do negócio', 'Ex: farmácia'], renda: ['Renda da família por mês (R$)'], entrada: ['Entrada (R$)'], taxa: ['Juros do banco (% ao ano)', 'Da proposta'], prazo: ['Prazo (anos)', 'Da proposta'], aluguelHoje: ['Aluguel que você paga hoje (R$)'], condominio: ['Condomínio por mês (R$)'], iptu: ['IPTU por ano (R$)'], pagou: ['Quanto pagou por ele (R$)'], proposta: ['Proposta que recebeu (R$)'], orcamento: ['Pode pagar por mês (R$)'], endereco: ['Rua e número', 'Para ver o entorno'], faturamento: ['Fatura por mês (R$)'], ticket: ['Venda média por cliente (R$)'] };
   function estudo(tipoIni, objIni) {
     const a = rascunho.servico === 'estudo' && rascunho.tipo === tipoIni ? rascunho : {}, tipo0 = a.tipo || (TIPOS.some(([t]) => t === tipoIni) ? tipoIni : 'casa'), com = COMERCIAL.includes(tipo0), classe = com ? 'comercial' : 'residencial', objetivos = PERGUNTAS[classe].filter(([o]) => !(tipo0 === 'terreno' && o === 'alugar') && !(tipo0 === 'sala' && o === 'vender')), obj0 = (objetivos.some(([o]) => o === objIni) ? objIni : objetivos[0][0]);
     const tipos = TIPOS.filter(([t]) => COMERCIAL.includes(t) === com);
@@ -84,15 +84,18 @@
         ${campo('bairro', 'Bairro em Anápolis', { texto: 1, max: 260, ex: 'Ex: ' + (com ? 'Centro' : 'Jardim Europa') })}${campo('predio', 'Prédio ou rua', { op: 1, texto: 1, max: 80, ex: 'Nome do prédio' })}
         <div class="dois">${campo('area', 'Área (m²)')}${selecao('acabamento', 'Acabamento', ACABA, a.acabamento || 'medio')}${campo('terreno', 'Terreno (m²)', { ex: 'Se souber' })}</div>
         ${tipo0 === 'sala' ? '<p class="nota">Para sala, ainda só temos preço de aluguel.</p>' : ''}<div id="mais"></div><div class="erro" role="alert"></div><button type="submit">Procurar os preços</button></form>
-      <p class="nota">Primeiro o app procura os preços. Se forem firmes, aparece o Pix. Depois um corretor confere e o estudo chega aqui, com o PDF.</p>`);
+      <p class="nota" id="como"></p>`);
     const f = $('f'), valores = { ...(a.dados || {}), endereco: a.endereco };
     let ultimo = '';
     const caso = () => { const o = marcado(f, 'obj'); return o !== 'alugar' ? o : !com && marcado(f, 'lado') === 'inquilino' ? 'inquilino' : 'dono'; };
     const ajusta = (e) => {
-      if (e && e.target.id === 'tipo' && ['terreno', 'sala'].includes(e.target.value) !== (objetivos.length === 2)) { rascunho = ler(); location.hash = `#/estudo/${rascunho.tipo}/${rascunho.objetivo}`; return; }
+      if (e && e.target.id === 'tipo' && ['terreno', 'sala'].includes(e.target.value) !== (objetivos.length < PERGUNTAS[classe].length)) { rascunho = ler(); location.hash = `#/estudo/${rascunho.tipo}/${rascunho.objetivo}`; return; }
       const c = caso(), t = $('tipo').value;
       f.querySelector('[data-c=lado]').hidden = com || marcado(f, 'obj') !== 'alugar';
       f.querySelector('[data-c=acabamento]').hidden = !['casa', 'apartamento'].includes(t); f.querySelector('[data-c=terreno]').hidden = t !== 'casa' || c === 'inquilino'; f.querySelector('[data-c=predio]').hidden = t !== 'apartamento' || c === 'inquilino';
+      const visita = c === 'locar';
+      document.querySelector('#cabeca .sub').textContent = `${reais(EU.precos[classe])}. Você só paga se ${visita ? 'a conta puder ser feita' : 'os preços forem firmes'}.`;
+      $('como').textContent = visita ? 'Depois do Pix, a equipe da Bens visita o ponto: conta os concorrentes e quem passa, e vê como se chega. Aí o estudo chega aqui, com o sim ou o não e o PDF.' : 'Primeiro o app procura os preços. Se forem firmes, aparece o Pix. Depois um corretor confere e o estudo chega aqui, com o PDF.';
       f.querySelector('[for=area]').textContent = rotuloArea(t); f.querySelector('[for=bairro]').innerHTML = c === 'inquilino' ? 'Bairros para comparar <span class="op">Até quatro, com vírgula</span>' : 'Bairro em Anápolis';
       const chave = c + (t === 'terreno');
       if (chave === ultimo) return;
@@ -105,8 +108,9 @@
     f.addEventListener('change', ajusta); ajusta();
     ligar(f, 'Procurando', () => {
       const p = ler(), c = caso(), dados = p.dados;
-      const falta = PEDE[c][0].find((k) => !dados[k]);
-      if (p.bairro && p.area && falta) throw new Error({ pedido: 'Escreva quanto pedem pela compra.', aluguelPedido: 'Escreva quanto pedem de aluguel.', ramo: 'Escreva o ramo do negócio.' }[falta]);
+      const falta = PEDE[c][0].find((k) => k !== 'endereco' && !dados[k]);
+      if (p.bairro && p.area && !falta && PEDE[c][0].includes('endereco') && !p.endereco) throw new Error('Escreva a rua e o número. A equipe visita o ponto.');
+      if (p.bairro && p.area && falta) throw new Error({ pedido: 'Escreva quanto pedem pela compra.', aluguelPedido: 'Escreva quanto pedem de aluguel.', ramo: 'Escreva o ramo do negócio.', faturamento: 'Escreva quanto o negócio fatura, ou espera faturar.' }[falta]);
       return pedir(p);
     });
     function ler() {
@@ -178,7 +182,7 @@
       ${p.pix.simulado ? '<div class="qr">QR Code do Pix<br>simulado</div>' : `<img class="qr" src="${h(p.pix.qr)}" alt="QR Code do Pix" />`}
       <button type="button" id="copiar">Copiar o código Pix</button><div class="erro" role="alert" style="margin-top:12px"></div>
       ${p.pix.simulado ? '<div class="pilha" style="margin-top:10px"><button type="button" class="alt" id="simular">Simular o pagamento</button></div>' : ''}
-      <p class="nota">${estudo ? 'Depois do Pix, um corretor confere o estudo antes de mandar.' : 'O preço aparece aqui assim que o Pix cair.'}</p>`);
+      <p class="nota">${estudo ? (p.titulo === 'Este ponto é bom?' ? 'Depois do Pix, a equipe visita o ponto e um corretor confere o estudo.' : 'Depois do Pix, um corretor confere o estudo antes de mandar.') : 'O preço aparece aqui assim que o Pix cair.'}</p>`);
     $('copiar').onclick = async (e) => { const b = e.target; try { await navigator.clipboard.writeText(p.pix.copiaECola); b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar o código Pix'; }, 2000); } catch { document.querySelector('.erro').textContent = 'Não consegui copiar. Use o QR Code.'; } };
     if ($('simular')) $('simular').onclick = async (e) => { e.target.disabled = true; try { await chamar(`consultas/${p.id}/pix-simulado`, {}); await quemSou(); consulta(p.id); } catch (err) { document.querySelector('.erro').textContent = err.message; e.target.disabled = false; } };
     else relogio = setTimeout(() => esperarPix(p.id), 5000);

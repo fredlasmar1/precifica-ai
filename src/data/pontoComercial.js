@@ -51,6 +51,14 @@ function umaVez(chave, fazer) {
   return andamento.get(chave);
 }
 
+const pesoDoMovimento = (geradores) => geradores.reduce((t, g) => t + Math.min(g.qtd || 0, 8) * g.peso, 0);
+/** O movimento em volta numa palavra, nos cortes da nota abaixo. Sem nenhuma contagem, não diz nada. */
+function movimentoEmVolta(geradores) {
+  if (!geradores.length || geradores.some((g) => g.indisponivel)) return null;
+  const p = pesoDoMovimento(geradores);
+  return p >= 18 ? 'forte' : p >= 4 ? 'medio' : 'fraco';
+}
+
 /**
  * Mede concorrência e movimento em volta do ponto.
  * Separa na trava TODAS as chamadas de que precisa antes da primeira sair.
@@ -206,7 +214,7 @@ async function analisarPontoComercial(lat, lng, ramo, ctx = {}) {
   }
   const { c500: conc500, c1k: conc1k, geradores: geradoresRes } = m;
   console.log(`[PontoComercial] ${ctx.bairro || ''}: ${m.chamadas} busca(s) no Google`);
-  const movimentoScore = geradoresRes.reduce((acc, g) => acc + Math.min(g.qtd || 0, 8) * g.peso, 0);
+  const movimentoScore = pesoDoMovimento(geradoresRes);
 
   // 3) Demanda (IBGE via perfilGuru, se veio)
   const mun = ctx.perfilGuru?.municipio || null;
@@ -476,4 +484,4 @@ async function melhorBairro() {
   return { erro: 'A comparação de bairros está fora por enquanto: cada pergunta gastaria três dias do limite grátis do Google. Use *Ponto comercial* para comparar endereço por endereço.' };
 }
 
-module.exports = { analisarPontoComercial, formatarRelatorioComercial, paraGuardar, faixaConcorrentes, faixaMovimento, melhorBairro, extrairRamo, coordsBairro, medirEntorno, GERADORES };
+module.exports = { analisarPontoComercial, formatarRelatorioComercial, paraGuardar, faixaConcorrentes, faixaMovimento, melhorBairro, extrairRamo, coordsBairro, medirEntorno, movimentoEmVolta, GERADORES };

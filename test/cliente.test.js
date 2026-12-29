@@ -37,6 +37,9 @@ test('estudo: o tipo escolhe o serviço e o preço, e cada pergunta faz só as b
   assert.equal(R.lerEstudo({ ...base, tipo: 'casa', objetivo: 'comprar' }).servico, 'residencial');
   assert.equal(R.lerEstudo({ ...base, tipo: 'comercial', objetivo: 'ponto' }).servico, 'comercial');
   assert.deepEqual([R.PRECO.m2.centavos, R.PRECO.residencial.centavos, R.PRECO.comercial.centavos], [990, 14700, 29700]);
+  const ponto = { ...base, tipo: 'comercial', objetivo: 'locar', endereco: 'Rua Um, 10', dados: { ...base.dados, faturamento: 90000 } };
+  assert.deepEqual(R.lerEstudo(ponto).buscas.map((x) => x[0]), ['aluguel']); assert.equal(R.lerEstudo(ponto).servico, 'comercial');
+  assert.match(R.lerEstudo({ ...ponto, endereco: '' }).erro, /visita/); assert.match(R.lerEstudo({ ...ponto, dados: base.dados }).erro, /fatura/); assert.ok(R.lerEstudo({ ...ponto, tipo: 'casa' }).erro);
   assert.deepEqual(R.lerEstudo({ ...base, tipo: 'terreno', objetivo: 'vender' }).buscas.map((x) => x[0]), ['venda']);
   const sala = R.lerEstudo({ ...base, area: 40, tipo: 'sala', objetivo: 'ponto' });
   assert.equal(sala.servico, 'comercial'); assert.deepEqual(sala.buscas.map((x) => x[0]), ['aluguel']);

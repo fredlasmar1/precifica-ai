@@ -45,7 +45,7 @@ function gerarEstudoPdf({ estudo, imovel, resultados = [], versao = 'cliente', c
   const v = s.veredito, mes = s.mensal ? ' /mês' : '', bairros = (imovel.bairros || []).map(limpo).filter(Boolean), classe = s.classe === 'comercial' ? 'Estudo comercial' : 'Estudo residencial';
   const onde = `${TIPO[imovel.tipo] || 'Imóvel'} de ${n0(imovel.area)} m², ${[bairros.length > 3 ? `${bairros.length} bairros` : bairros.join(', '), imovel.cidade || 'Anápolis'].filter(Boolean).join(', ')}`;
 
-  return papel({ titulo: classe, sub: 'Inteligência Imobiliária · Anápolis-GO', nome: `${classe} - ${onde}`, data: `Emitido em ${dataBR(hoje)}`, faixa: equipe ? `SÓ PARA A EQUIPE, não mande ao cliente.${estudo.pode ? '' : ' Os preços ainda não estão firmes.'}` : null }, (p) => {
+  return papel({ titulo: classe, sub: 'Inteligência Imobiliária · Anápolis-GO', nome: `${classe} - ${onde}`, data: `Emitido em ${dataBR(hoje)}`, faixa: equipe ? `SÓ PARA A EQUIPE, não mande ao cliente.${estudo.pode ? '' : estudo.veredito.certeza === 'falta' ? ' Ainda falta dado para o sim ou não.' : ' Os preços ainda não estão firmes.'}` : null }, (p) => {
     const { doc, LX, RX, W } = p;
     // ── A resposta ──
     p.y = p.para(LX, p.y, W, s.pergunta, { tam: 24, negrito: true, passo: 1.15 }) + 6;
@@ -100,7 +100,7 @@ function gerarEstudoPdf({ estudo, imovel, resultados = [], versao = 'cliente', c
 
     p.secao('De onde vieram os números', 40);
     const datas = grupos.flatMap((g) => g.lista.map((a) => String(a.data || '').slice(0, 10))).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d)).sort(), br = (d) => d.split('-').reverse().join('/');
-    [grupos.length && `Preços do bairro: ${n0(grupos.reduce((t, g) => t + g.lista.length, 0))} anúncios lidos pelo Precifica Aí${datas.length ? `, de ${br(datas[0])}${datas[0] === datas[datas.length - 1] ? '' : ` a ${br(datas[datas.length - 1])}`}` : ''}.`, 'O que você informou: preço pedido, aluguel, renda, entrada e proposta do banco, quando aparecem.', ...(s.fontes || [])].filter(Boolean)
+    [grupos.length && `Preços do bairro: ${n0(grupos.reduce((t, g) => t + g.lista.length, 0))} anúncios lidos pelo Precifica Aí${datas.length ? `, de ${br(datas[0])}${datas[0] === datas[datas.length - 1] ? '' : ` a ${br(datas[datas.length - 1])}`}` : ''}.`, s.objetivo === 'locar' ? 'O que você informou: aluguel pedido, ramo e faturamento. Se o faturamento mudar, a resposta pode mudar.' : 'O que você informou: preço pedido, aluguel, renda, entrada e proposta do banco, quando aparecem.', s.secoes.some((x) => x.id === 'visita') && 'O que foi visto no ponto: visita da equipe da Bens.', ...(s.fontes || [])].filter(Boolean)
       .forEach((t) => p.texto(t, { tam: 9.8, cor: COR.TEXTO, depois: 3 }));
     p.y += 6;
 

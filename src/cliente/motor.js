@@ -3,7 +3,8 @@ const { TIPO, procurar, refazer } = require('../data/estudar');
 
 /**
  * Faz a busca e a conta de um pedido do cliente, com o mesmo código da equipe.
- * `pode` é o aviso verde "Pode ir para o cliente": sem ele não há cobrança.
+ * `pode` é o aviso verde "Pode ir para o cliente": sem ele não há cobrança. A exceção é o estudo
+ * do ponto quando só falta a visita: ela é feita pela equipe depois do Pix, e sem ela não há entrega.
  */
 async function consultar(p) {
   const { imovel, amostras, usd } = await procurar(p.imovel), r = calcular(imovel, amostras);
@@ -21,7 +22,7 @@ async function estudar(p) {
   const usd = feitas.reduce((t, x) => t + (x.status === 'fulfilled' ? x.value.usd : 0), 0), partes = p.onde ? { bairros: p.buscas.map((_, i) => lado(i)) } : Object.fromEntries(p.buscas.map(([chave], i) => [chave, lado(i)]));
   const r = await refazer({ ...p.corpo, ...partes });
   if (r.erro) return { pode: false, usd, resultado: {}, corpo: null };
-  return { pode: !!(r.estudo.resposta && r.estudo.pode), usd, resultado: { n: new Set(Object.values(partes).flat().flatMap((x) => x.amostras.map((a) => a.id + a.preco))).size }, corpo: r.corpo };
+  return { pode: !!(r.estudo.resposta && (r.estudo.pode || r.estudo.soFaltaVisita)), usd, resultado: { n: new Set(Object.values(partes).flat().flatMap((x) => x.amostras.map((a) => a.id + a.preco))).size }, corpo: r.corpo };
 }
 
 module.exports = { consultar, estudar };

@@ -22,7 +22,7 @@ router.post('/estudo', async (req, res) => {
       const db = require('../data/database'), linha = paraHistorico(r), salvo = (id && await db.atualizarLaudo(id, linha)) || await db.salvarLaudo(linha);
       id = salvo ? salvo.id : null;
     }
-    res.json({ estudo: r.estudo, corpo: r.corpo, id, guardado: b.salvar === true ? !!id && !!r.estudo.resposta : undefined });
+    res.json({ estudo: r.estudo, corpo: r.corpo, opcoes: r.opcoes, id, guardado: b.salvar === true ? !!id && !!r.estudo.resposta : undefined });
   } catch (err) {
     console.error('[Estudo]', err);
     res.status(500).json({ error: 'Não consegui montar o estudo. Tente de novo.' });
@@ -41,9 +41,9 @@ router.post('/estudo/concorrentes', async (req, res) => {
     const lugar = await require('../data/nominatim').buscar([endereco, bairro, cidade].filter(Boolean).join(', '), cidade);
     // Só o bairro não serve: 500 metros em volta do centro dele é outra vizinhança.
     if (!lugar || !lugar.rua) return res.status(422).json({ error: 'Não achei essa rua no mapa. Confira o nome e tente de novo.' });
-    const m = await require('../data/pontoComercial').medirEntorno(lugar.lat, lugar.lng, ramo);
+    const { medirEntorno, movimentoEmVolta } = require('../data/pontoComercial'), m = await medirEntorno(lugar.lat, lugar.lng, ramo);
     if (m.erro) return res.status(503).json({ error: m.erro });
-    const mapa = { em500m: m.c500, em1km: m.c1k, capado500: !!m.c500.capado, capado1k: !!m.c1k.capado };
+    const mapa = { em500m: m.c500, em1km: m.c1k, capado500: !!m.c500.capado, capado1k: !!m.c1k.capado, movimento: movimentoEmVolta(m.geradores) };
     res.json({ mapa, faixas: faixasDoMapa(mapa), aproximado: !['house', 'building'].includes(lugar.tipo) });
   } catch (err) {
     console.error('[Estudo] concorrentes:', err.message);
@@ -58,7 +58,7 @@ router.post('/relatorio-estudo', async (req, res) => {
     const r = await refazer(b);
     if (r.erro) return res.status(400).json({ error: r.erro });
     if (!r.estudo.resposta) return res.status(422).json({ error: 'Este estudo ainda não tem resposta para pôr no PDF.' });
-    if (versao === 'cliente' && !r.estudo.pode) return res.status(422).json({ error: 'Os preços ainda não estão firmes. Por enquanto, só sai o PDF da equipe.' });
+    if (versao === 'cliente' && !r.estudo.pode) return res.status(422).json({ error: r.estudo.veredito.certeza === 'falta' ? 'Ainda falta dado para dizer sim ou não. Por enquanto, só sai o PDF da equipe.' : 'Os preços ainda não estão firmes. Por enquanto, só sai o PDF da equipe.' });
     if (b.assinar === true && !require('../data/relatorioPdf').temAssinatura()) return res.status(422).json({ error: 'A assinatura não está cadastrada no servidor. Desmarque a opção para gerar sem ela.' });
     const pdf = await require('../data/estudoPdf').gerarEstudoPdf({ ...r, versao, cliente: frase(b.cliente, 80), assinar: b.assinar === true });
     res.setHeader('Content-Type', 'application/pdf');

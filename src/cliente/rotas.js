@@ -135,7 +135,7 @@ function criar({ banco, motor, canais, auth, refazer = require('../data/estudar'
     const r = await refazer(p.status === 'entregue' ? p.corpo : req.body);
     if (r.erro) return erro(res, 400, r.erro);
     const guardado = p.status !== 'entregue' && !!(await banco.guardarCorpo(p.id, r.corpo));
-    res.json({ estudo: r.estudo, corpo: r.corpo, pedido: semCorpo(p), guardado });
+    res.json({ estudo: r.estudo, corpo: r.corpo, opcoes: r.opcoes, pedido: semCorpo(p), guardado });
   }));
   /** Libera o estudo: o PDF é feito agora e fica guardado, então o cliente recebe o que a equipe conferiu. */
   router.post('/api/pedidos/:id/entregar', rota(async (req, res) => {
@@ -143,7 +143,7 @@ function criar({ banco, motor, canais, auth, refazer = require('../data/estudar'
     if (!p || !p.corpo) return erro(res, 404, 'Não achei esse pedido.');
     if (p.status !== 'em_conferencia') return erro(res, 409, p.status === 'entregue' ? 'Este estudo já foi entregue.' : 'O cliente ainda não pagou este estudo.');
     const r = await refazer(p.corpo);
-    if (r.erro || !r.estudo.resposta || !r.estudo.pode) return erro(res, 422, 'Os preços deste estudo não estão firmes. Confira os anúncios antes de entregar.');
+    if (r.erro || !r.estudo.resposta || !r.estudo.pode) return erro(res, 422, r.estudo && r.estudo.soFaltaVisita ? 'Falta a visita ao ponto. Anote o que a equipe viu antes de entregar.' : 'Os preços deste estudo não estão firmes. Confira os anúncios antes de entregar.');
     if ((req.body || {}).assinar === true && !require('../data/relatorioPdf').temAssinatura()) return erro(res, 422, 'A assinatura não está cadastrada no servidor. Desmarque a opção para entregar sem ela.');
     const pdf = await gerarPdf({ ...r, versao: 'cliente', cliente: p.nome || '', assinar: (req.body || {}).assinar === true });
     if (!(await banco.entregar(p.id, require('../data/estudo').paraCliente(r.estudo), pdf))) return erro(res, 409, 'Este estudo já foi entregue.');

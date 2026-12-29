@@ -1,4 +1,5 @@
 const { calcular, lerImovel } = require('./amostragem');
+const { lerVisita, opcoesDaVisita } = require('./pontoBom');
 const { montarEstudo, paraGuardar, faixasDoMapa, mapaDasFaixas, MAX_BAIRROS } = require('./estudo');
 
 /**
@@ -44,24 +45,25 @@ const NUMEROS = ['pedido', 'aluguelPedido', 'pagou', 'proposta', 'aluguelHoje', 
 /** Só o que a conta usa, no tamanho certo. O que vem da tela ou de um cliente nunca entra cru. */
 function limpar(b = {}) {
   const lado = (x) => (x && x.imovel && Array.isArray(x.amostras) ? { imovel: x.imovel, amostras: x.amostras } : null), d = b.dados || {}, f = b.faixas || {};
-  const visita = ((b.visita && Array.isArray(b.visita.lista) && b.visita.lista) || []).map((x) => ({ nome: frase(x && x.nome, 80), distancia: Math.min(5000, Math.round(numero(x && x.distancia))), obs: frase(x && x.obs, 120) })).filter((x) => x.nome).slice(0, MAX_VISITA);
+  const visita = ((b.visita && Array.isArray(b.visita.lista) && b.visita.lista) || []).map((x) => ({ nome: frase(x && x.nome, 80), distancia: Math.min(5000, Math.round(numero(x && x.distancia))), obs: frase(x && x.obs, 120) })).filter((x) => x.nome).slice(0, MAX_VISITA), visto = lerVisita(b.visita || {});
   return {
     objetivo: b.objetivo, lado: b.lado === 'inquilino' ? 'inquilino' : 'dono', pessoa: b.pessoa === 'pj' ? 'pj' : 'pf', endereco: frase(b.endereco, 120),
     dados: { ...Object.fromEntries(NUMEROS.filter((k) => numero(d[k])).map((k) => [k, numero(d[k])])), ...(frase(d.ramo, 60) ? { ramo: frase(d.ramo, 60) } : {}) },
     venda: lado(b.venda), aluguel: lado(b.aluguel), bairros: (Array.isArray(b.bairros) ? b.bairros : []).map(lado).filter((x) => x && frase(x.imovel.bairro, 80)).slice(0, MAX_BAIRROS),
-    visita: visita.length ? { lista: visita, fonte: 'Visita da equipe' } : null,
-    faixas: mapaDasFaixas(f) ? { em500m: f.em500m, em1km: f.em1km || null } : null,
+    visita: visita.length || Object.keys(visto).length ? { ...visto, lista: visita, fonte: 'Visita da equipe' } : null,
+    faixas: mapaDasFaixas(f) ? { em500m: f.em500m, em1km: f.em1km || null, ...(mapaDasFaixas(f).movimento ? { movimento: f.movimento } : {}) } : null,
   };
 }
 /** A contagem do Google que está na tela. Só passa por aqui para voltar à mesma tela: não é guardada. */
 function lerMapa(m) {
   const lado = (x) => (x && Number.isFinite(x.total) && x.total >= 0 ? { total: Math.min(99, Math.round(x.total)), top: (Array.isArray(x.top) ? x.top : []).slice(0, 5).map((c) => ({ nome: frase(c && c.nome, 80), nota: numero(c && c.nota) })) } : null);
-  return m && lado(m.em500m) ? { em500m: lado(m.em500m), em1km: lado(m.em1km), capado500: !!m.capado500, capado1k: !!m.capado1k } : null;
+  return m && lado(m.em500m) ? { em500m: lado(m.em500m), em1km: lado(m.em1km), capado500: !!m.capado500, capado1k: !!m.capado1k, movimento: ['forte', 'medio', 'fraco'].includes(m.movimento) ? m.movimento : null } : null;
 }
 
 /**
  * @returns { erro } | { corpo, estudo, resultados, imovel, titulo }
  *   corpo    o que guardar para abrir de novo; nele o Google é só faixa
+ *   opcoes   o que perguntar na visita, para este ramo
  *   estudo   com os nomes do Google, se vieram: é para a tela
  */
 async function refazer(bruto, { selic = null } = {}) {
@@ -78,7 +80,7 @@ async function refazer(bruto, { selic = null } = {}) {
   if (estudo.erro) return { erro: estudo.erro };
   const base = (corpo.venda || corpo.aluguel || corpo.bairros[0] || {}).imovel || {}, tipo = base.tipo in TIPO ? base.tipo : 'casa', area = tipo === 'terreno' ? numero(base.area) : (base.partes || []).reduce((t, p) => t + numero(p.area), 0);
   const nomes = corpo.bairros.length ? corpo.bairros.map((x) => frase(x.imovel.bairro, 80)) : [frase(base.bairro, 80)];
-  return { corpo, estudo, resultados: corpo.bairros.length ? bairros.map((x) => x.aluguel) : [venda, aluguel], imovel: { tipo, area, bairros: nomes, cidade: base.cidade || 'Anápolis', endereco: corpo.endereco || frase(base.endereco || base.predio, 120) },
+  return { corpo, estudo, opcoes: ['locar', 'ponto'].includes(estudo.objetivo) ? opcoesDaVisita(corpo.dados.ramo, (corpo.aluguel || corpo.venda)?.imovel.partes?.[0]?.uso) : null, resultados: corpo.bairros.length ? bairros.map((x) => x.aluguel) : [venda, aluguel], imovel: { tipo, area, bairros: nomes, cidade: base.cidade || 'Anápolis', endereco: corpo.endereco || frase(base.endereco || base.predio, 120) },
     titulo: `${estudo.titulo || 'Estudo'}: ${TIPO[tipo].nome.toLowerCase()} de ${Math.round(area).toLocaleString('pt-BR')} m²` };
 }
 
