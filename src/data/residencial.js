@@ -38,6 +38,7 @@ const RUA = [0.5, 2], PESO_LOCAL = 0.5;
 const LOTE = 1 / 4, LOTE_LIMITES = [0.8, 1.25];   // terreno maior vale mais, mas pouco: raiz quarta da diferença
 const FOLGA_MIN = 0.10, FIRME = 0.15;             // faixa de até 15% para cada lado é preço firme
 const CASAS_PARA_CLIENTE = 12, TROCA = 0.08;      // para o preço de casa ir ao cliente
+const PORTE_PROXIMO = 1.4, PROXIMAS = 8;           // casas de até 40% de diferença na área: o preço só delas tem de bater com o de todas
 const AREA_TESTADA = [120, 200];                  // m² de construção com anúncios de tamanho próximo nos testes
 
 /** Valor na posição q da fila (0 a 1), já ordenada. */
@@ -119,6 +120,7 @@ function valorarResidencial(im, vendas, terreno) {
   fora.push(...s.fora);
 
   const c = conta(dentro, im.acabamento), avisos = [];
+  const proximas = dentro.filter((a) => a.nivel === 0 && a.construida >= equivalente / PORTE_PROXIMO && a.construida <= equivalente * PORTE_PROXIMO), so = conta(proximas, im.acabamento);
   const saida = {
     residencial: im.residencial, alvo: tipo, nomes: t, acabamento: im.acabamento, bruta, usoBase: tipo, n, noBairro, k: 1, amostras: dentro, alargou: dentro.some((a) => a.nivel) ? 1 : 0,
     partes: im.partes.map((p) => ({ ...p, equivalente: p.area * pesoDe(p), peso: pesoDe(p), aluguel: null })),
@@ -145,7 +147,7 @@ function valorarResidencial(im, vendas, terreno) {
   const abaixo = Math.max(FOLGA_MIN, 1 - c.baixo / c.m2, folgaArea), acima = Math.max(FOLGA_MIN, c.alto / c.m2 - 1, folgaArea);
   return { ...saida, situacao, valor: { minimo: redondo(valor * (manda ? 0.85 : 1 - abaixo)), sugerido: situacao === 'preco' ? redondo(valor) : null, maximo: redondo(valor * (manda ? 1.15 : 1 + acima)) },
     confianca: situacao === 'preco' && !manda && noBairro >= BASTAM && c.folga <= 0.20 ? 'media' : 'baixa',
-    exato: valor, comoEsta: c.m2 * equivalente, margem: Math.max(abaixo, acima), espalha: { folga: c.folga, baixo: c.baixo, alto: c.alto }, troca: c.troca, terrenoManda: manda, avisos };
+    exato: valor, comoEsta: c.m2 * equivalente, margem: Math.max(abaixo, acima), espalha: { folga: c.folga, baixo: c.baixo, alto: c.alto }, troca: c.troca, porte: { n: proximas.length, dif: so ? so.m2 / c.m2 - 1 : null }, terrenoManda: manda, avisos };
 }
 
 function passosResidencial(c, im) {
@@ -165,6 +167,10 @@ function passosResidencial(c, im) {
  * A área fica de 120 a 200 m²: a busca foi feita com 150, e, com os mesmos anúncios, a conta segue
  * firme nas duas pontas. Fora disso há poucos anúncios de tamanho próximo.
  *
+ * Conta também o tamanho (28/12/2026): no Anápolis City a fila tinha 27 casas, 16 delas com mais de
+ * 200 m², e só com as de tamanho próximo a casa de 150 m² sairia 16% mais cara. No Jardim Europa a
+ * diferença é de até 2%. Então o preço só com as de área próxima tem de bater com o de todas.
+ *
  * Simples e alto padrão usam as pontas da fila e não foram medidos. Apartamento depende do prédio:
  * no mesmo bairro, a mesma área pede de R$ 290 a 650 mil.
  */
@@ -178,6 +184,8 @@ function paraCliente(c, imovel) {
   if (c.confianca === 'baixa') return nao(espalhado);
   if (c.residencial && imovel.acabamento !== 'medio') return nao(`Só o acabamento médio foi testado. Para ${imovel.acabamento === 'alto' ? 'alto padrão' : 'casa simples'}, use para ter uma ideia.`);
   if (c.troca > TROCA) return nao(`Com outros anúncios, o preço pode mudar ${n0(c.troca * 100)}%.`);
+  if (c.residencial && c.porte.n < PROXIMAS) return nao(`Só ${c.porte.n} ${c.porte.n === 1 ? `${t.um} do bairro tem` : `${t.varios} do bairro têm`} tamanho próximo do seu. São ${fem ? 'precisas' : 'precisos'} ${PROXIMAS}.`);
+  if (c.residencial && Math.abs(c.porte.dif) > TROCA) return nao(`Só com ${t.artigo} ${t.varios} de tamanho próximo, o preço seria ${n0(Math.abs(c.porte.dif) * 100)}% ${c.porte.dif > 0 ? 'maior' : 'menor'}.`);
   if (!TESTADOS[alugar ? 'aluguel' : 'venda'].includes(c.alvo)) return nao(`Os anúncios concordam, mas o aluguel de ${t.um} ainda não foi testado com buscas repetidas. Use para ter uma ideia.`);
   return { pode: true, motivo: `São ${c.noBairro} ${t.varios} do bairro, e com outros anúncios o ${alugar ? 'aluguel' : 'preço'} quase não muda.${c.residencial ? ' Confira pelas fotos se o acabamento é médio.' : ''}` };
 }
