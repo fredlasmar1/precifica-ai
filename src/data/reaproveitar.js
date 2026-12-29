@@ -52,7 +52,8 @@ function guardados(buscas, im, grupo, hoje = new Date()) {
     const daqui = normBairro(b.bairro) === aqui, quando = dia(b.criado_em);
     let leuAgora = false;
     for (const a of Array.isArray(b.amostras) ? b.amostras : []) {
-      if (a.origem !== 'busca' || assuntoDe(a) !== assunto) continue;
+      // O que veio de um levantamento entra por levantamento.js, enquanto ele estiver no app.
+      if (a.lote || a.origem !== 'busca' || assuntoDe(a) !== assunto) continue;
       const visto = a.visto || quando;
       if (visto === quando) leuAgora = true;
       // De busca feita em outro bairro só vem o que fica aqui, ou nos vizinhos: o resto mudaria a mistura da cidade.

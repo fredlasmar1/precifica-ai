@@ -174,6 +174,8 @@ async function inicializar() {
         criado_em TIMESTAMP DEFAULT NOW()
       );
     `);
+    // Loja, sala ou galpão (o tipo dos três é comercial), onde fica e quando fechou de verdade.
+    await pool.query(`ALTER TABLE fechamentos ADD COLUMN IF NOT EXISTS uso VARCHAR(20), ADD COLUMN IF NOT EXISTS endereco VARCHAR(160), ADD COLUMN IF NOT EXISTS fechado_em DATE`);
     await pool.query(`CREATE INDEX IF NOT EXISTS fechamentos_busca ON fechamentos (cidade, bairro, tipo, finalidade, criado_em DESC)`);
 
     // ─── pontos_fechados: o negócio que morreu = o ponto que vagou ────────────
@@ -300,6 +302,20 @@ async function inicializar() {
       )
     `);
     await pool.query(`CREATE INDEX IF NOT EXISTS amostragem_buscas_data ON amostragem_buscas (criado_em DESC)`);
+
+    // ─── levantamentos: listas de aluguéis lidas fora do app (levantamento.js) ──
+    // Uma linha por arquivo. Apagar a linha tira todos os anúncios dela da conta.
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS levantamentos (
+        id SERIAL PRIMARY KEY,
+        criado_em TIMESTAMP DEFAULT NOW(),
+        assinatura TEXT NOT NULL UNIQUE,
+        nome TEXT NOT NULL,
+        cidade TEXT NOT NULL,
+        lido_em DATE NOT NULL,
+        anuncios JSONB NOT NULL
+      )
+    `);
     console.log('[DB] Tabelas inicializadas com sucesso');
   } catch (err) {
     console.error('[DB] Erro ao inicializar:', err.message);
@@ -538,31 +554,6 @@ async function gravarPlacesCache(chave, payload) {
 
 // ─── Pontos que vagaram (negócio fechado = imóvel disponível) ────
 
-/**
- * Registra os pontos vistos FECHADOS numa varredura. Upsert por place_id:
- * a primeira data em que vimos fechado é a que vale (aproxima a data em que
- * vagou); as visitas seguintes só atualizam a verificação.
- */
-async function registrarPontosFechados(lista = [], ctx = {}) {
-  if (!Array.isArray(lista) || !lista.length) return 0;
-  let n = 0;
-  for (const p of lista) {
-    if (!p || !p.place_id) continue;
-    try {
-      await pool.query(`
-        INSERT INTO pontos_fechados (place_id, nome, ramo, endereco, lat, lng, cidade, bairro)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-        ON CONFLICT (place_id) DO UPDATE SET ultima_verificacao = NOW()
-      `, [p.place_id, p.name || null, Array.isArray(p.types) ? p.types.slice(0, 6).join(',') : null,
-          p.vicinity || p.formatted_address || null,
-          p.geometry?.location?.lat ?? null, p.geometry?.location?.lng ?? null,
-          ctx.cidade || null, ctx.bairro || null]);
-      n++;
-    } catch (e) { /* um ponto não pode derrubar a varredura */ }
-  }
-  return n;
-}
-
 /** Pontos vagos: o que vimos fechar, mais recente primeiro. */
 async function buscarPontosVagos({ cidade = null, bairro = null, dias = 180, incluirContatados = false } = {}) {
   const r = await pool.query(`
@@ -593,11 +584,11 @@ async function salvarFechamento(d) {
   if (fechado <= 0) throw new Error('valor_fechado é obrigatório');
   const r = await pool.query(`
     INSERT INTO fechamentos
-      (laudo_id, cidade, bairro, tipo, finalidade, metragem, valor_avaliado, valor_anunciado, valor_fechado, dias_ate_fechar, observacao)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *
+      (laudo_id, cidade, bairro, tipo, finalidade, metragem, valor_avaliado, valor_anunciado, valor_fechado, dias_ate_fechar, observacao, uso, endereco, fechado_em)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *
   `, [d.laudo_id || null, d.cidade, d.bairro, d.tipo, d.finalidade || 'venda', metragem,
       Number(d.valor_avaliado) || null, Number(d.valor_anunciado) || null, fechado,
-      Number(d.dias_ate_fechar) || null, d.observacao || null]);
+      Number(d.dias_ate_fechar) || null, d.observacao || null, d.uso || null, d.endereco || null, d.fechado_em || null]);
   return r.rows[0];
 }
 
@@ -613,10 +604,16 @@ async function buscarFechamentos(cidade, bairro, tipo, finalidade = 'venda', mes
        AND tipo = $3
        AND finalidade = $4
        AND metragem > 0
-       AND criado_em > NOW() - ($5 || ' months')::INTERVAL
-     ORDER BY criado_em DESC
+       AND COALESCE(fechado_em, criado_em) > NOW() - ($5 || ' months')::INTERVAL
+     ORDER BY COALESCE(fechado_em, criado_em) DESC
      LIMIT 60
   `, [cidade, bairro, tipo, finalidade, String(meses)]);
+  return r.rows;
+}
+/** Os últimos digitados, para a equipe conferir. */
+async function listarFechamentos(limite = 100) {
+  const r = await pool.query(`SELECT id, bairro, endereco, tipo, uso, finalidade, metragem::float AS metragem, valor_fechado::float AS valor, to_char(COALESCE(fechado_em, criado_em), 'DD/MM/YYYY') AS quando
+    FROM fechamentos ORDER BY id DESC LIMIT $1`, [limite]);
   return r.rows;
 }
 
@@ -717,6 +714,36 @@ async function obterUsoDia(servico) {
   } catch (err) { return 0; }
 }
 
+/**
+ * Reserva `n` chamadas no dia e no mês, juntas, ou nenhuma. O UPDATE com o teto
+ * na condição trava a linha, então pedidos em paralelo (ou dois servidores
+ * durante uma publicação) nunca passam do teto. Erro aqui SOBE: quem chama
+ * trata como "não pode chamar".
+ */
+async function reservarUso({ servico, dia, mes, n, tetoDia, tetoMes }) {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query(`INSERT INTO api_uso (mes, servico, chamadas) VALUES ($1, $3, 0), ($2, $3, 0) ON CONFLICT (mes, servico) DO NOTHING`, ['dia:' + dia, mes, servico]);
+    const somar = (chave, teto) => c.query(`UPDATE api_uso SET chamadas = chamadas + $3 WHERE mes = $1 AND servico = $2 AND chamadas + $3 <= $4 RETURNING chamadas`, [chave, servico, n, teto]);
+    const m = await somar(mes, tetoMes);
+    const d = m.rowCount ? await somar('dia:' + dia, tetoDia) : null;
+    if (!m.rowCount || !d.rowCount) { await c.query('ROLLBACK'); return { ok: false, motivo: m.rowCount ? 'dia' : 'mes' }; }
+    await c.query('COMMIT');
+    return { ok: true, hoje: Number(d.rows[0].chamadas), usados: Number(m.rows[0].chamadas) };
+  } catch (err) {
+    try { await c.query('ROLLBACK'); } catch {}
+    throw err;
+  } finally { c.release(); }
+}
+
+/** Contadores do dia e do mês. Erro SOBE: zero de falha pareceria "não usou". */
+async function lerUso({ servico, dia, mes }) {
+  const r = await pool.query(`SELECT mes, chamadas FROM api_uso WHERE servico = $1 AND mes IN ($2, $3)`, [servico, 'dia:' + dia, mes]);
+  const v = (k) => Number((r.rows.find((x) => x.mes === k) || {}).chamadas) || 0;
+  return { hoje: v('dia:' + dia), usados: v(mes) };
+}
+
 async function obterUso(servico) {
   try {
     const r = await pool.query(`SELECT chamadas FROM api_uso WHERE mes = $1 AND servico = $2`, [mesAtual(), servico]);
@@ -743,6 +770,15 @@ async function salvarLaudo(p) {
     console.warn('[DB] laudo entregue, mas não foi guardado no histórico:', e.message);
     return null;
   }
+}
+/** Troca o conteúdo de um item do mesmo tipo. Devolve null se ele não existe mais: quem chama guarda de novo. */
+async function atualizarLaudo(id, p) {
+  try {
+    const r = await pool.query(
+      `UPDATE laudos SET titulo=$3, tipo=$4, finalidade=$5, cidade=$6, bairro=$7, endereco=$8, valor=$9, dados=$10, resultado=$11 WHERE id=$1 AND kind=$2 RETURNING id, criado_em`,
+      [id, p.kind, p.titulo || null, p.tipo || null, p.finalidade || null, p.cidade || null, p.bairro || null, p.endereco || null, p.valor || 0, JSON.stringify(p.dados || {}), JSON.stringify(p.resultado || {})]);
+    return r.rows[0] || null;
+  } catch (e) { console.warn('[DB] laudo não atualizado:', e.message); return null; }
 }
 async function listarLaudos(limit = 60) {
   const r = await pool.query(
@@ -792,15 +828,35 @@ async function buscasRecentes(cidade, dias = 30, limite = 80) {
      WHERE LOWER(cidade) = LOWER($1) AND custo_usd IS DISTINCT FROM 0 AND criado_em > NOW() - ($2 || ' days')::INTERVAL ORDER BY criado_em DESC LIMIT $3`, [cidade, String(dias), limite]);
   return r.rows;
 }
+/** Levantamentos de aluguel. O mesmo arquivo enviado duas vezes não entra de novo: volta null. */
+async function salvarLevantamento({ assinatura, nome, cidade, lidoEm, anuncios }) {
+  const r = await pool.query(
+    `INSERT INTO levantamentos (assinatura, nome, cidade, lido_em, anuncios) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (assinatura) DO NOTHING RETURNING id`,
+    [assinatura, nome, cidade, lidoEm, JSON.stringify(anuncios)]);
+  return r.rows[0] || null;
+}
+async function listarLevantamentos() {
+  const r = await pool.query(`SELECT id, nome, cidade, to_char(lido_em, 'YYYY-MM-DD') AS lido_em, jsonb_array_length(anuncios) AS anuncios FROM levantamentos ORDER BY lido_em DESC, id DESC`);
+  return r.rows;
+}
+async function levantamentosAtivos(cidade, dias = 30) {
+  const r = await pool.query(`SELECT anuncios FROM levantamentos WHERE LOWER(cidade) = LOWER($1) AND lido_em >= CURRENT_DATE - $2::int ORDER BY lido_em DESC, id DESC LIMIT 5`, [cidade, dias]);
+  return r.rows;
+}
+async function apagarLevantamento(id) {
+  const r = await pool.query(`DELETE FROM levantamentos WHERE id = $1 RETURNING id, nome`, [id]);
+  return r.rows[0] || null;
+}
 async function abrirBuscaAmostras(id) {
   const r = await pool.query(`SELECT id, criado_em, imovel, amostras, fontes FROM amostragem_buscas WHERE id = $1`, [id]);
   return r.rows[0] || null;
 }
 
 module.exports = {
+  salvarLevantamento, listarLevantamentos, levantamentosAtivos, apagarLevantamento,
   salvarBuscaAmostras, listarBuscasAmostras, abrirBuscaAmostras, buscasRecentes,
-  salvarFechamento, buscarFechamentos, placarFechamentos, apagarFechamento,
-  registrarPontosFechados, buscarPontosVagos, marcarPontoContatado,
+  salvarFechamento, buscarFechamentos, listarFechamentos, placarFechamentos, apagarFechamento,
+  buscarPontosVagos, marcarPontoContatado,
   lerPlacesCache, gravarPlacesCache, lerPortaisCache, gravarPortaisCache,
   pool, inicializar,
   salvarBairro, buscarBairro, listarBairros,
@@ -808,6 +864,6 @@ module.exports = {
   buscarPredio, salvarPredio,
   salvarAvaliacao, salvarFeedback,
   salvarConhecimentoCidade, buscarConhecimentoCidade,
-  stats, registrarUso, obterUso, registrarUsoDia, obterUsoDia,
-  salvarLaudo, listarLaudos, buscarLaudo, limparLaudos, apagarLaudo
+  stats, registrarUso, obterUso, registrarUsoDia, obterUsoDia, reservarUso, lerUso,
+  salvarLaudo, atualizarLaudo, listarLaudos, buscarLaudo, limparLaudos, apagarLaudo
 };

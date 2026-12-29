@@ -12,6 +12,12 @@ const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
 /** Porcentagem digitada, ou o padrão quando o campo ficou em branco. */
 const porcento = (v, padrao, min, max) => (v == null || v === '' || !Number.isFinite(Number(v)) ? padrao : limitar(Number(v), min, max));
 
+/** Valor na posição q da fila (0 a 1), já ordenada. */
+function naFila(v, q) {
+  const i = limitar(q, 0, 1) * (v.length - 1), a = Math.floor(i);
+  return v[a] + (v[Math.min(a + 1, v.length - 1)] - v[a]) * (i - a);
+}
+
 /** Metade do intervalo de 80% de confiança da média, como fração dela. */
 function margem80(v) {
   if (v.length < 2) return 1;
@@ -40,4 +46,4 @@ const arredondarAluguel = (v) => { const passo = v >= 2e4 ? 500 : v >= 3e3 ? 100
 const porM2 = (v) => (v < 100 ? v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : n0(v));
 const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-module.exports = { soma, media, mediana, num, limitar, porcento, margem80, fatorArea, n0, milhoes, pct, arredondar, arredondarAluguel, porM2, semAcento };
+module.exports = { soma, media, mediana, naFila, num, limitar, porcento, margem80, fatorArea, n0, milhoes, pct, arredondar, arredondarAluguel, porM2, semAcento };

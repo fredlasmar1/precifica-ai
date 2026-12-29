@@ -4,7 +4,6 @@ const { getSession, addMessage, clearSession, isReadyToEvaluate } = require('../
 const { chat, extractPropertyData } = require('../agent/openai');
 const { calcularPreco, formatarReais } = require('../data/precificador');
 const db = require('../data/database');
-const { formatarSecaoLocalizacao } = require('../data/googleplaces');
 
 const BOT_TOKEN = () => process.env.TELEGRAM_BOT_TOKEN;
 const API = () => `https://api.telegram.org/bot${BOT_TOKEN()}`;
@@ -685,7 +684,7 @@ function gerarLaudo(dados, resultado) {
     precoM2Mercado, precoM2Imovel,
     comparativosEncontrados, tempoEstimadoDias,
     indiceLiquidez, ajustesAplicados,
-    fontesConsultadas, analiseIA, localizacao
+    fontesConsultadas, analiseIA
   } = resultado;
 
   const isRural = tipo === 'rural';
@@ -799,11 +798,6 @@ function gerarLaudo(dados, resultado) {
       laudo += `• ${analiseIA.raciocinio}\n`;
       laudo += `• Faixa: ${analiseIA.faixaM2}\n\n`;
     }
-  }
-
-  if (localizacao) {
-    laudo += formatarSecaoLocalizacao(localizacao);
-    laudo += '\n';
   }
 
   if (ajustesAplicados && ajustesAplicados.length > 0) {

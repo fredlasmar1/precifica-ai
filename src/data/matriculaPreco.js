@@ -95,7 +95,7 @@ function paraImovel(l = {}) {
 
   if (l.ehMatricula === false) anota('alto', 'Isto não parece uma matrícula. Confira a foto.');
   if (l.tipo === 'rural') anota('alto', 'É imóvel rural. Use a tela Fazendas, em Mais.');
-  if (lido === 'sala') anota('alto', 'É sala em prédio. O app ainda não tem conta de sala, e o preço daqui não serve.');
+  if (lido === 'sala') anota('alto', 'É sala em prédio. O app ainda não tem conta de venda de sala, e o preço daqui não serve.');
   if (!bairro) anota('alto', 'Não achei o bairro. Digite para calcular.');
   else anota('medio', `Confira o bairro: ${bairro}. Matrícula antiga traz o nome do loteamento, e o anúncio usa o nome de hoje.`);
   if (!area && !unidade) anota('alto', 'Não achei a área do lote. Digite se souber.');

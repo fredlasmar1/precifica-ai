@@ -55,67 +55,24 @@ function distM(la1, lo1, la2, lo2) {
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
-/** Infraestrutura num raio de 1,5km (Google Places). */
+/** Infraestrutura num raio de 1,5km (OpenStreetMap, grátis). */
 async function infraestruturaProxima(lat, lng) {
   if (lat == null || lng == null) return null;
-  let placesNearby;
-  try { ({ placesNearby } = require('./pontoComercial')); } catch { return null; }
-  const cats = [
-    { categoria: 'Escolas', kw: 'escola' },
-    { categoria: 'Saúde', kw: 'hospital posto de saúde' },
-    { categoria: 'Mercados', kw: 'supermercado' },
-    { categoria: 'Farmácias', kw: 'farmácia' },
-    { categoria: 'Bancos', kw: 'banco' },
-  ];
-  const out = [];
-  for (const c of cats) {
-    try {
-      const r = await placesNearby({ lat, lng, keyword: c.kw, radius: 1500 });
-      // qtd null = NAO CONSULTADO. Antes a recusa do Google virava qtd 0 e o
-      // laudo afirmava "0 escolas, 0 bancos, 0 mercados" no bairro mais denso
-      // de Anapolis, com cara de dado apurado.
-      if (r.indisponivel) { out.push({ categoria: c.categoria, qtd: null, maisProximoM: null, indisponivel: true }); continue; }
-      const results = r.results || [];
-      let maisProximoM = null;
-      for (const x of results) {
-        const loc = x.geometry && x.geometry.location;
-        if (!loc) continue;
-        const dm = Math.round(distM(lat, lng, loc.lat, loc.lng));
-        if (maisProximoM == null || dm < maisProximoM) maisProximoM = dm;
-      }
-      out.push({ categoria: c.categoria, qtd: results.length, maisProximoM });
-    } catch { out.push({ categoria: c.categoria, qtd: null, maisProximoM: null, indisponivel: true }); }
-  }
-  // Nenhuma categoria respondeu (Google fora do ar): tenta o OpenStreetMap, que
-  // e gratuito e nao depende de chave. A cobertura em Anapolis e MENOR que a do
-  // Google — por isso cada linha sai marcada com a fonte, e o laudo diz de onde
-  // veio. Fonte declarada e melhor que bloco vazio; fonte disfarcada, nunca.
-  if (out.every(o => o.indisponivel)) {
-    try {
-      const { mapearInfraestrutura } = require('./osmApi');
-      const osm = await mapearInfraestrutura(lat, lng, 1500);
-      const c = osm && osm.categorias;
-      if (c) {
-        const linhas = [
-          { categoria: 'Escolas',   qtd: c.educacao?.total || 0 },
-          { categoria: 'Saúde',     qtd: c.saude?.total || 0 },
-          { categoria: 'Mercados',  qtd: (c.comercio?.tipos?.supermarket || 0) + (c.comercio?.tipos?.convenience || 0) },
-          { categoria: 'Farmácias', qtd: c.saude?.tipos?.pharmacy || 0 },
-          { categoria: 'Bancos',    qtd: c.financeiro?.total || 0 },
-        // Num mapa COLABORATIVO ausencia nao e prova de inexistencia: o Jundiai
-        // tem escola, o OSM e que nao tem escola mapeada ali. Entao zero do OSM
-        // vira null (nao mapeado) e a linha some, em vez de o laudo afirmar
-        // "0 escolas" — o mesmo vicio do zero de falha do Google, noutra fonte.
-        ].map(l => ({ ...l, qtd: l.qtd > 0 ? l.qtd : null, maisProximoM: null, fonte: 'OpenStreetMap' }));
-        if (linhas.some(l => l.qtd > 0)) {
-          console.log(`[Infra] Google indisponivel — OpenStreetMap respondeu (${osm.totalEstabelecimentos} estabelecimentos em 1,5km)`);
-          return linhas;
-        }
-      }
-    } catch (e) { console.warn('[Infra] OSM de reserva falhou:', e.message); }
-    return null;
-  }
-  return out;
+  try {
+    const osm = await require('./osmApi').mapearInfraestrutura(lat, lng, 1500);
+    const c = osm && osm.categorias;
+    if (!c) return null;
+    // Num mapa COLABORATIVO ausência não é prova de inexistência: zero vira
+    // null (não mapeado) e a linha some, em vez de o laudo afirmar "0 escolas".
+    const linhas = [
+      { categoria: 'Escolas',   qtd: c.educacao?.total || 0 },
+      { categoria: 'Saúde',     qtd: c.saude?.total || 0 },
+      { categoria: 'Mercados',  qtd: (c.comercio?.tipos?.supermarket || 0) + (c.comercio?.tipos?.convenience || 0) },
+      { categoria: 'Farmácias', qtd: c.saude?.tipos?.pharmacy || 0 },
+      { categoria: 'Bancos',    qtd: c.financeiro?.total || 0 },
+    ].map(l => ({ ...l, qtd: l.qtd > 0 ? l.qtd : null, maisProximoM: null, fonte: 'OpenStreetMap' }));
+    return linhas.some(l => l.qtd > 0) ? linhas : null;
+  } catch (e) { console.warn('[Infra] OpenStreetMap falhou:', e.message); return null; }
 }
 
 /** Tendência do bairro (IA, 1-2 frases). */

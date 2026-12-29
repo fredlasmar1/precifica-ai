@@ -560,29 +560,19 @@ function gerarDossiePdf(analise, opts = {}) {
     doc.font('Helvetica-Bold').fontSize(20).fillColor(WHITE).text(`${a.score}/100`, RX - 130, y + 13, { width: 114, align: 'right' });
     y += 54;
 
-    // Mapa
-    if (a.mapaDataUri && typeof a.mapaDataUri === 'string' && a.mapaDataUri.includes(',')) {
-      try {
-        const img = Buffer.from(a.mapaDataUri.split(',')[1], 'base64');
-        const h = Math.round(W * 0.5);
-        ensure(h + 6);
-        doc.image(img, LX, y, { width: W, height: h });
-        y += h + 8;
-      } catch {}
-    }
-
-    // Concorrência
+    // Concorrência e movimento em faixas: nome, nota e lista de lugares do
+    // Google não podem ser copiados para um documento (termos do Google Maps).
+    const { paraGuardar, faixaConcorrentes, faixaMovimento } = require('./pontoComercial');
+    const leitura = paraGuardar(a), co = leitura.concorrencia || {};
     band('CONCORRÊNCIA (MESMO RAMO)');
-    const c5 = a.concorrencia?.em500m || {}, c1 = a.concorrencia?.em1km || {};
-    kv('Em 500m', `${c5.total || 0}${a.concorrencia?.capado500 ? '+' : ''}${c5.notaMedia ? ` (nota média ${c5.notaMedia})` : ''}`);
-    kv('Em 1km', `${c1.total || 0}${a.concorrencia?.capado1k ? '+' : ''}`);
-    if (Array.isArray(c5.top) && c5.top.length) kv('Principais', c5.top.slice(0, 4).map(x => `${x.nome}${x.nota ? ` (${x.nota})` : ''}`).join(' · '));
+    kv('Em 500m', `${co.faixa500 || faixaConcorrentes(0)}${co.notas ? `, com notas ${co.notas}` : ''}`);
+    kv('Em 1km', co.faixa1k || faixaConcorrentes(0));
 
-    // Fluxo
-    if (Array.isArray(a.movimento?.geradores)) {
+    if (Array.isArray(leitura.movimento?.geradores)) {
       band('FLUXO / GERADORES DE MOVIMENTO (500m)');
-      a.movimento.geradores.forEach((g) => kv(g.label, `${g.qtd}${g.capado ? '+' : ''}`));
+      leitura.movimento.geradores.forEach((g) => kv(g.label, g.faixa || faixaMovimento(g.qtd)));
     }
+    ensure(12); doc.font('Helvetica').fontSize(8).fillColor(MUTED).text('Fonte: Google Maps', LX + 4, y); y = doc.y + 6;
 
     // Demanda
     if (a.demanda?.populacao || a.demanda?.pibPerCapita) {
@@ -636,7 +626,7 @@ function gerarDossiePdf(analise, opts = {}) {
     } catch {}
 
     band('RESSALVAS');
-    paragraph('Estudo de apoio à decisão, baseado em negócios listados no Google Maps, dados públicos (IBGE) e anúncios de mercado na data de emissão. Ticket médio e faturamento são ESTIMATIVAS (escaladas pelo perfil de renda da região), não garantia de resultado. Custo do ponto comercial é por amostragem de oferta.', 8);
+    paragraph('Estudo de apoio à decisão, baseado em consulta ao Google Maps na data de emissão, dados públicos (IBGE) e anúncios de mercado na data de emissão. Ticket médio e faturamento são ESTIMATIVAS (escaladas pelo perfil de renda da região), não garantia de resultado. Custo do ponto comercial é por amostragem de oferta.', 8);
 
     ensure(60);
     y += 14;
@@ -1021,7 +1011,7 @@ function gerarBtsPdf(r, opts = {}) {
 
     if (r.ramos && r.ramos.length) {
       band('MELHOR USO PARA O PONTO');
-      r.ramos.forEach((x, i) => kv(`${i + 1}. ${txt(x.label)}`, `score ${x.score}/100 · ${x.concorrentes} concorrentes em 1 km`));
+      r.ramos.forEach((x, i) => kv(`${i + 1}. ${txt(x.label)}`, x.score == null ? 'cabe no lote (concorrência não medida)' : `score ${x.score}/100 · ${x.concorrentes} concorrentes em 1 km`));
     }
 
     if (r.empresas && ((r.empresas.live && r.empresas.live.length) || (r.empresas.curadas && r.empresas.curadas.length))) {

@@ -1,184 +1,123 @@
 const { pesquisar: pesquisarPplx } = require('./perplexity');
 const { completar: completarLLM, iaDisponivel } = require('../agent/llm');
-const axios = require('axios');
-
+const google = require('./google');
 
 /**
  * ANÁLISE DE PONTO COMERCIAL — "Buscador Inteligente Comercial"
  *
- * Para uma imobiliária corporativa: dado um endereço + o RAMO do cliente,
- * avalia se aquele ponto é bom para o negócio. Usa Google Places (diretório
- * real de negócios, com nomes e notas) para medir:
- *  - Concorrência direta do ramo no raio (saturação x oportunidade)
+ * Dado um endereço + o RAMO do cliente, avalia se o ponto é bom para o negócio:
+ *  - Concorrência direta do ramo em volta (saturação x oportunidade)
  *  - Qualidade da concorrência (nota média — concorrente fraco = brecha)
  *  - Geradores de movimento por perto (escolas, bancos, mercados, etc.)
  *  - Demanda (população/renda do bairro, via IBGE quando disponível)
  * E entrega um SCORE 0-100 + veredito explicável.
  *
- * O OSM é pobre em Anápolis; por isso a fonte principal é o Google Places.
+ * O OSM é pobre em Anápolis; por isso a fonte é o Google (ver google.js):
+ *  - 1 busca com nota, que mede 500 m e 1 km de uma vez;
+ *  - até 6 buscas só de identificador, que são grátis e ficam guardadas.
+ *
+ * O QUE PODE FICAR GUARDADO (termos do Google Maps, lidos em 28/12/2026): o
+ * identificador do lugar, sem prazo. Nome, endereço e nota NÃO podem ser
+ * copiados nem salvos: aparecem na tela, com o crédito "Google Maps", e não vão
+ * para o Histórico nem para o PDF. Lá entra a nossa leitura, em faixas.
  */
 
-const PLACES_URL = 'https://maps.googleapis.com/maps/api/place/nearbysearch/json';
-
-// Geradores de movimento padrão (sempre consultados)
+// Geradores de movimento padrão. `tipo` é a categoria do próprio Google.
 const GERADORES = [
-  { chave: 'escola',       label: 'Escolas/faculdades', keyword: 'escola faculdade', peso: 1.0 },
-  { chave: 'banco',        label: 'Bancos',             keyword: 'banco agência',     peso: 0.8 },
-  { chave: 'supermercado', label: 'Supermercados',      keyword: 'supermercado',      peso: 1.0 },
-  { chave: 'saude',        label: 'Saúde (clínica/hospital)', keyword: 'clínica hospital', peso: 0.8 },
-  { chave: 'comida',       label: 'Restaurantes/lanchonetes', keyword: 'restaurante lanchonete', peso: 0.6 },
-  { chave: 'shopping',     label: 'Shopping/galeria',   keyword: 'shopping galeria',  peso: 1.2 },
+  { chave: 'escola',       label: 'Escolas',                  consulta: 'escola',              tipo: 'school',        peso: 1.0 },
+  { chave: 'banco',        label: 'Bancos',                   consulta: 'banco',               tipo: 'bank',          peso: 0.8 },
+  { chave: 'supermercado', label: 'Supermercados',            consulta: 'supermercado',        tipo: 'supermarket',   peso: 1.0 },
+  { chave: 'saude',        label: 'Saúde (clínica/hospital)', consulta: 'clínica ou hospital',                        peso: 0.8 },
+  { chave: 'comida',       label: 'Restaurantes/lanchonetes', consulta: 'restaurante',         tipo: 'restaurant',    peso: 0.6 },
+  { chave: 'shopping',     label: 'Shopping/galeria',         consulta: 'shopping ou galeria', tipo: 'shopping_mall', peso: 1.2 },
 ];
 
-/**
- * Chave de cache de uma consulta ao Places.
- * Arredonda a coordenada para 3 casas (~110m): duas perguntas no mesmo
- * quarteirão sobre o mesmo ramo são a MESMA pergunta, e não precisam ser pagas
- * duas vezes.
- */
-function chavePlaces(tipo, { lat, lng, keyword, radius, maxPages }) {
-  const r = (v) => Number(v).toFixed(3);
-  const kw = String(keyword || '').toLowerCase().trim();
-  return `${tipo}|${r(lat)},${r(lng)}|${kw}|${radius}${maxPages ? '|p' + maxPages : ''}`;
+const PAGINA = 20;                 // o máximo que o Google devolve por busca
+const RAIO_GERADOR = 500;
+const GERADOR_DIAS = 180;          // o entorno muda devagar; identificador não vence
+/** Mesma área do círculo de raio r, porque o Google só aceita retângulo. */
+const meioLado = (r) => Math.round(r * Math.sqrt(Math.PI) / 2);
+
+function metros(la1, lo1, la2, lo2) {
+  const rad = Math.PI / 180, dLa = (la2 - la1) * rad, dLo = (lo2 - lo1) * rad;
+  const a = Math.sin(dLa / 2) ** 2 + Math.cos(la1 * rad) * Math.cos(la2 * rad) * Math.sin(dLo / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(a));
 }
 
-/** Dias de validade: o entorno urbano muda devagar. */
-const CACHE_DIAS = 30;
-
-// O teto de gasto do Google mora em google.js e vale para toda chamada.
-const google = require('./google');
-
-async function placesNearby({ lat, lng, keyword, radius }) {
-  const apiKey = google.chave();
-  if (!apiKey) return { erro: 'Google desligado', indisponivel: true, results: [] };
-
-  const chave = chavePlaces('nearby', { lat, lng, keyword, radius });
-  try {
-    const guardado = await require('./database').lerPlacesCache(chave, CACHE_DIAS);
-    if (guardado) return { ...guardado, doCache: true };
-  } catch {}
-
-  // O teto é checado DEPOIS do cache: resposta guardada não gasta nada e deve
-  // continuar servindo mesmo com a trava acionada.
-  const razao = await google.pedirLicenca();
-  if (razao) return { erro: razao, indisponivel: true, results: [] };
-
-  try {
-    const { data } = await axios.get(PLACES_URL, {
-      params: { location: `${lat},${lng}`, radius, keyword, key: apiKey },
-      timeout: 15000
-    });
-    if (data.status !== 'OK' && data.status !== 'ZERO_RESULTS') {
-      // REQUEST_DENIED / OVER_QUERY_LIMIT nao sao "nao ha nada aqui": sao "nao
-      // consegui perguntar". Devolver lista vazia calada fazia o analisador
-      // dizer "0 concorrentes, mercado inexplorado" para o cliente.
-      // O Google manda o MOTIVO em error_message ("You must enable Billing",
-      // "This API project is not authorized...", "API key not valid"). Logar so
-      // o status joga fora a unica informacao que diz qual das tres causas e.
-      console.warn(`[Places] status ${data.status} p/ "${keyword}" — fonte INDISPONIVEL — motivo: ${data.error_message || '(o Google nao detalhou)'}`);
-      return { erro: data.status, motivo: data.error_message, indisponivel: true, results: [] };
-    }
-    // Separa em vez de descartar: `results` continua sendo só quem está ABERTO
-    // (a contagem de concorrente não pode inflar), mas o que fechou vira sinal
-    // de PONTO VAGO em vez de ir para o lixo.
-    const todos = data.results || [];
-    const fechados = todos.filter((x) => x.business_status === 'CLOSED_PERMANENTLY');
-    const abertos = todos.filter((x) => x.business_status !== 'CLOSED_PERMANENTLY');
-    const saida = { results: abertos, fechados, capado: abertos.length >= 20 };
-    try { await require('./database').gravarPlacesCache(chave, saida); } catch {}
-    return saida;
-  } catch (err) {
-    console.warn('[Places] erro:', err.message);
-    return { erro: err.message, indisponivel: true, results: [] };
-  }
+/** Dois toques no mesmo botão são UMA consulta: o segundo espera o primeiro. */
+const andamento = new Map();
+function umaVez(chave, fazer) {
+  if (!andamento.has(chave)) andamento.set(chave, fazer().finally(() => andamento.delete(chave)));
+  return andamento.get(chave);
 }
 
 /**
- * Contagem EXATA via paginação do Google (até ~60, 3 páginas).
- * O next_page_token só fica válido ~2s depois — daí o delay.
+ * Mede concorrência e movimento em volta do ponto.
+ * Separa na trava TODAS as chamadas de que precisa antes da primeira sair.
+ * @returns {{ erro, tipo } | { c500, c1k, geradores, chamadas }}
  */
-async function placesCountExato({ lat, lng, keyword, radius, maxPages = 3 }) {
-  const apiKey = google.chave();
-  if (!apiKey) return { total: 0, results: [], capou: false, indisponivel: true };
+function medirEntorno(lat, lng, ramo) {
+  // ~110 m: o mesmo quarteirão é a mesma pergunta.
+  const la = Number(Number(lat).toFixed(3)), lo = Number(Number(lng).toFixed(3));
+  return umaVez(`${la},${lo}|${ramo.toLowerCase()}`, async () => {
+    const db = require('./database');
+    const chaveG = (g) => `google-ids|${la},${lo}|${g.chave}|${RAIO_GERADOR}`;
+    const guardados = await Promise.all(GERADORES.map((g) => db.lerPlacesCache(chaveG(g), GERADOR_DIAS).catch(() => null)));
+    const ids = guardados.map((g) => (g && Array.isArray(g.ids) ? g.ids : null));
+    const faltam = ids.filter((x) => !x).length;
 
-  const chaveC = chavePlaces('count', { lat, lng, keyword, radius, maxPages });
-  try {
-    const guardado = await require('./database').lerPlacesCache(chaveC, CACHE_DIAS);
-    if (guardado) return { ...guardado, doCache: true };
-  } catch {}
+    const barrado = await google.reservar(1 + faltam);
+    if (barrado) return { erro: barrado.texto, tipo: barrado.tipo };
 
-  let results = [];
-  let fechados = [];        // negócios mortos = pontos que vagaram
-  let pageToken = null;
-  let pages = 0;
-  try {
-    while (pages < maxPages) {
-      const razao = await google.pedirLicenca();
-      if (razao) {
-        if (pages) break;   // já há uma página boa: entrega o que tem
-        return { total: 0, results: [], capou: false, indisponivel: true, erro: razao };
+    // A paga primeiro: se ela falhar, as outras nem saem.
+    let lugares;
+    try { lugares = await google.buscar({ consulta: ramo, lat, lng, meioLado: 1000, campos: 'detalhar' }); }
+    catch (e) { return { erro: `Não consegui consultar o Google: ${e.message}.`, tipo: 'recusa' }; }
+
+    const geradores = await Promise.all(GERADORES.map(async (g, i) => {
+      let lista = ids[i];
+      if (!lista) {
+        try {
+          lista = (await google.buscar({ consulta: g.consulta, tipo: g.tipo, lat: la, lng: lo, meioLado: meioLado(RAIO_GERADOR), campos: 'contar' })).map((p) => p.id).filter(Boolean);
+          await db.gravarPlacesCache(chaveG(g), { ids: lista });
+        } catch (e) { return { ...g, qtd: null, indisponivel: true }; }
       }
-      const params = pageToken
-        ? { pagetoken: pageToken, key: apiKey }
-        : { location: `${lat},${lng}`, radius, keyword, key: apiKey };
-      const { data } = await axios.get(PLACES_URL, { params, timeout: 15000 });
-      if (data.status !== 'OK' && data.status !== 'ZERO_RESULTS') {
-        console.warn(`[PlacesCount] status ${data.status} p/ "${keyword}" — fonte INDISPONIVEL — motivo: ${data.error_message || '(o Google nao detalhou)'}`);
-        return { total: 0, results: [], capou: false, indisponivel: true };
-      }
-      const pagina = data.results || [];
-      fechados = fechados.concat(pagina.filter((x) => x.business_status === 'CLOSED_PERMANENTLY'));
-      const r = pagina.filter((x) => x.business_status !== 'CLOSED_PERMANENTLY');
-      results = results.concat(r);
-      pageToken = data.next_page_token || null;
-      pages++;
-      if (!pageToken || pages >= maxPages) break;
-      await new Promise((res) => setTimeout(res, 2100)); // token leva ~2s p/ ativar
-    }
-    const saidaC = { total: results.length, results, fechados, capou: !!pageToken };
-    try { await require('./database').gravarPlacesCache(chaveC, saidaC); } catch {}
-    return saidaC;
-  } catch (e) {
-    console.warn('[PlacesCount] erro:', e.message);
-    return { total: results.length, results, fechados, capou: false, indisponivel: results.length === 0 };
-  }
+      return { ...g, qtd: lista.length, capado: lista.length >= PAGINA };
+    }));
+
+    // Vêm do mais perto para o mais longe, então a distância do último diz até
+    // onde a lista está completa.
+    const comDist = lugares.filter((p) => p.location).map((p) => ({ ...p, dist: metros(lat, lng, p.location.latitude, p.location.longitude) }));
+    const alcance = lugares.length >= PAGINA ? Math.max(0, ...comDist.map((p) => p.dist)) : Infinity;
+    const abertos = comDist.filter((p) => p.businessStatus !== 'CLOSED_PERMANENTLY');
+    const dentro = (r) => ({ ...resumirConcorrentes(abertos.filter((p) => p.dist <= r)), capado: alcance < r });
+    return { c500: dentro(500), c1k: dentro(1000), geradores, chamadas: 1 + faltam };
+  });
 }
 
-/** Conta e resume concorrentes do ramo (nome, nota, nº avaliações, coords). */
-function resumirConcorrentes(results) {
-  const reais = results.filter(r => r.business_status !== 'CLOSED_PERMANENTLY');
-  const comNota = reais.filter(r => r.rating > 0);
-  const notaMedia = comNota.length
-    ? Math.round((comNota.reduce((a, r) => a + r.rating, 0) / comNota.length) * 10) / 10
-    : null;
-  const top = [...reais]
-    .sort((a, b) => (b.user_ratings_total || 0) - (a.user_ratings_total || 0))
-    .slice(0, 6)
-    .map(r => ({ nome: r.name, nota: r.rating || null, avaliacoes: r.user_ratings_total || 0 }));
-  const pontos = reais
-    .map(r => r.geometry?.location)
-    .filter(l => l && l.lat && l.lng)
-    .slice(0, 15)
-    .map(l => [l.lat, l.lng]);
-  return { total: reais.length, notaMedia, top, pontos };
+/** Conta e resume concorrentes do ramo (nome, nota, nº avaliações). */
+function resumirConcorrentes(lugares) {
+  const comNota = lugares.filter((p) => p.rating > 0);
+  const notaMedia = comNota.length ? Math.round((comNota.reduce((a, p) => a + p.rating, 0) / comNota.length) * 10) / 10 : null;
+  const top = [...lugares].sort((a, b) => (b.userRatingCount || 0) - (a.userRatingCount || 0)).slice(0, 6)
+    .map((p) => ({ nome: (p.displayName && p.displayName.text) || 'sem nome', nota: p.rating || null, avaliacoes: p.userRatingCount || 0 }));
+  return { total: lugares.length, notaMedia, top };
 }
 
-/** Mapa estático (Google) com o ponto do imóvel (azul) e concorrentes (vermelho). */
-async function gerarMapaEstatico(center, pontos) {
-  const apiKey = google.chave();
-  if (!apiKey || !center || await google.pedirLicenca()) return null;
-  try {
-    const markers = [
-      `markers=color:0x013EF8|size:mid|${center[0]},${center[1]}`,
-      ...(pontos || []).slice(0, 12).map(p => `markers=color:red|size:small|${p[0]},${p[1]}`)
-    ].join('&');
-    const url = `https://maps.googleapis.com/maps/api/staticmap?center=${center[0]},${center[1]}&zoom=15&size=600x320&scale=2&${markers}&key=${apiKey}`;
-    const { data } = await axios.get(url, { responseType: 'arraybuffer', timeout: 12000 });
-    return `data:image/png;base64,${Buffer.from(data).toString('base64')}`;
-  } catch (err) {
-    console.warn('[Mapa] erro:', err.message);
-    return null;
-  }
+// As faixas são as mesmas que a nota do ponto usa.
+const faixaConcorrentes = (n) => (n === 0 ? 'nenhum' : n <= 4 ? 'de 1 a 4' : n <= 9 ? 'de 5 a 9' : '10 ou mais');
+const faixaMovimento = (n) => (n == null ? 'não consultado' : n === 0 ? 'nenhum' : n <= 2 ? 'poucos' : n <= 7 ? 'alguns' : 'muitos');
+const nivelNotas = (nota) => (nota == null ? null : nota < 3.8 ? 'fracas' : nota >= 4.4 ? 'fortes' : 'medianas');
+
+/** O que vai para o Histórico e para o PDF: a nossa leitura, sem copiar o Google. */
+function paraGuardar(a) {
+  if (!a || a.erro || !a.concorrencia || !a.concorrencia.em500m) return a;
+  const c = a.concorrencia;
+  return {
+    ...a,
+    concorrencia: { faixa500: faixaConcorrentes(c.em500m.total), faixa1k: faixaConcorrentes(c.em1km.total), notas: c.em500m.total >= 2 ? nivelNotas(c.em500m.notaMedia) : null },
+    movimento: { score: a.movimento.score, geradores: a.movimento.geradores.map((g) => ({ label: g.label, faixa: faixaMovimento(g.qtd) })) },
+  };
 }
 
 /** Extrai o ramo do negócio de uma pergunta em linguagem natural (via IA). */
@@ -253,58 +192,21 @@ async function precoComercialBairro(cidade, bairro) {
  */
 async function analisarPontoComercial(lat, lng, ramo, ctx = {}) {
   if (!google.chave()) {
-    return { erro: 'Esta análise conta os concorrentes em volta e hoje depende do Google, que está desligado. Veja em Fontes.', fonteIndisponivel: 'google_places' };
+    return { erro: 'Esta análise conta os concorrentes em volta e hoje depende do Google, que está desligado. Veja em Fontes.', fonteIndisponivel: 'google' };
   }
   const ramoLimpo = String(ramo || '').trim();
   if (!ramoLimpo) return { erro: 'Informe o ramo do cliente (ex: farmácia, academia, padaria).' };
 
-  // 1) Concorrência direta — 500m e 1km
-  const [c500, c1k] = await Promise.all([
-    // 1 pagina (20 resultados) basta: o score so distingue 0, 1-4, 5-9 e 10+.
-    // Contar exatamente 47 concorrentes em vez de "20+" nao muda o veredito e
-    // custava 2 chamadas a mais por analise.
-    placesCountExato({ lat, lng, keyword: ramoLimpo, radius: 500, maxPages: 1 }),
-    placesNearby({ lat, lng, keyword: ramoLimpo, radius: 1000 }),
-  ]);
-  const conc500 = resumirConcorrentes(c500.results);
-  const conc1k = resumirConcorrentes(c1k.results);
-
-  // 2) Geradores de movimento (500m)
-  const geradoresRes = await Promise.all(
-    GERADORES.map(g => placesNearby({ lat, lng, keyword: g.keyword, radius: 500 })
-      .then(r => ({ ...g, qtd: r.indisponivel ? null : resumirConcorrentes(r.results).total, capado: r.capado, indisponivel: !!r.indisponivel, fechados: r.fechados || [] })))
-  );
-  const movimentoScore = geradoresRes.reduce((acc, g) => acc + Math.min(g.qtd || 0, 8) * g.peso, 0);
-
-  // ─── A FONTE CAIU? Entao nao ha veredito. ────────────────────────
-  // O mapa e a espinha desta analise: sem ele nao existe concorrencia nem
-  // fluxo, e um score montado sobre zeros de falha dizia "mercado inexplorado,
-  // pode ser oportunidade" — conselho de investimento em cima de nada.
-  const mapaIndisponivel = !!c500.indisponivel || !!c1k.indisponivel || geradoresRes.every(g => g.indisponivel);
-  if (mapaIndisponivel) {
-    console.warn(`[PontoComercial] ${ctx.bairro || ''}: mapa indisponivel — analise devolvida SEM score`);
-    return {
-      erro: 'Não foi possível consultar o mapa (Google Places recusou a consulta). Sem concorrência e sem fluxo medidos, não há como dar nota ao ponto — o que sairia seria um número em cima de zeros de falha.',
-      fonteIndisponivel: 'google_places',
-      ramo: ramoLimpo,
-      bairro: ctx.bairro || null,
-    };
+  // 1) Concorrência e movimento. Sem eles não há veredito: um score montado
+  // sobre zeros de falha dizia "mercado inexplorado, pode ser oportunidade".
+  const m = await medirEntorno(lat, lng, ramoLimpo);
+  if (m.erro || m.geradores.every((g) => g.indisponivel)) {
+    console.warn(`[PontoComercial] ${ctx.bairro || ''}: entorno não medido (${m.tipo || 'geradores'}), análise devolvida SEM score`);
+    return { erro: m.erro || 'Não consegui medir o movimento em volta no Google.', fonteIndisponivel: 'google', ramo: ramoLimpo, bairro: ctx.bairro || null };
   }
-
-  // ─── SUBPRODUTO: o que morreu aqui virou ponto vago ──────────────
-  // Não custa consulta nova: a varredura de concorrência e de geradores já
-  // trouxe esses registros. Antes iam para o lixo.
-  try {
-    const mortos = [
-      ...(c500.fechados || []),
-      ...(c1k.fechados || []),
-      ...geradoresRes.flatMap(g => g.fechados || []),
-    ];
-    if (mortos.length) {
-      const n = await require('./database').registrarPontosFechados(mortos, { cidade: ctx.cidade, bairro: ctx.bairro });
-      if (n) console.log(`[PontosVagos] ${ctx.bairro || ''}: ${n} ponto(s) fechado(s) registrado(s) na varredura`);
-    }
-  } catch (e) { console.warn('[PontosVagos] erro ao registrar:', e.message); }
+  const { c500: conc500, c1k: conc1k, geradores: geradoresRes } = m;
+  console.log(`[PontoComercial] ${ctx.bairro || ''}: ${m.chamadas} busca(s) no Google`);
+  const movimentoScore = geradoresRes.reduce((acc, g) => acc + Math.min(g.qtd || 0, 8) * g.peso, 0);
 
   // 3) Demanda (IBGE via perfilGuru, se veio)
   const mun = ctx.perfilGuru?.municipio || null;
@@ -318,14 +220,14 @@ async function analisarPontoComercial(lat, lng, ramo, ctx = {}) {
   // Concorrência (faca de dois gumes): nenhuma = arriscado; pouca = valida demanda; muita = saturado
   const n = conc500.total;
   if (n === 0)        { score += 4;  motivos.push('Sem concorrentes diretos em 500m — mercado inexplorado (pode ser oportunidade ou falta de demanda).'); }
-  else if (n <= 4)    { score += 16; motivos.push(`${n} concorrente(s) em 500m — demanda validada e ainda sem saturação (faixa ideal).`); }
-  else if (n <= 9)    { score += 6;  motivos.push(`${n} concorrentes em 500m — mercado competitivo, exige diferenciação.`); }
-  else                { score -= 14; motivos.push(`${n}+ concorrentes em 500m — região saturada para esse ramo.`); }
+  else if (n <= 4)    { score += 16; motivos.push('De 1 a 4 concorrentes em 500m — demanda validada e ainda sem saturação (faixa ideal).'); }
+  else if (n <= 9)    { score += 6;  motivos.push('De 5 a 9 concorrentes em 500m — mercado competitivo, exige diferenciação.'); }
+  else                { score -= 14; motivos.push('10 ou mais concorrentes em 500m — região saturada para esse ramo.'); }
 
   // Qualidade da concorrência: fraca = brecha
   if (n >= 2 && conc500.notaMedia != null) {
-    if (conc500.notaMedia < 3.8) { score += 12; motivos.push(`Concorrência fraca (nota média ${conc500.notaMedia}⭐) — brecha para um negócio melhor.`); }
-    else if (conc500.notaMedia >= 4.4) { score -= 6; motivos.push(`Concorrência forte e bem avaliada (nota média ${conc500.notaMedia}⭐) — difícil se destacar.`); }
+    if (conc500.notaMedia < 3.8) { score += 12; motivos.push('Concorrência com notas fracas — brecha para um negócio melhor.'); }
+    else if (conc500.notaMedia >= 4.4) { score -= 6; motivos.push('Concorrência forte e bem avaliada — difícil se destacar.'); }
   }
 
   // Movimento
@@ -360,7 +262,7 @@ async function analisarPontoComercial(lat, lng, ramo, ctx = {}) {
     ramo: ramoLimpo,
     bairro: ctx.bairro, cidade: ctx.cidade,
     score, veredito, emoji, motivos,
-    concorrencia: { em500m: conc500, em1km: conc1k, capado500: c500.capou, capado1k: c1k.capado },
+    concorrencia: { em500m: conc500, em1km: conc1k, capado500: conc500.capado, capado1k: conc1k.capado },
     movimento: { score: Math.round(movimentoScore), geradores: geradoresRes.map(g => ({ label: g.label, qtd: g.qtd, capado: g.capado })) },
     demanda: { populacao, pibPerCapita },
     ticket, ruas, precoComercial,
@@ -386,13 +288,7 @@ async function analisarPontoComercial(lat, lng, ramo, ctx = {}) {
     } catch (e) { console.warn('[PontoComercial] régua do aluguel:', e.message); }
   }
 
-  // Parecer (IA) e mapa estático em paralelo — não bloqueiam se falharem
-  const [parecer, mapaDataUri] = await Promise.all([
-    gerarParecerIA(analise),
-    gerarMapaEstatico([lat, lng], conc500.pontos)
-  ]);
-  analise.parecer = parecer;
-  analise.mapaDataUri = mapaDataUri;
+  analise.parecer = await gerarParecerIA(analise);   // null se a IA falhar
 
   return analise;
 }
@@ -406,9 +302,9 @@ async function gerarParecerIA(a) {
   if (!client) return null;
   const resumo = {
     ramo: a.ramo, bairro: a.bairro, score: a.score, veredito: a.veredito,
-    concorrentes_500m: a.concorrencia.em500m.total + (a.concorrencia.capado500 ? '+' : ''),
-    nota_media_concorrencia: a.concorrencia.em500m.notaMedia,
-    geradores_movimento: a.movimento.geradores.map(g => `${g.label}:${g.qtd}`).join(', '),
+    concorrentes_500m: faixaConcorrentes(a.concorrencia.em500m.total),
+    notas_da_concorrencia: nivelNotas(a.concorrencia.em500m.notaMedia),
+    geradores_movimento: a.movimento.geradores.map(g => `${g.label}: ${faixaMovimento(g.qtd)}`).join(', '),
     pib_per_capita: a.demanda.pibPerCapita,
     ticket_medio: a.ticket && a.ticket.ticketMedio,
     faturamento_estimado: a.ticket && a.ticket.faturamentoMensal,
@@ -473,7 +369,7 @@ async function gerarParecerIA(a) {
 /** Monta o relatório em texto (mesmo estilo dos laudos, com *negrito*). */
 function formatarRelatorioComercial(a) {
   if (!a || a.erro) return `⚠️ ${a?.erro || 'Não foi possível analisar o ponto.'}`;
-  const c = a.concorrencia.em500m, c1k = a.concorrencia.em1km;
+  const c = a.concorrencia.em500m, c1k = a.concorrencia.em1km;   // vazios quando vem do Histórico
   let t = `🏪 *ANÁLISE DE PONTO COMERCIAL*\n`;
   t += `━━━━━━━━━━━━━━━━━━━━━\n`;
   t += `Ramo do cliente: *${a.ramo}*\n`;
@@ -482,18 +378,24 @@ function formatarRelatorioComercial(a) {
   t += `${a.emoji} *Veredito: ${a.veredito}*  (score ${a.score}/100)\n\n`;
 
   t += `🥊 *Concorrência (mesmo ramo):*\n`;
-  t += `• Em 500m: *${c.total}${a.concorrencia.capado500 ? '+' : ''}* concorrente(s)`;
-  t += c.notaMedia != null ? ` (nota média ${c.notaMedia}⭐)\n` : `\n`;
-  t += `• Em 1km: *${c1k.total}${a.concorrencia.capado1k ? '+' : ''}* concorrente(s)\n`;
-  if (c.top.length) {
-    t += `• Principais por perto:\n`;
-    c.top.forEach(x => { t += `   – ${x.nome}${x.nota ? ` (${x.nota}⭐, ${x.avaliacoes} aval.)` : ''}\n`; });
+  if (c) {
+    t += `• Em 500m: *${c.total}${a.concorrencia.capado500 ? '+' : ''}* concorrente(s)`;
+    t += c.notaMedia != null ? ` (nota média ${c.notaMedia}⭐)\n` : `\n`;
+    t += `• Em 1km: *${c1k.total}${a.concorrencia.capado1k ? '+' : ''}* concorrente(s)\n`;
+    if (c.top.length) {
+      t += `• Principais por perto:\n`;
+      c.top.forEach(x => { t += `   – ${x.nome}${x.nota ? ` (${x.nota}⭐, ${x.avaliacoes} aval.)` : ''}\n`; });
+    }
+  } else {
+    t += `• Em 500m: *${a.concorrencia.faixa500}*${a.concorrencia.notas ? `, com notas ${a.concorrencia.notas}` : ''}\n`;
+    t += `• Em 1km: *${a.concorrencia.faixa1k}*\n`;
+    t += `• Nomes e notas só aparecem na análise feita na hora.\n`;
   }
   t += `\n`;
 
   t += `🚶 *Geradores de movimento (500m):*\n`;
-  a.movimento.geradores.forEach(g => { t += `• ${g.label}: ${g.qtd == null ? 'não consultado' : g.qtd + (g.capado ? '+' : '')}\n`; });
-  t += `\n`;
+  a.movimento.geradores.forEach(g => { t += `• ${g.label}: ${g.faixa || (g.qtd == null ? 'não consultado' : g.qtd + (g.capado ? '+' : ''))}\n`; });
+  t += `_Fonte: Google Maps_\n\n`;
 
   if (a.demanda.populacao || a.demanda.pibPerCapita) {
     t += `📊 *Demanda (IBGE):*\n`;
@@ -536,7 +438,6 @@ function formatarRelatorioComercial(a) {
   return t;
 }
 
-// ─── RECOMENDADOR: "melhor bairro para o seu negócio" ────────────────
 const { getBaseVenda } = require('./baseAnapolis');
 
 const BAIRROS_COORDS = {
@@ -567,145 +468,12 @@ function coordsBairro(nome) {
   return null;
 }
 
-/** Análise de um bairro (4 chamadas Places) para ranquear — multifator. */
-async function analiseRapidaBairro(nome, lat, lng, ramo) {
-  const [conc, superm, escola, banco] = await Promise.all([
-    placesCountExato({ lat, lng, keyword: ramo, radius: 1000, maxPages: 3 }), // contagem EXATA (até ~60)
-    placesNearby({ lat, lng, keyword: 'supermercado mercado', radius: 1000 }),
-    placesNearby({ lat, lng, keyword: 'escola colégio faculdade', radius: 1000 }),
-    placesNearby({ lat, lng, keyword: 'banco agência lotérica', radius: 1000 }),
-  ]);
-  const rc = resumirConcorrentes(conc.results);
-  const concorrentes = conc.total;      // número real (paginado), não mais capado em 20
-  const capado = !!conc.capou;          // só true se passar de ~60
-  const notaConc = rc.notaMedia;
-  const mov = {
-    supermercado: resumirConcorrentes(superm.results).total,
-    escola: resumirConcorrentes(escola.results).total,
-    banco: resumirConcorrentes(banco.results).total,
-  };
-  const fluxo = Math.min(mov.supermercado, 8) * 1.0 + Math.min(mov.escola, 8) * 0.9 + Math.min(mov.banco, 8) * 0.7;
-  const renda = getBaseVenda('Anápolis', nome).m2 || 4000; // poder de compra (proxy)
-
-  let score = 45;
-  const fatores = [];
-  // Concorrência (quantidade exata, até ~60)
-  if (concorrentes <= 3)        { score += 6;  fatores.push('mercado pouco explorado'); }
-  else if (concorrentes <= 12)  { score += 18; fatores.push('concorrência saudável (demanda validada)'); }
-  else if (concorrentes <= 25)  { score += 6;  fatores.push(`concorrência alta (${concorrentes})`); }
-  else                          { score -= 12; fatores.push(`mercado saturado (${concorrentes} concorrentes)`); }
-  // Qualidade da concorrência (concorrente fraco = brecha)
-  if (concorrentes >= 3 && notaConc != null) {
-    if (notaConc < 3.8)       { score += 12; fatores.push(`concorrência fraca (${notaConc}⭐) — brecha`); }
-    else if (notaConc >= 4.4) { score -= 6;  fatores.push(`concorrência forte e bem avaliada (${notaConc}⭐)`); }
-  }
-  // Fluxo (multifonte)
-  score += Math.min(fluxo, 22);
-  if (fluxo >= 14) fatores.push('alto fluxo de pessoas');
-  else if (fluxo < 4) fatores.push('baixo fluxo');
-  // Renda
-  if (renda >= 6000)      { score += 10; fatores.push('alto poder de compra'); }
-  else if (renda >= 5000) { score += 6;  fatores.push('bom poder de compra'); }
-  else if (renda >= 4000) { score += 3; }
-
-  return {
-    bairro: nome, score: Math.max(0, Math.min(100, Math.round(score))),
-    concorrentes, capado, notaConc, mov, fluxo: Math.round(fluxo), renda, fatores,
-  };
-}
-
 /**
- * Varre os principais bairros de Anápolis e ranqueia os melhores para o ramo.
- * @param {string} ramo — ramo do negócio (ex: "barbearia")
- * @returns { ramo, ranking:[...], resposta (texto IA) }
+ * "Melhor bairro" comparava 14 bairros com 84 chamadas por pergunta: não cabe
+ * na trava (28 por dia). Fica fora até existir uma versão que caiba.
  */
-// Traduções para linguagem de cliente (sem jargão)
-function cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
-function txtConcorrencia(n) {
-  if (n <= 3) return 'quase sem concorrência';
-  if (n <= 12) return 'concorrência tranquila';
-  if (n <= 25) return 'concorrência forte';
-  return 'muito concorrido';
-}
-function txtMovimento(fluxo) {
-  if (fluxo >= 16) return 'movimento alto de pessoas';
-  if (fluxo >= 8) return 'movimento médio de pessoas';
-  return 'movimento mais fraco';
-}
-function txtRendaSimples(renda) {
-  if (renda >= 6000) return 'público de alto poder de compra (dá pra cobrar mais caro)';
-  if (renda >= 5000) return 'público de bom poder de compra';
-  if (renda >= 4000) return 'público de poder de compra médio';
-  return 'público mais popular (preço acessível atrai mais)';
+async function melhorBairro() {
+  return { erro: 'A comparação de bairros está fora por enquanto: cada pergunta gastaria três dias do limite grátis do Google. Use *Ponto comercial* para comparar endereço por endereço.' };
 }
 
-async function melhorBairro(ramo) {
-  if (!google.chave()) return { erro: 'Esta busca conta os concorrentes em volta e hoje depende do Google, que está desligado. Veja em Fontes.' };
-  const ramoLimpo = String(ramo || '').trim();
-  if (!ramoLimpo) return { erro: 'Diga o ramo do negócio (ex: barbearia, padaria, academia).' };
-
-  const entradas = Object.entries(BAIRROS_COORDS);
-  const ranking = (await Promise.all(
-    entradas.map(([nome, [lat, lng]]) => analiseRapidaBairro(nome, lat, lng, ramoLimpo).catch(() => null))
-  )).filter(Boolean).sort((a, b) => b.score - a.score);
-
-  // Valores estimados (ticket/faturamento) para os 3 melhores — o cliente adora isso
-  await Promise.all(ranking.slice(0, 3).map(async (r) => {
-    const tier = r.renda >= 6000 ? 'alta' : r.renda >= 5000 ? 'média-alta' : r.renda >= 4000 ? 'média' : 'popular';
-    r.ticket = await estimarTicketMedio(ramoLimpo, r.bairro, 'Anápolis', tier).catch(() => null);
-  }));
-
-  const resposta = await gerarRespostaMelhorBairro(ramoLimpo, ranking);
-  return { ramo: ramoLimpo, ranking, resposta };
-}
-
-async function gerarRespostaMelhorBairro(ramo, ranking) {
-  const client = iaDisponivel();
-  const top = ranking.slice(0, 5).map(r => ({
-    bairro: r.bairro,
-    concorrentes: `${r.concorrentes}${r.capado ? '+' : ''}`,
-    movimento: txtMovimento(r.fluxo),
-    publico: txtRendaSimples(r.renda),
-    ticket_medio: r.ticket && r.ticket.ticketMedio,
-    faturamento_estimado: r.ticket && r.ticket.faturamentoMensal,
-  }));
-  if (!client) return null;
-  try {
-    const r = await completarLLM({ forte: false, maxTokens: 700, messages: [
-        { role: 'system', content: 'Você é um consultor que explica de forma MUITO SIMPLES, como se falasse com um cliente leigo que não entende de mercado. Use frases curtas, sem jargão técnico. Nada de "score", "fluxo" ou números crus — fale em "movimento", "concorrência", "quanto dá pra faturar".' },
-        { role: 'user', content: `Um cliente quer abrir um(a) "${ramo}" em Anápolis e pergunta qual o melhor bairro. Com base nestes dados dos melhores bairros, escreva uma recomendação em linguagem SIMPLES (4-6 frases): diga claramente os 2-3 melhores bairros e POR QUÊ (em palavras simples: pouca/muita concorrência, movimento, público), cite o faturamento estimado quando houver, e dê uma dica prática de como se destacar. Dados:\n${JSON.stringify(top)}` }
-      ] });
-    return String(r || '').trim();
-  } catch (err) { console.warn('[MelhorBairro IA] erro:', err.message); return null; }
-}
-
-function formatarMelhorBairro(d) {
-  if (!d || d.erro) return `⚠️ ${d?.erro || 'Não foi possível analisar.'}`;
-  const ramo = d.ramo;
-  let t = `🏆 *MELHOR BAIRRO PARA ABRIR SUA ${ramo.toUpperCase()}*\n`;
-  t += `📍 Anápolis — comparamos ${d.ranking.length} bairros pra você\n\n`;
-  t += `*Como avaliamos cada bairro:*\n`;
-  t += `1️⃣ Quantos(as) ${ramo}(s) já existem por perto (concorrência)\n`;
-  t += `2️⃣ O movimento de pessoas na região\n`;
-  t += `3️⃣ O poder de compra do público\n`;
-  t += `Quanto melhor o equilíbrio dos três, maior a nota (de 0 a 100).\n\n`;
-
-  if (d.resposta) t += `💬 *Nossa recomendação:*\n${d.resposta}\n\n`;
-
-  t += `📊 *Ranking dos bairros:*\n`;
-  d.ranking.forEach((r, i) => {
-    const medal = i === 0 ? '🥇 1º' : i === 1 ? '🥈 2º' : i === 2 ? '🥉 3º' : `${i + 1}º`;
-    t += `\n${medal} — *${r.bairro}*  (nota ${r.score}/100)\n`;
-    t += `   • Concorrência: ${r.concorrentes}${r.capado ? '+' : ''} ${ramo}(s) por perto — ${txtConcorrencia(r.concorrentes)}\n`;
-    t += `   • ${cap(txtMovimento(r.fluxo))}\n`;
-    t += `   • ${cap(txtRendaSimples(r.renda))}\n`;
-    if (r.ticket) {
-      if (r.ticket.ticketMedio) t += `   • 💵 Cada cliente gasta em média: *${r.ticket.ticketMedio}*\n`;
-      if (r.ticket.faturamentoMensal) t += `   • 💰 Faturamento estimado: *${r.ticket.faturamentoMensal}* por mês\n`;
-    }
-  });
-  t += `\n_Os valores de faturamento são estimativas (baseadas no perfil de renda da região), para te dar uma ideia — não são garantia. Dados de concorrência e movimento vêm do Google Maps._`;
-  return t;
-}
-
-module.exports = { analisarPontoComercial, formatarRelatorioComercial, melhorBairro, formatarMelhorBairro, extrairRamo, coordsBairro, placesNearby, placesCountExato };
+module.exports = { analisarPontoComercial, formatarRelatorioComercial, paraGuardar, faixaConcorrentes, faixaMovimento, melhorBairro, extrairRamo, coordsBairro, medirEntorno, GERADORES };

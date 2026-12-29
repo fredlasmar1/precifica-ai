@@ -63,4 +63,4 @@ function valorDaRua(endereco) {
   return null;
 }
 
-module.exports = { valorDaRua };
+module.exports = { valorDaRua, limpar };

@@ -287,9 +287,8 @@ router.post('/avaliar', async (req, res) => {
 /**
  * PONTOS VAGOS — o negocio que morreu deixou um imovel disponivel.
  *
- * Alimentado de graca por toda varredura de ponto comercial: o Google devolve
- * business_status CLOSED_PERMANENTLY e o codigo jogava fora. Chegar no
- * proprietario antes de ele anunciar e o jogo inteiro.
+ * Mostra o que ja estava registrado. Desde dez/2026 a lista nao recebe pontos
+ * novos: os termos do Google Maps proibem copiar nome e endereco para o banco.
  */
 router.get('/pontos-vagos', async (req, res) => {
   try {
@@ -305,7 +304,7 @@ router.get('/pontos-vagos', async (req, res) => {
           const d = new Date(p.visto_fechado_em).toLocaleDateString('pt-BR');
           return `• *${p.nome || 'sem nome'}* — ${(p.ramo || '').split(',')[0] || 'ramo n/d'}\n  ${p.endereco || 'endereço n/d'}${p.bairro ? ' · ' + p.bairro : ''}\n  visto fechado em ${d}`;
         }).join('\n')
-      : 'Nenhum ponto vago registrado ainda. A lista se enche sozinha a cada análise de ponto comercial — cada varredura do bairro devolve quem fechou por perto.';
+      : 'Nenhum ponto vago registrado.';
     res.json({ type: 'pontos-vagos', response: texto, total: linhas.length, pontos: linhas });
   } catch (err) {
     console.error('[PontosVagos] erro:', err.message);
@@ -367,13 +366,19 @@ router.post('/fechamento', async (req, res) => {
     return res.status(400).json({ error: 'Informe o bairro e por quanto o negócio fechou.' });
   }
 
+  // Galpão e sala são comerciais; o que os separa de loja é o uso.
+  const pedido = String(b.tipo || 'apartamento').trim().toLowerCase(), uso = ['loja', 'sala', 'galpao'].includes(b.uso) ? b.uso : pedido === 'galpao' ? 'galpao' : null;
+  const quando = /^\d{4}-\d\d-\d\d$/.test(String(b.fechadoEm || '')) ? String(b.fechadoEm) : null;
+  if (quando && (Number.isNaN(Date.parse(quando)) || Date.parse(quando) > Date.now() + 864e5)) return res.status(400).json({ error: 'A data do negócio não pode ser no futuro.' });
+
   try {
     const db = require('../data/database');
     const salvo = await db.salvarFechamento({
+      uso, endereco: String(b.endereco || '').trim().slice(0, 160) || null, fechado_em: quando,
       laudo_id: b.laudoId || b.laudo_id || null,
       cidade: String(b.cidade || 'Anápolis').trim(),
       bairro,
-      tipo: String(b.tipo || 'apartamento').trim().toLowerCase(),
+      tipo: pedido === 'galpao' ? 'comercial' : pedido,
       finalidade: String(b.finalidade || 'venda').trim().toLowerCase(),
       metragem: b.metragem,
       valor_avaliado: b.valorAvaliado ?? b.valor_avaliado,
@@ -407,13 +412,12 @@ router.post('/fechamento', async (req, res) => {
 
 /**
  * Apagar um fechamento. Quem digita valor digita errado uma hora, e um
- * fechamento errado e pior que nenhum: ele vira PRECO do bairro. Protegido por
- * X-API-Key, o mesmo padrao do /api/estimate.
+ * fechamento errado e pior que nenhum: ele vira PRECO do bairro. So apaga quem
+ * entrou com a senha da equipe ou manda a X-API-Key. Sem senha no app, ninguem.
  */
 router.delete('/fechamento/:id', async (req, res) => {
-  const esperado = process.env.API_KEY;
-  if (!esperado) return res.status(503).json({ error: 'API_KEY não configurada no servidor' });
-  if (req.header('X-API-Key') !== esperado) return res.status(401).json({ error: 'não autorizado' });
+  const auth = require('../auth');
+  if (!auth.sessaoValida(req).ok && !auth.chaveApiValida(req)) return res.status(401).json({ error: 'não autorizado' });
 
   const id = Number(req.params.id);
   if (!id) return res.status(400).json({ error: 'id inválido' });
@@ -426,6 +430,12 @@ router.delete('/fechamento/:id', async (req, res) => {
     console.error('[Fechamento] delete:', err.message);
     res.status(500).json({ error: 'não consegui apagar' });
   }
+});
+
+/** Os negócios já digitados, para a equipe conferir e apagar o que saiu errado. */
+router.get('/fechamentos', async (req, res) => {
+  try { res.json({ lista: await require('../data/database').listarFechamentos(), podeApagar: require('../auth').sessaoValida(req).ok }); }
+  catch (err) { console.error('[Fechamento] lista:', err.message); res.status(500).json({ error: 'Não consegui abrir a lista.' }); }
 });
 
 /** Placar: o sistema contra a realidade. Erramos para cima ou para baixo? */
@@ -580,7 +590,7 @@ router.post('/ponto-comercial', async (req, res) => {
         }
       } catch {}
 
-      const aviso = `⚠️ *Concorrência e fluxo NÃO foram medidos* — o mapa recusou a consulta. Sem isso não dou nota ao ponto: qualquer número aqui seria um zero de falha com cara de dado.` +
+      const aviso = `⚠️ *Concorrência e movimento NÃO foram medidos.* ${analise.erro} Sem isso não dou nota ao ponto.` +
         (partes.length ? `\n\nO que dá para responder mesmo assim:` : '');
 
       if (!partes.length) return res.status(422).json({ error: analise.erro });
@@ -651,7 +661,7 @@ router.post('/ponto-comercial', async (req, res) => {
       require('../data/database').salvarLaudo({
         kind: 'comercial', titulo: analise.ramo, tipo: 'comercial',
         cidade: analise.cidade, bairro: analise.bairro, valor: 0,
-        dados: { ramo: analise.ramo, bairro: analise.bairro }, resultado: analise,
+        dados: { ramo: analise.ramo, bairro: analise.bairro }, resultado: require('../data/pontoComercial').paraGuardar(analise),
       });
     } catch {}
     return res.json({ type: 'comercial', response: texto, analise: { ...analise, viabilidadeAluguel: contaAluguel } });
@@ -670,14 +680,9 @@ router.post('/ponto-comercial', async (req, res) => {
 router.post('/melhor-bairro', async (req, res) => {
   const b = req.body || {};
   try {
-    const { melhorBairro, formatarMelhorBairro, extrairRamo } = require('../data/pontoComercial');
-    let ramo = String(b.ramo || '').trim();
-    if (!ramo && b.pergunta) ramo = await extrairRamo(b.pergunta);
-    if (!ramo) return res.status(400).json({ error: 'Não identifiquei o ramo. Ex: "qual o melhor bairro para uma barbearia?"' });
-
-    const d = await melhorBairro(ramo);
-    if (d.erro) return res.status(422).json({ error: d.erro });
-    return res.json({ type: 'melhor-bairro', response: formatarMelhorBairro(d), ramo, ranking: d.ranking });
+    const { melhorBairro } = require('../data/pontoComercial');
+    const d = await melhorBairro();
+    return res.status(422).json({ error: d.erro });
   } catch (err) {
     console.error('[MelhorBairro API] Erro:', err);
     return res.status(500).json({ error: '⚠️ Erro ao buscar o melhor bairro. Tente novamente.', debug: err.message });
@@ -1431,37 +1436,16 @@ router.get('/uso', async (req, res) => {
     if (ligado && fora) out.alertas.push(`ZAP, VivaReal, OLX e Imovelweb fora do ar: ${fora}.`);
   } catch {}
   try {
-    const usados = await require('../data/database').obterUso('google_places');
-    // ⚠️ O credito de US$200/mes do Maps Platform ACABOU (Google encerrou em
-    // mar/2025 e trocou por cota gratuita por SKU). O painel dizia "3% da cota
-    // mensal" com base nesses US$200 que nao existem mais — falsa seguranca
-    // exatamente onde o custo mora: a fatura de ago/2026 foi R$ 1.411.
-    //
-    // Nao da para afirmar a cota atual sem ler o console, entao o painel para
-    // de prometer cota e passa a mostrar o que ele SABE: quantas chamadas ESTE
-    // app fez e o custo estimado delas.
-    //
-    // Conferido na tabela oficial em dez/2026: o SKU que este app usa
-    // ("Places - Nearby Search", legado) tem 5.000 chamadas grátis por mês e
-    // custa US$ 32 por mil depois disso. A franquia é da CONTA DE FATURAMENTO
-    // inteira, então outro projeto na mesma conta divide os 5.000 — por isso
-    // a estimativa abaixo vale "se este app for o único a usar o mapa".
-    const FRANQUIA_MES = 5000;
-    const USD_POR_BUSCA = 0.032;   // Nearby Search (legado), ordem de grandeza
-    const USD_BRL = 5.4;
-    const custoEstimadoBRL = Math.round(Math.max(0, usados - FRANQUIA_MES) * USD_POR_BUSCA * USD_BRL * 100) / 100;
-    const hoje = await require('../data/database').obterUsoDia('google_places');
-    const { TETO_DIA: tetoDia, TETO_MES: tetoMes, ligado } = require('../data/google');
-    if (ligado()) out.google = {
-      usados, hoje, tetoDia, tetoMes,
-      franquiaMes: FRANQUIA_MES,
-      custoEstimadoBRL,
-      pctDia: Math.round((hoje / tetoDia) * 100),
-      nota: 'Chamadas feitas por ESTE app, com trava própria. As primeiras 5.000 buscas do mês são gratuitas (franquia por conta de faturamento, dividida com outros projetos que usem o mapa); depois, US$ 32 por mil. Confira a fatura real no console do Google Cloud.',
-    };
-    if (hoje >= tetoDia) out.alertas.push(`🛑 Teto DIÁRIO do Google atingido (${hoje}/${tetoDia}) — o app parou de consultar o mapa hoje.`);
-    else if (hoje >= tetoDia * 0.8) out.alertas.push(`Google: ${hoje}/${tetoDia} buscas hoje (${Math.round(hoje / tetoDia * 100)}% do teto diário).`);
-    if (usados >= FRANQUIA_MES * 0.6) out.alertas.push(`Google Maps: este app já usou ${usados} das ${FRANQUIA_MES} buscas gratuitas do mês${custoEstimadoBRL ? ` (~R$ ${custoEstimadoBRL} acima da franquia)` : ''}. Confira a fatura no console.`);
+    const google = require('../data/google');
+    if (google.ligado()) {
+      // A trava para abaixo da franquia, então o custo estimado é sempre zero.
+      const u = await google.uso();
+      out.google = { ...u, custoEstimadoBRL: 0, pctDia: u.tetoDia ? Math.round((u.hoje / u.tetoDia) * 100) : 100,
+        nota: `Buscas feitas por ESTE app, contadas como se todas fossem pagas. Ele para sozinho em ${u.tetoDia} por dia e ${u.tetoMes} por mês; o Google só cobra depois de ${u.franquiaMes} no mês.` };
+      if (u.usados >= u.tetoMes) out.alertas.push(`Google: limite do mês atingido (${u.usados}/${u.tetoMes}). O app parou, sem custo, e volta no dia 1º.`);
+      else if (u.hoje >= u.tetoDia) out.alertas.push(`Google: limite de hoje atingido (${u.hoje}/${u.tetoDia}). O app parou, sem custo, e volta amanhã.`);
+      else if (u.usados >= u.tetoMes * 0.8) out.alertas.push(`Google: ${u.usados} de ${u.tetoMes} buscas do mês já usadas.`);
+    }
   } catch (e) { out.google = { erro: e.message }; }
   res.json(out);
 });
@@ -1553,7 +1537,7 @@ router.get('/laudos/:id', async (req, res) => {
       const r = l.resultado || {};
       response = require('../data/matricula').formatar(r.matricula || {}, r.leituraFotos || null, r);
     }
-    else if (l.kind === 'amostragem') response = '';   // a tela remonta a partir de dados
+    else if (l.kind === 'amostragem' || l.kind === 'estudo') response = '';   // a tela remonta a partir de dados
     else response = gerarLaudo(l.dados, l.resultado);
     res.json({ id: l.id, criado_em: l.criado_em, kind: l.kind, dados: l.dados, resultado: l.resultado, response });
   } catch (err) { res.status(500).json({ error: err.message }); }

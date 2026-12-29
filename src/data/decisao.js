@@ -143,4 +143,4 @@ function formatarDecisao(r) {
   return t;
 }
 
-module.exports = { analisarDecisao, formatarDecisao };
+module.exports = { analisarDecisao, formatarDecisao, getTaxas };
