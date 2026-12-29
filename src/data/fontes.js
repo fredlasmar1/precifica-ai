@@ -37,7 +37,7 @@ function fontesComercial(a) {
   if (a.precoComercial && a.precoComercial.fontes) links.push(...a.precoComercial.fontes);
   return {
     metodo: 'Análise de ponto por amostragem: concorrência e fluxo (Google Maps), demanda (IBGE), custo do ponto por anúncios reais',
-    amostra: `${a.concorrencia?.em500m?.total || 0} concorrentes mapeados`, data: hoje(),
+    amostra: 'concorrentes a até 1 km e seis tipos de gerador de movimento a 500 m', data: hoje(),
     bases: [BASE_MAPS, BASE_IBGE, BASE_EBM, 'Anúncios de imóveis comerciais (VivaReal/ZAP)'],
     obs: 'Ticket médio e faturamento são ESTIMATIVAS (perfil de renda da região), não dados auditados.',
   };

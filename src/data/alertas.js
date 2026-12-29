@@ -30,18 +30,16 @@ async function checkUsoEAlertar() {
   const chatId = process.env.ALERT_CHAT_ID;
   if (!chatId) return;
 
-  // ── Google Places (contador interno × cota grátis de US$200 ≈ 6.250 buscas) ──
+  // ── Google: avisa perto da trava. Passar dela não gera custo, só para a análise.
   try {
-    const db = require('./database');
-    const usados = await db.obterUso('google_places');
-    const limiteGoogle = Number(process.env.GOOGLE_PLACES_ALERTA || 5500); // ~88% da cota grátis
-    if (usados >= limiteGoogle) {
-      const pctG = Math.round((usados / 6250) * 100);
+    const google = require('./google');
+    if (!google.ligado()) return;
+    const u = await google.uso();
+    if (u.usados >= u.tetoMes * 0.8) {
       await enviarTelegram(chatId,
-        `⚠️ *Precifica Aí — alerta de uso (Google)*\n` +
-        `Buscas no Google Maps: *${usados}* este mês (~${pctG}% da cota grátis de US$200).\n` +
-        `Acima disso passa a ter custo (~US$0,032/busca). Considere reduzir análises comerciais ou ativar billing.`);
-      console.log(`[Alerta] aviso Google enviado (${usados} buscas)`);
+        `⚠️ *Precifica Aí: Google*\n` +
+        `Já foram *${u.usados}* de ${u.tetoMes} buscas deste mês. Ao chegar lá, o ponto comercial para até o dia 1º, sem custo.`);
+      console.log(`[Alerta] aviso Google enviado (${u.usados} buscas)`);
     }
   } catch (e) {
     console.warn('[Alerta] erro ao checar Google:', e.message);

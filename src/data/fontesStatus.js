@@ -79,13 +79,15 @@ const LISTA = {
     },
   },
   google: {
-    nome: 'Google', parte: 'inteligencia', custo: 'Opcional, com teto', variavel: 'GOOGLE_PLACES_API_KEY', opcional: true,
-    paraQue: 'Concorrentes com nota e mapa do ponto comercial',
+    nome: 'Google', parte: 'inteligencia', custo: 'Grátis até o limite, e para sozinho', variavel: 'GOOGLE_PLACES_API_KEY', opcional: true,
+    paraQue: 'Concorrentes com nota e movimento em volta do ponto comercial',
     situacao() { return google.ligado() ? null : 'desligado, o preço não precisa dele'; },
     async testar() {
-      const r = await require('./pontoComercial').placesNearby({ lat: -16.3281, lng: -48.9534, keyword: 'farmácia', radius: 500 });
-      if (r.indisponivel) throw new Error(r.motivo || r.erro);
-      return `${r.results.length} farmácias no Centro${r.doCache ? ' (resposta guardada; não gastou)' : ''}`;
+      const barrado = await google.reservar(1);
+      if (barrado) throw new Error(barrado.texto);
+      const r = await google.buscar({ consulta: 'farmácia', tipo: 'pharmacy', lat: -16.3281, lng: -48.9534, meioLado: 443, campos: 'contar' });
+      const u = await google.uso();
+      return `${r.length >= 20 ? '20 ou mais' : r.length} farmácias no Centro. Hoje: ${u.hoje} de ${u.tetoDia} buscas; no mês: ${u.usados} de ${u.tetoMes}`;
     },
   },
 };

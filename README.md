@@ -39,7 +39,7 @@ No Android (Chrome): menu **⋮** → **Instalar app**.
 | Perplexity | Preço | `PERPLEXITY_API_KEY` |
 | Zyte (ZAP, VivaReal, OLX, Imovelweb) | Preço, opcional | `ZYTE_API_KEY` e `SCRAPING_ATIVO=1` |
 | OpenStreetMap | Inteligência | nada |
-| Google | Inteligência, opcional | `GOOGLE_PLACES_API_KEY` e `GOOGLE_ATIVO=1` |
+| Google (Places API New) | Inteligência, opcional | `GOOGLE_PLACES_API_KEY` e `GOOGLE_ATIVO=1` |
 
 ## Os dois serviços
 
@@ -100,12 +100,13 @@ Lista completa e comentada em [`.env.example`](.env.example). As essenciais:
 | `PERPLEXITY_API_KEY` | Pesquisa de anúncios |
 | `MODELO_LEITURA` | Opcional: modelo que lê os anúncios (padrão `claude-haiku-5-5`; o anterior era `claude-haiku-4-5`). Compare antes em Fontes, "Comparar a IA de leitura" |
 | `ZYTE_API_KEY` + `SCRAPING_ATIVO=1` | Anúncios dos portais |
-| `GOOGLE_PLACES_API_KEY` | Ponto comercial e entorno (só com `GOOGLE_ATIVO=1`) |
+| `GOOGLE_PLACES_API_KEY` | Ponto comercial (só com `GOOGLE_ATIVO=1`) |
 | `DATABASE_URL` | PostgreSQL (a Railway fornece) |
 
 ## Custos sob controle
 
-- **Google:** desligado por padrão. Ligado, o app para sozinho em `GOOGLE_TETO_DIA` (150) e `GOOGLE_TETO_MES` (1.500), e guarda cada resposta por 30 dias. Defina também a cota diária no console do Google Cloud: é a única trava que vale para qualquer app ou erro de código.
+- **Google:** desligado por padrão, e usado só no ponto comercial, por um serviço só: Text Search da Places API (New). Uma análise faz 1 busca com nota (1.000 grátis por mês, depois US$ 35 por mil) e até 6 buscas só de identificador (grátis, e guardadas por 180 dias). O app conta todas como se fossem pagas e para em **28 por dia e 850 por mês**, com reserva no banco antes de cada chamada. `GOOGLE_TETO_DIA` e `GOOGLE_TETO_MES` só conseguem baixar esses números. No console do Google, ponha **32 por dia** em cada linha "per day" da Places API (New): 32 x 31 = 992, então nem uma chave vazada passa da parte grátis. Alerta de orçamento do Google só avisa, não para nada.
+- **O que se guarda do Google:** só o identificador do lugar. Nome, endereço e nota aparecem na tela com o crédito "Google Maps" e não vão para o Histórico nem para o PDF, que levam a leitura em faixas (`paraGuardar` em `src/data/pontoComercial.js`).
 - **Zyte:** cobrado por uso, com cache por bairro. Conta suspensa aparece pelo nome no log, em `/api/uso` e em alerta no Telegram.
 - **OpenStreetMap:** gratuito; quando o servidor público falha, o app desiste em segundos e segue o laudo sem ele.
 - `GET /api/uso` mostra o consumo e os alertas.

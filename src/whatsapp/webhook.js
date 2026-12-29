@@ -1,7 +1,6 @@
 const { getSession, addMessage, clearSession, isReadyToEvaluate } = require('../agent/session');
 const { chat, extractPropertyData } = require('../agent/openai');
 const { calcularPreco, formatarReais } = require('../data/precificador');
-const { formatarSecaoLocalizacao } = require('../data/googleplaces');
 const { sendMessage } = require('./sender');
 
 /**
@@ -128,7 +127,7 @@ function gerarLaudo(dados, resultado) {
     precoM2Mercado, precoM2Imovel,
     comparativosEncontrados, tempoEstimadoDias,
     indiceLiquidez, ajustesAplicados,
-    fontesConsultadas, analiseIA, localizacao
+    fontesConsultadas, analiseIA
   } = resultado;
 
   const tipoLabel = tipo.charAt(0).toUpperCase() + tipo.slice(1);
@@ -178,11 +177,6 @@ function gerarLaudo(dados, resultado) {
       laudo += `• ${analiseIA.raciocinio}\n`;
       laudo += `• Faixa: ${analiseIA.faixaM2}\n\n`;
     }
-  }
-
-  if (localizacao) {
-    laudo += formatarSecaoLocalizacao(localizacao);
-    laudo += '\n';
   }
 
   if (ajustesAplicados && ajustesAplicados.length > 0) {

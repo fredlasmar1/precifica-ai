@@ -538,31 +538,6 @@ async function gravarPlacesCache(chave, payload) {
 
 // ─── Pontos que vagaram (negócio fechado = imóvel disponível) ────
 
-/**
- * Registra os pontos vistos FECHADOS numa varredura. Upsert por place_id:
- * a primeira data em que vimos fechado é a que vale (aproxima a data em que
- * vagou); as visitas seguintes só atualizam a verificação.
- */
-async function registrarPontosFechados(lista = [], ctx = {}) {
-  if (!Array.isArray(lista) || !lista.length) return 0;
-  let n = 0;
-  for (const p of lista) {
-    if (!p || !p.place_id) continue;
-    try {
-      await pool.query(`
-        INSERT INTO pontos_fechados (place_id, nome, ramo, endereco, lat, lng, cidade, bairro)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-        ON CONFLICT (place_id) DO UPDATE SET ultima_verificacao = NOW()
-      `, [p.place_id, p.name || null, Array.isArray(p.types) ? p.types.slice(0, 6).join(',') : null,
-          p.vicinity || p.formatted_address || null,
-          p.geometry?.location?.lat ?? null, p.geometry?.location?.lng ?? null,
-          ctx.cidade || null, ctx.bairro || null]);
-      n++;
-    } catch (e) { /* um ponto não pode derrubar a varredura */ }
-  }
-  return n;
-}
-
 /** Pontos vagos: o que vimos fechar, mais recente primeiro. */
 async function buscarPontosVagos({ cidade = null, bairro = null, dias = 180, incluirContatados = false } = {}) {
   const r = await pool.query(`
@@ -717,6 +692,36 @@ async function obterUsoDia(servico) {
   } catch (err) { return 0; }
 }
 
+/**
+ * Reserva `n` chamadas no dia e no mês, juntas, ou nenhuma. O UPDATE com o teto
+ * na condição trava a linha, então pedidos em paralelo (ou dois servidores
+ * durante uma publicação) nunca passam do teto. Erro aqui SOBE: quem chama
+ * trata como "não pode chamar".
+ */
+async function reservarUso({ servico, dia, mes, n, tetoDia, tetoMes }) {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query(`INSERT INTO api_uso (mes, servico, chamadas) VALUES ($1, $3, 0), ($2, $3, 0) ON CONFLICT (mes, servico) DO NOTHING`, ['dia:' + dia, mes, servico]);
+    const somar = (chave, teto) => c.query(`UPDATE api_uso SET chamadas = chamadas + $3 WHERE mes = $1 AND servico = $2 AND chamadas + $3 <= $4 RETURNING chamadas`, [chave, servico, n, teto]);
+    const m = await somar(mes, tetoMes);
+    const d = m.rowCount ? await somar('dia:' + dia, tetoDia) : null;
+    if (!m.rowCount || !d.rowCount) { await c.query('ROLLBACK'); return { ok: false, motivo: m.rowCount ? 'dia' : 'mes' }; }
+    await c.query('COMMIT');
+    return { ok: true, hoje: Number(d.rows[0].chamadas), usados: Number(m.rows[0].chamadas) };
+  } catch (err) {
+    try { await c.query('ROLLBACK'); } catch {}
+    throw err;
+  } finally { c.release(); }
+}
+
+/** Contadores do dia e do mês. Erro SOBE: zero de falha pareceria "não usou". */
+async function lerUso({ servico, dia, mes }) {
+  const r = await pool.query(`SELECT mes, chamadas FROM api_uso WHERE servico = $1 AND mes IN ($2, $3)`, [servico, 'dia:' + dia, mes]);
+  const v = (k) => Number((r.rows.find((x) => x.mes === k) || {}).chamadas) || 0;
+  return { hoje: v('dia:' + dia), usados: v(mes) };
+}
+
 async function obterUso(servico) {
   try {
     const r = await pool.query(`SELECT chamadas FROM api_uso WHERE mes = $1 AND servico = $2`, [mesAtual(), servico]);
@@ -800,7 +805,7 @@ async function abrirBuscaAmostras(id) {
 module.exports = {
   salvarBuscaAmostras, listarBuscasAmostras, abrirBuscaAmostras, buscasRecentes,
   salvarFechamento, buscarFechamentos, placarFechamentos, apagarFechamento,
-  registrarPontosFechados, buscarPontosVagos, marcarPontoContatado,
+  buscarPontosVagos, marcarPontoContatado,
   lerPlacesCache, gravarPlacesCache, lerPortaisCache, gravarPortaisCache,
   pool, inicializar,
   salvarBairro, buscarBairro, listarBairros,
@@ -808,6 +813,6 @@ module.exports = {
   buscarPredio, salvarPredio,
   salvarAvaliacao, salvarFeedback,
   salvarConhecimentoCidade, buscarConhecimentoCidade,
-  stats, registrarUso, obterUso, registrarUsoDia, obterUsoDia,
+  stats, registrarUso, obterUso, registrarUsoDia, obterUsoDia, reservarUso, lerUso,
   salvarLaudo, listarLaudos, buscarLaudo, limparLaudos, apagarLaudo
 };

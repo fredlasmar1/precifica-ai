@@ -14,7 +14,6 @@ const { completar: completarLLM, iaDisponivel } = require('../agent/llm');
 const axios = require('axios');
 const { calcularPreco } = require('./precificador');
 const { getBaseVenda, getBaseLote } = require('./baseAnapolis');
-const { placesNearby, placesCountExato, coordsBairro } = require('./pontoComercial');
 
 
 // ── Parâmetros do estudo BTS ──
@@ -29,7 +28,7 @@ const PRAZO_PADRAO = 12;         // meses de obra até início do contrato (defa
 const TO_ZONA = { 'residencial-baixa': 0.50, 'residencial-media': 0.60, 'corredor': 0.70, 'central': 0.70 };
 
 // ── Catálogo curado de inquilinos BTS (perfil Centro-Oeste / Anápolis-GO) ──
-// areaMin/areaMax = faixa de lote típica; keyword = busca no Google Places;
+// areaMin/areaMax = faixa de lote típica;
 // chains = redes reais que costumam operar por BTS/expansão nesse ramo.
 const CATALOGO_BTS = [
   { key: 'atacarejo',  label: 'Atacarejo / supermercado', keyword: 'supermercado atacarejo', obra: 'loja',      areaMin: 2000, areaMax: 20000,
@@ -123,16 +122,7 @@ async function analisarBTS(input = {}) {
   const veredito = yp >= 0.9 ? '🟢 Atrativo' : yp >= 0.75 ? '🟡 Viável' : yp >= 0.6 ? '🟠 Marginal' : '🔴 Retorno baixo';
 
   // 5) Melhor ramo para o ponto + empresas em expansão
-  let lat = null, lng = null;
-  try {
-    const { validarEndereco } = require('./geoValidacao');
-    const geo = await validarEndereco(cidade, bairro, endereco || '');
-    if (geo && geo.valido) { lat = geo.lat; lng = geo.lng; }
-  } catch {}
-  if (lat == null) { const c = coordsBairro(bairro); if (c) { lat = c.lat; lng = c.lng; } }
-
-  const rendaM2 = getBaseVenda(cidade, bairro).m2 || 4000;
-  const ramos = (lat != null) ? await melhorRamo(lat, lng, area, rendaM2).catch(() => []) : [];
+  const ramos = ramosQueCabem(area);
   const empresas = await empresasExpansao(cidade, bairro, ramos, area).catch(() => null);
 
   const resultado = {
@@ -150,40 +140,14 @@ async function analisarBTS(input = {}) {
 }
 
 /**
- * Ranqueia os melhores ramos para o ponto. Filtra o catálogo pela área do lote,
- * mede fluxo do entorno UMA vez e a concorrência de cada ramo candidato.
+ * Ramos cujo tamanho típico cabe no lote, na ordem do catálogo. NÃO é ranking:
+ * medir concorrência ramo a ramo gastaria um terço do limite diário do Google
+ * por estudo, e com ele desligado o zero de falha virava "0 concorrentes".
  */
-async function melhorRamo(lat, lng, area, rendaM2) {
-  // Candidatos que cabem na área do lote (com folga)
-  let candidatos = CATALOGO_BTS.filter(c => area >= c.areaMin * 0.7 && area <= c.areaMax * 1.5);
-  if (!candidatos.length) candidatos = CATALOGO_BTS.slice(0, 5);
-  candidatos = candidatos.slice(0, 6); // limita custo de Places
-
-  // Fluxo do entorno (geradores de movimento) — medido uma vez, compartilhado
-  const [sup, esc, ban] = await Promise.all([
-    placesNearby({ lat, lng, keyword: 'supermercado mercado', radius: 1000 }).then(r => (r.results || []).length).catch(() => 0),
-    placesNearby({ lat, lng, keyword: 'escola colégio faculdade', radius: 1000 }).then(r => (r.results || []).length).catch(() => 0),
-    placesNearby({ lat, lng, keyword: 'banco agência lotérica', radius: 1000 }).then(r => (r.results || []).length).catch(() => 0),
-  ]);
-  const fluxo = sup + esc + ban;
-
-  const scored = await Promise.all(candidatos.map(async (c) => {
-    const conc = await placesCountExato({ lat, lng, keyword: c.keyword, radius: 1000, maxPages: 1 })
-      .then(r => r.total || 0).catch(() => 0);
-    let score = 50;
-    // Concorrência: 1-4 = faixa ideal (mercado existe, não saturado)
-    if (conc === 0) score += 6;
-    else if (conc <= 4) score += 24;
-    else if (conc <= 12) score += 8;
-    else if (conc <= 25) score -= 6;
-    else score -= 20;
-    score += Math.min(20, fluxo * 1.2);           // fluxo
-    score += Math.min(15, Math.max(0, (rendaM2 - 3500) / 400)); // poder de compra
-    score = Math.max(0, Math.min(100, Math.round(score)));
-    return { key: c.key, label: c.label, chains: c.chains, concorrentes: conc, score };
-  }));
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, 4);
+function ramosQueCabem(area) {
+  let c = CATALOGO_BTS.filter(x => area >= x.areaMin * 0.7 && area <= x.areaMax * 1.5);
+  if (!c.length) c = CATALOGO_BTS.slice(0, 5);
+  return c.slice(0, 4).map(({ key, label, chains }) => ({ key, label, chains, concorrentes: null, score: null }));
 }
 
 /**
@@ -411,9 +375,9 @@ function formatarBTS(r) {
   t += `• Aluguel p/ render ${(r.yieldAlvo * 100).toFixed(2)}%/mês: ${m(r.aluguelNecessario)}/mês\n\n`;
 
   if (r.ramos && r.ramos.length) {
-    t += `🎯 *Melhor uso para o ponto:*\n`;
+    t += r.ramos[0].score == null ? `🎯 *Ramos que cabem no lote (concorrência não medida):*\n` : `🎯 *Melhor uso para o ponto:*\n`;
     r.ramos.forEach((x, i) => {
-      t += `${i + 1}. *${x.label}* — score ${x.score}/100 (${x.concorrentes} concorrentes em 1 km)\n`;
+      t += x.score == null ? `• *${x.label}*\n` : `${i + 1}. *${x.label}* — score ${x.score}/100 (${x.concorrentes} concorrentes em 1 km)\n`;
     });
     t += `\n`;
   }
