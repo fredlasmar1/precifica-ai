@@ -13,12 +13,16 @@
  * (terreno mais construção usada) é só conferência. Se o terreno vazio valer mais
  * que o conjunto, o valor é o do terreno.
  *
+ * Entram primeiro as ofertas de um terço a três vezes a área. Em 29/12/2026, tentando acertar
+ * o preço de cada loja ou prédio guardado do Centro pelos outros, o erro do meio caiu de 25% para
+ * 19%. No galpão foi de 46% para 40%, ainda longe.
+ *
  * Pesos e limites são julgamento de mercado, não norma. Os que mais mexem no
  * resultado podem ser trocados na tela.
  *
  * Módulo puro: não acessa rede nem banco.
  */
-const { soma, mediana, margem80, fatorArea, n0, milhoes, pct, arredondar } = require('./estatistica');
+const { soma, mediana, naFila, margem80, fatorArea, n0, milhoes, pct, arredondar } = require('./estatistica');
 
 const PESO = { loja: 1, andar: 0.5, galpao: 0.5, cobertura: 0.25 };          // valor do m² de cada uso perto da loja térrea
 const ALUGUEL = { loja: 1, lojaGrande: 0.85, andar: 0.45, galpao: 0.45, cobertura: 0.25 };   // reserva, sobre o valor do meio das lojas
@@ -29,6 +33,7 @@ const AREA_MIN = 80;
 const SOBRA = 2;                              // terreno além do dobro do térreo entra à parte
 const MIN_BUSCA = 5;                          // com menos que isso a comparação sai do bairro
 const BASTAM_ALUGUEIS = 8;                    // aluguel varia muito: com menos de oito no bairro, os vizinhos também entram
+const PORTE_PARECIDO = 3;                     // loja de 200 m² não se compara com prédio de 5.000: de um terço a três vezes a área, quando há cinco
 const OFERTAS_ESPALHADAS = 0.20, BASTAM_ESPALHADAS = 8;   // ofertas do bairro que variam demais só bastam a partir de oito
 const PORTE_GRANDE = 1000;                    // acima disso, prédio grande de qualquer bairro ajuda
 const ALUGUEL_M2 = [2, 200];                  // R$/m² por mês fora disso é erro de leitura
@@ -60,7 +65,8 @@ function motivoPronto(a, im, usoBase) {
   if (usoBase === 'galpao' && a.uso !== 'galpao') return 'O seu imóvel é galpão, e este não é.';
   if (a.area > SOBRA * a.construida) return 'É oferta de terreno: o lote passa do dobro da área construída.';
   if (a.nivel == null) return `Fica em outro bairro (${a.bairro || 'não informado'}), sem base oficial para comparar os dois.`;
-  if (im.pgv.valor && a.pgvLocal) {
+  // Galpão: nos anúncios da cidade, o m² não acompanha a planta, que é de terreno.
+  if (usoBase !== 'galpao' && im.pgv.valor && a.pgvLocal) {
     const r = im.pgv.valor / a.pgvLocal;
     if (r < RUA[0] * (1 - FOLGA_RUA) || r > RUA[1] * (1 + FOLGA_RUA)) return `Local muito diferente: lá o m² é R$ ${n0(a.pgvLocal)} na planta da Prefeitura, aqui é R$ ${n0(im.pgv.valor)}.`;
   }
@@ -113,16 +119,18 @@ function valorarConstruido(im, vendas, alugueis, terreno) {
   for (const a of vendas) { const m = motivoPronto(a, im, usoBase); if (m) fora.push({ ...a, motivo: m }); else servem.push(a); }
   const grandes = bruta >= PORTE_GRANDE ? servem.filter((a) => a.nivel > 0 && a.construida >= bruta / 4) : [];
   const ajustar = (a, E, pgv) => {
-    const local = pgv && a.pgvLocal ? 1 + RUA_CONSTRUIDO * (pgv / a.pgvLocal - 1) : 1;
+    const local = usoBase !== 'galpao' && pgv && a.pgvLocal ? 1 + RUA_CONSTRUIDO * (pgv / a.pgvLocal - 1) : 1;
     return { local, tamanho: fatorArea(a.construida, E), oferta: a.natureza === 'fechado' ? 1 : 1 - im.descontoOferta };
   };
   const comparavel = (a, E, pgv) => { const f = ajustar(a, E, pgv); return (a.preco / a.construida) * f.oferta * f.tamanho * f.local; };
-  const resto = servem.filter((a) => !grandes.includes(a));
+  // Tamanho parecido primeiro: o m² de um prédio de 1.600 m² diz pouco sobre uma loja de 200.
+  const E0 = eq(partes), pertoDe = (a) => a.construida >= E0 / PORTE_PARECIDO && a.construida <= E0 * PORTE_PARECIDO, doPorte = servem.filter((a) => pertoDe(a) && !grandes.includes(a)), soPorte = doPorte.length >= MIN_BUSCA;
+  const resto = soPorte ? doPorte : servem.filter((a) => !grandes.includes(a));
   let alarga = alargar(resto);
   // Poucas ofertas de preços muito diferentes não firmam o valor: os outros bairros entram, ajustados pela planta.
   if (alarga.lista.length < BASTAM_ESPALHADAS && margem80(alarga.lista.map((a) => comparavel(a, eq(partes), im.pgv.valor))) > OFERTAS_ESPALHADAS) alarga = alargar(resto, BASTAM_ESPALHADAS);
   const dentro = [...alarga.lista, ...grandes];
-  servem.filter((a) => !dentro.includes(a)).forEach((a) => fora.push({ ...a, motivo: `Fica em outro bairro (${a.bairro}), e ${im.bairro} já tem ofertas que bastam.` }));
+  servem.filter((a) => !dentro.includes(a)).forEach((a) => fora.push({ ...a, motivo: soPorte && !pertoDe(a) ? `Tamanho muito diferente: ${n0(a.construida)} m² contra ${n0(E0)} m², e há ofertas mais parecidas.` : `Fica em outro bairro (${a.bairro}), e ${im.bairro} já tem ofertas que bastam.` }));
   const n = dentro.length;
 
   // ── Aluguel ──
@@ -168,7 +176,7 @@ function valorarConstruido(im, vendas, alugueis, terreno) {
     const passos = [
       passo('Pedido ou fechado', f.oferta, a.natureza === 'fechado' ? 'Preço fechado: entra como foi pago.' : `É preço pedido, e o negócio costuma fechar abaixo. ${im.descontoMotivo}`),
       passo('Tamanho', f.tamanho, `${n0(a.construida)} m² contra ${n0(eq(partes))} m² equivalentes: área maior vale menos por m².`),
-      passo('Localização', f.local, !im.pgv.valor || !a.pgvLocal ? 'Mesmo bairro.' : `O m² de lá vale R$ ${n0(a.pgvLocal)} na planta da Prefeitura${a.ruaIncerta ? ', pela mediana do bairro' : ''}; o seu, R$ ${n0(im.pgv.valor)}. No construído, entra metade da diferença.`),
+      passo('Localização', f.local, usoBase === 'galpao' && a.nivel ? 'Galpão de outro bairro: entra sem ajuste de local.' : usoBase === 'galpao' || !im.pgv.valor || !a.pgvLocal ? 'Mesmo bairro.' : `O m² de lá vale R$ ${n0(a.pgvLocal)} na planta da Prefeitura${a.ruaIncerta ? ', pela mediana do bairro' : ''}; o seu, R$ ${n0(im.pgv.valor)}. No construído, entra metade da diferença.`),
     ];
     return { ...a, m2Bruto: Math.round(bruto), m2Ajustado: Math.round(v), exato: v, ajusteTotal: v / bruto, parecida: a.construida >= bruta / 4 && a.construida <= bruta * 4, passos };
   }).sort((x, y) => x.exato - y.exato);
@@ -203,14 +211,16 @@ function valorarConstruido(im, vendas, alugueis, terreno) {
   // Faixa: a menor e a maior entre a área mínima e a máxima, as duas contas e a margem das ofertas.
   const ext = (k) => conta(partes.map((p) => { const f = p[k] ? p[k] / p.area : 1; return { ...p, area: p.area * f, areaAluguel: p.areaAluguel && !p.areaAluguelFixa ? p.areaAluguel * f : p.areaAluguel }; })).valor + sobra;
   const juntas = prontos && aluguel ? Math.hypot(base.k * prontos.margem, (1 - base.k) * margemAluguel) : 0;
-  const margem = Math.max(0.10, prontos ? prontos.margem : 0, juntas, situacao === 'faixa' || !prontos || !aluguel ? 0.25 : 0);
+  // A margem da média diz pouco sobre um imóvel só: a faixa cobre ao menos a metade do meio das ofertas.
+  const fila = n >= MIN_BUSCA && prontos ? amostras.map((a) => a.exato) : [], miolo = fila.length ? base.k * Math.max(1 - naFila(fila, 0.25) / prontos.m2, naFila(fila, 0.75) / prontos.m2 - 1) : 0;
+  const margem = Math.max(0.10, miolo, prontos ? prontos.margem : 0, juntas, situacao === 'faixa' || !prontos || !aluguel ? 0.25 : 0);
   const pontas = manda ? [valor * 0.85, valor * 1.15]
     : [ext('min'), ext('max'), valor * (1 - margem), valor * (1 + margem), prontos && prontos.valor + sobra, aluguel && aluguel.valor + sobra].filter(Boolean);
   const [minimo, maximo] = [redondo(Math.min(...pontas)), redondo(Math.max(...pontas))];
 
   // Confiança média sem documento nenhum. Alta só com área medida, aluguel pago e três vendas fechadas.
   const folga = Math.max(0, ...['min', 'max'].map((k) => Math.abs(soma(partes.map((p) => p[k] || p.area)) / bruta - 1)));
-  const boa = !manda && situacao === 'preco' && n >= 8 && dif != null && dif <= 0.20 && prontos.margem <= 0.20 && folga <= 0.30;
+  const boa = !manda && situacao === 'preco' && n >= 8 && dif != null && dif <= 0.20 && prontos.margem <= 0.20 && folga <= 0.30 && dentro.filter((a) => a.nivel === 0).length >= MIN_BUSCA;
   const fechadas = dentro.filter((a) => a.natureza === 'fechado').length;
   const confianca = !boa ? 'baixa' : im.areaMedida && saida.aluguel.pago && fechadas >= 3 ? 'alta' : 'media';
 
